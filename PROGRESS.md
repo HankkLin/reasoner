@@ -205,4 +205,16 @@ For a live rehearsal, open **What can I enter?**, choose **Workshop** under the 
 
 Next, let someone start with a question and fill in the missing rule without guessing what the plan grants. Retain the original question for review. Leave m14 as the stable default. Condition highlights are reminders and may miss relevant language.
 
+## After m14 · start with a question
+
+Tested [8003df9](https://github.com/HankkLin/reasoner/commit/8003df91d7dd5e6ac6d7e20cfaec05762cac6073) on December 12, 2026. M14 remains the default preview.
+
+- Six checks reproduced the missing path from a single membership question to a complete rule. Enter “Will I lose access to Workshop when Gold expires?” and choose **Review rule → Add missing details**. The form starts with no action or purchase lists. It keeps the original question, allows undo and requires a review before replay. The regression suite includes 1,890 combinations with both expiry actions, or 3,780 drafts. A question by itself does not authorize a verdict.
+- `npm run release:check` passed 338 tests in 38 suites twice, including the clean offline install. The staged files matched the two builds with digest `063c6e19d522e1b25b1359ee2a92a7343f9903409f397e991f032d26140b1902`. The same 338 tests passed in Edge. All three ten-run streaks passed. Maximum analysis took 24 ms, repair including Lean 224 ms and recovery 3,973 ms. Automated typing through proof took 8.09 to 9.59 seconds. All three offline runs completed without external requests or errors.
+- The additional comparison covered 20,000 histories from 10,000 synthetic catalogs and 672 executable checks. At 09:14 UTC the read-only public catalog returned HTTP 200. Chrome matched four products and four experience labels. Authenticated and sandbox reads still have fixture coverage only.
+- Chrome and Edge completed the question flow at five viewport sizes each. Firefox passed 260 checks at each of two sizes, then 40 file imports. A trial assertion placed the question at the end of the draft. The app preserves it on the first line. Checking the full draft with native keyboard selection passed. WebKit and participant feedback remain unverified.
+- In the extracted local kit, all 18 cases and nine variations matched the app in four browser and screen-size combinations. Both browsers followed the links from practice to the policy example, the standalone question and the stable demo. The short walkthrough played all 1,448 frames in Chrome. Edge played the 178-second pitch with one dropped frame out of 4,447 during concurrent testing. All seven chapters and 32 cues ran in both playback and rehearsal. The cold and warm launcher tests, missing policy fallback, pinned proofs and `npm run release:status` passed.
+
+Next, stop “Workshop requires payment” from looking like a separate benefit. A follow-up Chrome trial returned Possible with that label, missing the condition. Also accept the question in the pitch and the app headline, while rejecting extra conditions and ambiguous labels. These findings affect the scope of the parser and are outside the two Lean properties.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
