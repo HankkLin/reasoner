@@ -12,9 +12,11 @@ This is a hypothetical creator policy. The example makes no claim about a defect
 
 ## Project status
 
-This is the planning release. No application is runnable yet. See [milestones](docs/PLAN.md), [acceptance tests](docs/VALIDATION.md) and [current progress](PROGRESS.md).
+The toolchain is ready. No application is runnable yet. See [milestones](docs/PLAN.md), [acceptance tests](docs/VALIDATION.md) and [current progress](PROGRESS.md).
 
-The planned development environment uses Node.js 24, TypeScript, React, Vite and Lean 4. The first application milestone will document reproducible setup and test commands. Local examples should work without external credentials. Live catalog reads require a server-side Whop key. Sandbox credentials must be separate.
+## Environment check
+
+Use Node.js 24 and Elan. From the repository root run `npm ci`, `npm test`, `lean --version` and `lake --version`. Elan reads the pinned version from lean-toolchain. On Windows reopen the terminal after installing Elan. The local browser smoke test used Playwright with the installed Chrome channel. Environment checks require no Whop credentials.
 
 ## Following development
 
