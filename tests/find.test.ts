@@ -1,9 +1,22 @@
 import { expect, test } from "vitest";
-import { expect as see } from "@playwright/test";
+import { expect as see, type Page } from "@playwright/test";
 import { openBrowser, testPreview } from "./support.ts";
 import { scan, layout } from "./accessibility.ts";
 import { trackErrors } from "./journey.ts";
 import { startsCondition } from "../client/document.ts";
+
+async function checkSearch(page:Page){
+  // Intersection alone counts a control covered by the sticky heading.
+  const search=page.locator(".find-bar input, .find-bar button");
+  const visible=await search.evaluateAll(controls=>controls.map(control=>{
+    const dialog=control.closest("dialog")!;
+    const rect=control.getBoundingClientRect();
+    return rect.top>=dialog.querySelector("header")!.getBoundingClientRect().bottom &&
+      rect.bottom<=dialog.getBoundingClientRect().bottom &&
+      control.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
+  }));
+  expect(visible).toEqual([true,true,true]);
+}
 
 test("numbered and marked-up exception headings remain attached to the preceding rule",()=>{
   for(const text of ["Section 2.1 Exceptions","02   EXCEPTIONS","1.Unless already refunded.","3)Except on weekends.","3.2.4) Unless they already paid.",
@@ -109,10 +122,10 @@ test.each([1280,390,320])("find literal phrases and signs of conditions without 
   }finally{await browser.close();await pair.stop()}
 },60_000);
 
-test.each([1280,390,320])("flag a separated condition before importing from a short policy at %ipx",async width=>{
+test.each([[1280,720],[390,844],[320,568],[320,480],[568,320]])("flag a separated condition before importing from a short policy at %i x %i",async(width,height)=>{
   const pair=await testPreview(),browser=await openBrowser();
   try {
-    const page=await browser.newPage({viewport:{width,height:width===1280?720:width===390?844:568}});
+    const page=await browser.newPage({viewport:{width,height}});
     const errors=trackErrors(page),sent:string[]=[];
     page.setDefaultTimeout(4000);
     page.on("request",r=>{if(r.method()!=="GET")sent.push(r.postData()??"")});
@@ -134,7 +147,7 @@ test.each([1280,390,320])("flag a separated condition before importing from a sh
     await rows.nth(1).check();
     await see(note).toContainText("2 unselected paragraphs",{timeout:1300});
     const fits=async()=>{
-      if(width>=390) await see(button("Use selected text")).toBeInViewport({ratio:1,timeout:1100});
+      if(height>=720) await see(button("Use selected text")).toBeInViewport({ratio:1,timeout:1100});
     };
     await fits();
     await agree.check();
@@ -142,11 +155,13 @@ test.each([1280,390,320])("flag a separated condition before importing from a sh
     const current=page.locator(".paragraphs [aria-current]");
     await see(current.locator("mark")).toHaveText("only if");
     await see(current.locator("mark")).toBeInViewport();
+    await checkSearch(page);
     await see(rows.nth(0)).not.toBeChecked();
     await see(rows.nth(0)).toBeFocused({timeout:1100});
     await button("Review line 11").click();
     await see(current.locator("mark")).toHaveText("unless");
     await see(current.locator("mark")).toBeInViewport();
+    await checkSearch(page);
     await see(rows.nth(3)).not.toBeChecked();
     await see(agree).toBeChecked();
     await fits();
@@ -171,6 +186,58 @@ test.each([1280,390,320])("flag a separated condition before importing from a sh
     expect(sent.map(row=>JSON.parse(row).text)).toEqual([[parts[1],parts[3]].join("\n\n")]);
     expect(errors).toEqual([]);
   } finally {await browser.close();await pair.stop()}
+});
+
+test.each([[568,320],[480,280]])("long policy matches stay visible when moving back in landscape at %i x %i",async(width,height)=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:"reduce"});
+    page.setDefaultTimeout(4000);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const parts=[
+      "Trial members can opt out only if they are 18.\n"+"Gold office information.\n".repeat(32)+"End of schedule.",
+      "Lifetime grants: Workshop.\nGold grants: Workshop, Chat.\nWhen Gold expires, remove all Gold benefits.\nKeep lifetime access.",
+      "Support uses a separate inbox.",
+      "Gold customers keep access\n"+"Office hours information.\n".repeat(32)+"unless a refund is pending."
+    ];
+    await page.goto(pair.url);
+    await page.getByLabel("Proposed rule",{exact:true}).fill("Will I keep Workshop when Gold expires?");
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill(parts.join("\n\n"));
+    await button("Choose paragraphs").click();
+    const rows=page.locator(".paragraphs input");
+    const agree=page.getByRole("checkbox",{name:/included all relevant/});
+    await rows.nth(1).check();
+    await agree.check();
+    const mark=page.locator(".paragraphs mark");
+    const checkMatch=async(word:string)=>{
+      await see(mark).toHaveText(word);
+      await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+      await see(mark).toBeInViewport({ratio:1,timeout:1100});
+      await checkSearch(page);
+    };
+    await button("Review line 1").press("Enter");
+    await button("Review line 76").click();
+    await button("Review line 76").click();
+    await button("Next match").click();
+    await checkMatch("only if");
+    await button("Previous match").click();
+    await checkMatch("pending");
+    const search=page.getByRole("searchbox",{name:"Find in policy"});
+    await search.fill("Gold");
+    for(const key of ["Enter","Shift+Enter"]){
+      await search.press(key);
+      await checkMatch("Gold");
+      await see(search).toBeFocused();
+    }
+    await search.fill("not in this policy");
+    await see(mark).toHaveCount(0);
+    await search.fill("refund");
+    await checkMatch("refund");
+    await see(rows.nth(1)).toBeChecked();
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(1);
+    await see(agree).toBeChecked();
+  }finally{await browser.close();await pair.stop()}
 });
 
 test.each([

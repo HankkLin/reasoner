@@ -52,6 +52,21 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
       control?.focus({preventScroll:true});
       target.scrollIntoView({block:"nearest"});
     }
+    // The dialog scrolls separately. Leave room for its sticky heading
+    // once the padding above it has scrolled away. On short screens
+    // show the match with the controls even if the list cannot all fit.
+    const dialog=box.closest("dialog");
+    const heading=dialog?.querySelector("header");
+    if(!dialog || !heading || !input.current) return;
+    const view=dialog.getBoundingClientRect();
+    const top=view.top+heading.getBoundingClientRect().height+8;
+    const bottom=view.bottom-8;
+    const start=input.current.getBoundingClientRect().top;
+    let end=box.getBoundingClientRect().bottom;
+    if(end-start>bottom-top) end=(label.querySelector("mark") ?? target).getBoundingClientRect().bottom;
+    if(end-start>bottom-top) return;
+    if(start<top) dialog.scrollTop+=start-top;
+    else if(end>bottom) dialog.scrollTop+=end-bottom;
   }
   useLayoutEffect(reveal,[active]);
 

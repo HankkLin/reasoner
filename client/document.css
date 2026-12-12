@@ -89,6 +89,13 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
   .find-bar + .paragraphs { max-height:clamp(145px,94svh - 600px,40svh); }
 }
 
+/* Keep the search box and a few lines of context together in landscape.
+   The single-line title here needs less space than a two-line dialog. */
+@media(max-height:360px) {
+  dialog:has(.document-picker .find-bar) { scroll-padding-block-start:54px; }
+  .document-picker:has(.find-bar) .find-bar + .paragraphs { max-height:clamp(84px,94svh - 148px,146px); }
+}
+
 .find-bar button:first-of-type svg { transform:rotate(180deg); }
 .find-toggle[aria-expanded="true"] { gap:3px; background:#e4efe5; }
 @media(max-width:380px) {
