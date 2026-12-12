@@ -113,4 +113,23 @@ Main fast-forwarded to `11f205a`. Remote main, develop and m14 matched at public
 
 The release is local. No public deployment, submission, paid calls, authenticated service reads or human study took place. Next, keep the verified default pinned while adding optional input and comparison tools on develop.
 
+## After m14 · policy review and local rehearsal
+
+The default stays pinned to m14. The following additional work was pushed to develop without moving milestone tags. Counts are from targeted runs and overlap. A fresh cumulative run is still required for the enhanced preview.
+
+| Revision | Checks and results |
+| --- | --- |
+| `02d220a` and `8824fd3` | 110 language and mapping checks, then 48 catalog and UI checks. Two explicit grant lists, long input, ambiguity and selection contrast on hover. |
+| `a52e006` and `ab83e66` | 124 related checks for optional policy selection, then 43 for benefit focus and layouts. Real local files exercised the shared benefit, exclusive benefit and unsupported exception on a separately pinned preview. |
+| `7ce20a2` | 123 checks including altered event histories, missing evidence and mismatched policies. A bad response can no longer replace the prior replay. |
+| `81d1181` | Six comparison checks plus 21 related checks. Original and repaired outcomes, local redacted download, missing proof, failure and undo on screens down to 320 px wide. |
+| `fcf0e71` | 38 checks including 3,060 generated cases compared with a separate set calculation, altered results and up to 128 sets for one expiry. Screens inspected on desktop and phone. |
+| `34f4c5d` | 104 checks across six suites. Clause meanings, default assumptions, overrides and stale text. |
+| `f9d63a7` | 18 checks. Delayed saves, failed receipts, overlong drafts, keyboard navigation and showing the correct build on phones. |
+| `9610cbb` | 10 checks in five suites. Local preview health, matching Lean operation, stalled and malformed replies, retry, restored keyboard focus, update pinning and rollback. |
+
+Each change used tests against an isolated production build or local unit cases. Separate browser runs covered Firefox at 1280×720 and 390×844 through `fcf0e71` including the policy, comparison, additional purchases and all seven examples. Edge smoke checks also passed. WebKit could not run under the local OS library policy. No OS protections were changed. Authenticated catalog and sandbox reads still lack configuration, and there is no participant feedback. No public deployment, account changes, paid model calls or submission.
+
+Next, check the optional written question against the named plan and confirmed benefits, then repeat the clean build, offline demo, release and browser checks on the final enhanced candidate.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.

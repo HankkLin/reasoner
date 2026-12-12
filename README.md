@@ -21,6 +21,28 @@ Each example supplies a focused question. The offline parser understands a limit
 | Verified | The matching Lean operation ran successfully. Its scope is described below. |
 | Unknown | A required input is missing or the checker reached its limit. |
 
+## Policy input on develop
+
+Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits.
+
+A complete example with two purchase lists fits in **Proposed rule**.
+
+```text
+Lifetime grants: Workshop.
+Gold grants: Workshop, Office hours.
+When Gold expires, remove all Gold benefits.
+Keep lifetime access.
+```
+
+1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit.
+2. Choose **Workshop**, then **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
+3. Open **Compare rules** for the two outcomes on the same purchases. **Download summary** saves a local text file with benefit numbers, build ID and proof scope. It omits benefit names and the original text.
+4. Use **Try more purchases** to add up to six hypothetical purchases. **Check combinations** tries every subset of the other purchases at one expiry, up to 128 cases. Each counts once. The counts say nothing about customer frequency. These replays do not extend the proof.
+
+For a longer policy, choose **Use a document**. Paste text or open UTF-8 `.txt` or `.md` up to 64 KB and 200 blank-line-separated paragraphs. Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. The full source is cleared when the dialog closes. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
+
+These additions are on develop. The m14 release and its pitch work with the original short rule.
+
 ## Local setup
 
 Use Git, tar, Node.js 24 or newer with npm, Chrome, and Lean **4.36.0** with Lake. The repository pins the Lean toolchain in `lean-toolchain`. With Elan installed, run `lean --version` from the repository first. Keep the matching Lean binaries available on PATH while serving the preview. Chrome is the default Playwright channel.
@@ -61,7 +83,7 @@ Completed features go to [develop](https://github.com/HankkLin/reasoner/tree/dev
 
 [Policy.lean](formal/Policy.lean) proves that removing one membership for one user leaves a benefit available whenever another grant supports it. It also proves that repeating the removal has no further effect. It assumes correct purchase IDs, benefit mappings and expiry events. It cannot certify those inputs or a live account.
 
-Builds use a clean Lake project with the pinned Lean version. The formal sources, build recipe and toolchain have a reviewed SHA-256 digest in `server/proof.ts`. Review any changes and update the binding before building a new policy. The Windows executable uses the shared Lean runtime, so leave the corresponding toolchain bin directory on PATH. `GET /api/verification` checks the local executable and reports its scope and source digest. If it is unavailable or mismatched, a replay cannot establish a proof.
+Builds use a clean Lake project with the pinned Lean version. The formal sources, build recipe and toolchain have a reviewed SHA-256 digest in `server/shared/entitlements.ts`. Review any changes and update the binding before building a new policy. The Windows executable uses the shared Lean runtime, so leave the corresponding toolchain bin directory on PATH. `GET /api/verification` checks the local executable and reports its scope and source digest. If it is unavailable or mismatched, a replay cannot establish a proof.
 
 ## Read-only catalog checks
 
