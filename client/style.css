@@ -37,19 +37,39 @@ textarea { display: block; resize: vertical; }
 .feedback label > * { margin-top: 6px; }
 .quote { align-items: start; padding: 16px; background: var(--paper); gap: 12px; font: 19px/1.45 var(--serif); margin: 12px 0; }
 .quote svg { margin-top: 5px; }
-.gallery { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; margin-top: 36px; }
-.gallery button { display: flex; flex-direction: column; align-items: stretch; text-align: left; justify-content: flex-start; padding: 18px 24px 24px; border-radius: 14px; background: var(--panel); border-color: var(--line); }
-.gallery button:hover:not(:disabled) { border-color: #9a9e90; background: #fffffb; box-shadow: 0 4px 16px #28301f0d; }
-.gallery .art { height: 116px; margin-bottom: 14px; }
-.gallery .eyebrow { color: var(--accent); font-size: 12px; }
-.gallery strong { font: 26px/1.1 var(--serif); letter-spacing: -.035em; }
-.gallery button > span:last-child { font-size: 15px; font-weight: 400; color: var(--muted); }
+.gallery-header h1 { font-size:clamp(42px,4.6vw,66px); margin-bottom:12px; }
+.gallery { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:26px; }
+.gallery button {
+  display:flex; flex-direction:column; align-items:stretch; text-align:left; justify-content:flex-start;
+  padding:16px 20px 22px; border-radius:14px; background:var(--panel); border-color:var(--line); gap:6px;
+}
+.gallery button:hover:not(:disabled), .gallery button:focus-visible {
+  border-color:#889587; background:#fffffb; box-shadow:0 4px 16px #28301f0d;
+}
+.gallery .art { height:110px; margin-bottom:10px; }
+.gallery .eyebrow { color:var(--accent); font-size:13px; }
+.gallery strong { font:clamp(22px,1.85vw,25px)/1.12 var(--serif); letter-spacing:-.035em; gap:6px; }
+.gallery button > span:last-child { font-size:15px; font-weight:400; color:var(--muted); }
+@media (min-width:1101px) {
+  .gallery button:first-child { grid-column:span 2; display:grid; grid-template-columns:1fr 42%; grid-template-rows:auto auto auto; align-content:center; column-gap:0; padding:22px 20px 22px 30px; background:#f0f4ed; border-color:#bfcbbe; }
+  .gallery button:first-child .art { grid-column:2; grid-row:1/4; height:auto; margin:auto; }
+  .gallery button:first-child strong { font-size:clamp(34px,3.25vw,46px); line-height:1; letter-spacing:-.04em; margin-bottom:8px; }
+  .gallery button:first-child:hover { box-shadow:0 4px 16px #28301f0d; border-color:#759886; }
+  .gallery button:first-child .eyebrow { margin-bottom:4px; }
+  .gallery button:first-child strong svg { margin-right:8px; width:23px; height:23px; }
+}
+@media (max-width:1100px) { .gallery { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (min-width: 741px) and (max-height: 800px) {
   .masthead .wrap { min-height: 64px; }
   main { padding-block: 26px; }
   .intro { margin-block: 16px 22px; }
   .intro h1 { font-size: clamp(46px, 5vw, 65px); margin-bottom: 14px; }
   #proposed { height: 108px; }
+  .gallery { margin-top:18px; gap:14px; }
+  .gallery-header h1 { font-size:50px; margin-bottom:8px; }
+  .gallery .art { height:87px; margin-bottom:4px; }
+  .gallery button { padding:11px 18px 16px; }
+
 }
 @media (max-width: 950px) {
   .gallery { grid-template-columns: 1fr 1fr; }
@@ -69,7 +89,14 @@ textarea { display: block; resize: vertical; }
   .topic { gap: 6px 10px; font-size: 13px; }
   .topic .eyebrow { font-size: 12px; padding-right: 10px; gap: 6px; }
   h1 { font-size: clamp(38px, 10vw, 50px); margin-bottom: 14px; }
-  .gallery { grid-template-columns: 1fr; }
+  .gallery { grid-template-columns:minmax(0,1fr); gap:9px; margin-top:18px; }
+  main:has(.gallery) { padding-block:20px; }
+  .gallery button { display:grid; grid-template-columns:clamp(68px,21vw,100px) 1fr; grid-template-rows:auto auto auto; gap:3px 12px; padding:12px 14px 12px 8px; }
+  .gallery .art { grid-column:1; grid-row:1/4; height:auto; align-self:center; margin:0; }
+  .gallery strong { font-size:22px; }
+  .gallery button > span:last-child { font-size:14px; }
+  .gallery-header .lead { font-size:16px; }
+  .gallery-header h1 { font-size:36px; }
   #proposed { min-height: 155px; font-size: 19px; padding: 12px; }
   .details { flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
   .workspace { padding: 12px 16px 18px; }

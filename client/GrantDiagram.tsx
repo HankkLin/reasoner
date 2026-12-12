@@ -80,7 +80,7 @@ export function GrantDiagram({ frames, products, index, select }: {
       </button>)}
     </div>
     <svg className="connectors" width="100%" height="100%" aria-hidden="true">
-      {lines.map(line => <g key={index + ":" + line.index + ":" + line.state} data-state={line.state}>
+      {lines.map(line => <g key={index + ":" + line.index + ":" + line.state + ":" + current.lost.length} data-state={line.state}>
         <path d={line.d} data-from={index} data-to={line.index} />
         <path d={line.d} className="tracer" />
       </g>)}

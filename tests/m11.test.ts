@@ -51,6 +51,7 @@ test.each(sizes)("visible controls, readable evidence and no overflow at %d x %d
     await evidence(page,"View proof",/revokeIdempotent/);
     await click("Examples");
     await check("gallery");
+    if (width>=1280) await see(page.locator(".gallery button").last()).toBeInViewport({ratio:1,timeout:700});
     await page.getByRole("button",{name:/Graduation plan/}).click();
     await see(page.locator("[data-earliest]")).toHaveText("Spring 2028");
     await check("degree");
@@ -123,3 +124,70 @@ test("automated accessibility checks cover the editor, dialogs, all local exampl
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+// Sample the actual drawn endpoints in viewport coordinates. Merely checking
+// the ids can miss a stale path when a label wraps or the layout stacks.
+async function observeMotion(page:Page, step:number, reduced:boolean, targets:number[]) {
+  const observations = await page.evaluate(async ({step,targets})=>{
+    const issues = new Set<string>();
+    const phases = new Set<string>();
+    const sample = () => {
+      const events = [...document.querySelectorAll<HTMLButtonElement>(".events button")];
+      const active = events.findIndex(el=>el.getAttribute("aria-current")==="step");
+      if (active !== step) issues.add("wrong event " + active);
+      const source = events[step].getBoundingClientRect();
+      const grants = [...document.querySelectorAll<HTMLElement>("[data-grant]")];
+      const lines = [...document.querySelectorAll<SVGPathElement>(".connectors [data-from]")];
+      const highlighted = grants.flatMap((g,i)=>g.hasAttribute("data-highlight") ? [i] : []);
+      if (String(highlighted)!==String(targets) || String(lines.map(p=>Number(p.dataset.to)))!==String(targets)) issues.add("wrong targets");
+      for (const line of lines) {
+        const row = grants[Number(line.dataset.to)];
+        const destination = row.getBoundingClientRect();
+        const start = line.getPointAtLength(0).matrixTransform(line.getScreenCTM()!);
+        const end = line.getPointAtLength(line.getTotalLength()).matrixTransform(line.getScreenCTM()!);
+        const stacked = matchMedia("(max-width:740px)").matches;
+        if (Number(line.dataset.from)!==step || Math.abs(start.x - (stacked ? source.left : source.right))>1 ||
+          Math.abs(start.y - (source.top+source.bottom)/2)>1) issues.add("detached event");
+        if (Math.abs(end.x - destination.left)>1 || Math.abs(end.y - (destination.top+destination.bottom)/2)>1 ||
+          line.parentElement?.dataset.state !== row.dataset.state) issues.add("detached grant");
+        const tracer = line.nextElementSibling!;
+        if (tracer.getAttribute("d")!==line.getAttribute("d")) issues.add("stale animation");
+        const style = getComputedStyle(tracer);
+        if (style.display!=="none") phases.add(style.strokeDashoffset);
+      }
+    };
+    const t0 = performance.now();
+    let frames=0;
+    do {
+      await new Promise(requestAnimationFrame);
+      sample();
+      frames++;
+    } while (frames<8 || performance.now()-t0<160);
+    return {issues:[...issues],phases:phases.size,frames};
+  }, {step,targets});
+  expect(observations.issues).toEqual([]);
+  if (reduced) expect(observations.phases).toBe(0);
+  else expect(observations.phases).toBeGreaterThan(1);
+  return observations.frames;
+}
+
+test.each([[1366,768,false],[390,844,false],[1280,720,true],[390,844,true]] as const)(
+  "connectors remain anchored at %d x %d through intermediate frames and reverse playback, reduced motion %s",
+  async(width,height,reduced)=>{
+    const page = await browser.newPage({viewport:{width,height},reducedMotion:reduced?"reduce":"no-preference"});
+    const click=(name:string)=>button(page,name).click();
+    try {
+      await start(page);
+      await click("Review rule");
+      await click("Confirm and replay");
+      let sampled=0;
+      for (const step of [0,1,2,3,2,1,0,1,2,3]) {
+        await page.locator(".events button").nth(step).click();
+        sampled+=await observeMotion(page,step,reduced,step===0?[0]:step===3?[0,1,2]:[1,2]);
+      }
+      await click("Repair rule");
+      await see(page.locator("[data-verdict]")).toHaveText("Verified");
+      sampled+=await observeMotion(page,3,reduced,[1,2]);
+      console.log("Sampled frames",sampled,"at",width,"reduced",reduced);
+    } finally {await page.close();}
+  });

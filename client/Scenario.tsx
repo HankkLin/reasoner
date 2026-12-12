@@ -8,8 +8,10 @@ import { CaseReview } from "./CaseReview.tsx";
 
 export function Gallery({ choose }: { choose: (id: Scenario) => void }) {
   return <>
-    <h1>Explore examples</h1>
-    <p className="lead">Choose a rule to review. These examples use local data.</p>
+    <header className="gallery-header">
+      <h1>Explore examples</h1>
+      <p className="lead">Choose a question, change a rule and see the result. Each example starts with local data.</p>
+    </header>
     <div className="gallery">
       {ids.map(id => <button key={id} onClick={() => choose(id)}>
         <Artwork id={id} />
