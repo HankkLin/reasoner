@@ -115,7 +115,7 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
         return error(translated.status,translated.status===429?"The service is busy. Wait a moment before trying again.":
           "The document could not be read by the analysis service. Try again shortly.");
       }
-      const {proposal,partial}=await translated.json();
+      const {proposal,partial,expanded}=await translated.json();
       const reading=readProposal(input,proposal);
       let model=reading.model;
       evidence=model.rules.filter(({page,quote},i,rules)=>rules.findIndex(r=>r.page===page&&r.quote===quote)===i)
@@ -151,7 +151,7 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
         if(text.trim()&&text.length<=1500&&sources.length&&sources.every(id=>id>0&&id<=model.rules.length))
           explanation={text:text.trim(),sources:[...new Set(sources)]};
       }
-      return {...reading,model,receipt,explanation,usage,partial,topic:explanation&&narrative?.topic||scope.topic};
+      return {...reading,model,receipt,explanation,usage,partial,expanded,topic:explanation&&narrative?.topic||scope.topic};
     }
     const answers:DocumentAnswer[]=[],unchecked:string[]=[];
     let failure:Response|undefined;

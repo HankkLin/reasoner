@@ -12,6 +12,7 @@ export type DocumentAnswer={
   unchecked?:string[];
   task?:"decision"|"criteria"|"scan"|"explain";
   partial?:boolean;
+  expanded?:boolean;
   model:PolicyModel;
   receipt:Receipt;
   explanation:Explanation|null;

@@ -107,6 +107,39 @@ test("a scope-limited eligibility result is explicitly bounded, and a general re
   }finally{await pair.stop();}
 },30000);
 
+test("a missing exception can be recovered once, only using newly included evidence",async()=>{
+  const pair=await testPreview(),dir=join(pair.root,"builds",pair.version);
+  try{
+    const text=pages[0].text+" "+"The borrowing desk has a window. ".repeat(8)+"A hold includes a reservation."+" The library has a fountain.".repeat(640);
+    for(const extra of [false,true]){
+      const calls:string[]=[];
+      const run=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+        const req=JSON.parse(String(init.body)),name=req.text.format.name;
+        calls.push(name);
+        if(name==="passage_selection")return provider({lines:[1]});
+        if(name==="explanation")return provider(prose);
+        const lines=JSON.parse(req.input).pages[0].lines;
+        const rule={...translation.rules[0],quote:"1"};
+        if(calls.length===2){
+          expect(lines[10]).toBeUndefined();
+          return provider({...translation,rules:[rule],unresolved:["The meaning of a hold is missing."]});
+        }
+        expect(lines[10]).toBe("A hold includes a reservation.");
+        return provider({...translation,rules:[rule,...(extra?[{...rule,quote:"10",when:["reservation"],then:"hold"}]:[])],
+          facts:[...translation.facts,{id:"reservation",label:"A reservation exists"}]});
+      }});
+      const res=await run(new Request("http://localhost/",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({pages:[{page:1,text}],question,consent:"analyze"})}),dir);
+      const body=await res.json();
+      expect(calls).toEqual(["passage_selection","policy_reading","policy_reading",...(extra?["explanation"]:[])]);
+      expect(body.usage).toHaveLength(calls.length);
+      expect(res.status).toBe(extra?200:422);
+      if(extra)expect(body.expanded).toBe(true);
+      else expect(body.error).toContain("meaning of a hold");
+    }
+  }finally{await pair.stop();}
+},30000);
+
 test("long documents travel in full and a late exception stays citable",async()=>{
   const exception="Tenants can opt out of rent reminders.";
   const doc={pages:[{page:1,text:"A tenant has an account. ".repeat(9000)+exception}],question:"Can I opt out of rent reminders?"};

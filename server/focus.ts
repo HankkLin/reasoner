@@ -66,3 +66,26 @@ export async function focus(source:Source,send:Provider,token:string,signal:Abor
   }
   return result.length?result:full;
 }
+
+// A question can remain unresolved because a definition was just outside
+// the retrieved passage. Add nearby original lines, keeping all initial
+// evidence and addresses. Never repeat the same selection.
+export function expandContext(source:Source,scope:DocumentScope):DocumentScope|undefined{
+  if(!source.payload.question||!scope.partial)return;
+  const addresses=(pages:DocumentScope["pages"])=>pages.flatMap(({page,lines})=>Object.keys(lines).map(id=>page+"/"+id));
+  const before=new Set(addresses(scope.pages));
+  const all=addresses(source.payload.pages);
+  if(all.length<=before.size)return;
+  for(const radius of [12,6,2]){
+    const included=new Set(before);
+    for(const [i,address] of all.entries())if(before.has(address))
+      for(const near of all.slice(Math.max(0,i-radius),i+radius+1))included.add(near);
+    if(included.size===before.size)return;
+    const pages=source.payload.pages.flatMap(({page,lines})=>{
+      const selected=Object.entries(lines).filter(([id])=>included.has(page+"/"+id));
+      return selected.length?[{page,lines:Object.fromEntries(selected)}]:[];
+    });
+    if(Buffer.byteLength(JSON.stringify(pages))<31000)
+      return {pages,partial:source.partial||included.size<all.length};
+  }
+}

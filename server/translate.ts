@@ -1,5 +1,5 @@
 import {indexPassages} from "./passages.ts";
-import {focus,type DocumentScope} from "./focus.ts";
+import {focus,expandContext,type DocumentScope} from "./focus.ts";
 import {parseEnv} from "node:util";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -54,10 +54,12 @@ export async function translateScope({source,scope,send,input,token,deadline,rep
   source:ReturnType<typeof indexPassages>;scope:DocumentScope;send:Provider;input:Selection;
   token:string;deadline:AbortSignal;repair:()=>boolean;secondary?:boolean;
 }){
-  async function translate(retry:boolean):Promise<Response>{
+  const initial=scope;
+  async function translate(retry:boolean,scope:DocumentScope=initial):Promise<Response>{
+    const expanded=scope!==initial;
     deadline.throwIfAborted();
     const body=JSON.stringify({pages:scope.pages,question:input.question});
-    const settings=translationSettings(body,retry,secondary);
+    const settings=translationSettings(body,retry,secondary||expanded);
     const compactScan=!input.question&&!scope.partial&&
       scope.pages.reduce((n,p)=>n+Object.keys(p.lines).length,0)<=limits.rules;
     const response=await send(endpoint,{
@@ -77,7 +79,7 @@ export async function translateScope({source,scope,send,input,token,deadline,rep
       return problem(502,"OpenAI could not process this request. Try later or continue locally.");
     }
     const raw=await response.json();
-    if(!retry&&raw.status==="incomplete"&&raw.incomplete_details?.reason==="max_output_tokens"&&repair())
+    if(!expanded&&!retry&&raw.status==="incomplete"&&raw.incomplete_details?.reason==="max_output_tokens"&&repair())
       return translate(true);
     if(raw.status!=="completed"||!Array.isArray(raw.output))
       return problem(422,"The document reading did not finish. No conclusion has been drawn.");
@@ -87,7 +89,15 @@ export async function translateScope({source,scope,send,input,token,deadline,rep
     try{
       const proposal=proposalSchema.parse(JSON.parse(parts[0].text));
       if(!proposal.rules.length)return problem(422,proposal.unresolved[0]??"The provided text doesn’t state a rule that answers this question.");
-      for(const rule of proposal.rules)rule.quote=source.restore(rule.page,rule.quote,scope.pages);
+      let newEvidence=false;
+      for(const rule of proposal.rules){
+        const quote=source.restore(rule.page,rule.quote,scope.pages);
+        if(expanded){
+          try{source.restore(rule.page,rule.quote,initial.pages);}
+          catch{newEvidence=true;}
+        }
+        rule.quote=quote;
+      }
       const {model}=readProposal(input,proposal);
       // Only a disjoint pair of circumstances may restrict the search space.
       // A supposed "scope" restriction cannot override the claim being proved.
@@ -98,9 +108,20 @@ export async function translateScope({source,scope,send,input,token,deadline,rep
       }
       if(model.given.some(id=>Math.abs(id)>n)||(model.ask&&Math.abs(model.ask)<=n))
         throw Error("The question cannot assume a policy outcome");
-      return Response.json({proposal,model:settings.model,partial:scope.partial});
+      if(expanded&&(!newEvidence||model.unresolved.length))return problem(422,unverified);
+      if(!expanded&&!retry&&model.unresolved.length&&!deadline.aborted){
+        const wider=expandContext(source,scope);
+        if(wider&&repair()){
+          const extra=await translate(false,wider).catch(()=>null);
+          if(extra?.ok){
+            const updated=await extra.clone().json();
+            if(updated.proposal.task===proposal.task)return extra;
+          }
+        }
+      }
+      return Response.json({proposal,model:settings.model,partial:scope.partial,expanded});
     }catch{
-      if(!retry&&!deadline.aborted&&repair())return translate(true);
+      if(!expanded&&!retry&&!deadline.aborted&&repair())return translate(true);
       return problem(422,unverified);
     }
   }
