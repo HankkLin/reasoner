@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { identifier } from "./proof.ts";
+import { normalizeLabel, validLabel } from "./shared/labels.ts";
 
 const unique = <T>(items: T[]) => new Set(items).size === items.length;
 const seasons = ["Winter", "Spring", "Summer", "Fall"] as const;
 const term = z.strictObject({ season: z.enum(seasons), year: z.int().min(2000).max(2150) });
 const slot = z.int().min(0).max(5);
 const requirement = z.strictObject({
-  id: identifier, name: identifier, completed: z.boolean(),
+  id: identifier, name: identifier.refine(validLabel).transform(normalizeLabel), completed: z.boolean(),
   offered: z.array(slot).max(6).refine(unique).nullable(),
   requires: z.array(identifier).max(8).refine(unique)
 });

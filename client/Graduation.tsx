@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import type { DegreePlan, DegreeResult, Requirement } from "../server/graduation.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
 import { useScenario } from "./useScenario.ts";
 import "./planner.css";
 
@@ -26,20 +27,27 @@ function CourseEditor({ id, courses, save, close }: {
   const [known, setKnown] = useState(existing?.offered !== null);
   const [name, setName] = useState(existing?.name ?? "");
   const [offered, setOffered] = useState(existing?.offered ?? []);
-  const duplicate = courses.some(c => c.id !== id && c.name.toLowerCase() === name.trim().toLowerCase());
+  const hint = useId();
+  const label = normalizeLabel(name).replace(/^ +| +$/g,"");
+  const duplicate = courses.some(c => c.id !== id && c.name.toLowerCase() === label.toLowerCase());
+  const issue = label.length > 64 ? "Use up to 64 characters. Your full entry is still here."
+    : label && !validLabel(label) ? "Remove hidden characters and line breaks from the name."
+    : duplicate ? "Give each course a distinct name." : "";
+  const valid = !!label && !issue;
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (duplicate || !name.trim()) return;
+    if (!valid) return;
     const data = new FormData(e.currentTarget);
-    const next = { id, name:name.trim(), completed:data.has("completed"),
+    const next = { id, name:label, completed:data.has("completed"),
       offered:known ? [...offered].sort((a,b)=>a-b) : null, requires:data.getAll("prerequisite").map(String) };
     save(existing ? courses.map(c => c.id === id ? next : c) : [...courses, next]);
   }
   const dependents = courses.filter(c => c.requires.includes(id)).map(c => c.name);
   return <Dialog title={existing ? "Edit course" : "Add course"} close={close}>
     <form className="course-form" onSubmit={submit}>
-      <label>Course name<input required maxLength={64} value={name} onChange={e => setName(e.target.value)}/></label>
-      {duplicate && <p role="alert">Give each course a distinct name.</p>}
+      <label>Course name<input required spellCheck={false} autoComplete="off" value={name}
+        aria-invalid={!!issue} aria-describedby={issue ? hint : undefined} onChange={e => setName(e.target.value)}/></label>
+      {issue && <p id={hint} role="alert">{issue}</p>}
       <label className="tick"><input type="checkbox" name="completed" defaultChecked={existing?.completed}/>Already complete</label>
       <fieldset><legend>Offering terms</legend>
         <label className="tick"><input type="checkbox" checked={known} onChange={e=>setKnown(e.target.checked)}/>Availability known</label>
@@ -57,7 +65,7 @@ function CourseEditor({ id, courses, save, close }: {
       </fieldset>}
       {!!dependents.length && <small>Removing this course also removes it as a prerequisite for {dependents.join(", ")}.</small>}
       <div className="actions">
-        <button className="primary" disabled={duplicate || !name.trim()}>Save course</button>
+        <button className="primary" disabled={!valid}>Save course</button>
         {existing && courses.length > 1 && <button type="button" onClick={() => save(courses.filter(c => c.id !== id)
           .map(c => ({ ...c, requires:c.requires.filter(r => r !== id) })))}>Remove course</button>}
       </div>

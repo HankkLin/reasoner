@@ -6,11 +6,13 @@ input[type=checkbox] { width: 19px; height: 19px; padding: 0; accent-color: var(
 .planning .strip { margin-top: 26px; }
 .planning h2 { margin: 0; font-size: 27px; }
 .course-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-block-start: 1px solid var(--line); }
+.course-row > div { min-width:0; overflow-wrap:anywhere; }
 .course-row .tick { font-size: 17px; }
 .course-row small { display: block; margin-left: 29px; }
 .course-row button { color: var(--green); }
 .planning p.caption { margin: 12px 0 0; }
 .course-form { margin-top: 16px; display: grid; gap: 14px; }
+.course-form p[role=alert] { color:#a43010; margin:-6px 0 0; }
 .course-form fieldset { border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .course-form legend { font-weight: 600; font-size: 15px; }
 .slots { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
