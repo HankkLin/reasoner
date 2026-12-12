@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { DegreePlan, DegreeResult, Requirement } from "../server/graduation.ts";
 import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
+import { ScheduleChoices } from "./ScheduleChoices.tsx";
 import { useScenario } from "./useScenario.ts";
 import "./planner.css";
 
@@ -73,7 +74,7 @@ function CourseEditor({ id, courses, save, close }: {
   </Dialog>;
 }
 
-function Schedule({ result, plan }: { result: DegreeResult; plan: DegreePlan }) {
+function Schedule({ result, plan, compare }: { result: DegreeResult; plan: DegreePlan; compare:()=>void }) {
   const [show, setShow] = useState(false);
   const { verdict, earliest } = result;
   const courseName = (id: string) => plan.facts.courses.find(c => c.id === id)?.name;
@@ -88,7 +89,10 @@ function Schedule({ result, plan }: { result: DegreeResult; plan: DegreePlan }) 
         <strong>{group.length ? group.map(courseName).join(", ") : "No courses"}</strong>
       </li>)}
     </ol>}
-    <button className="hint" onClick={() => setShow(true)}><Mark size={18}/>Why this date</button>
+    <div className="plan-actions">
+      <button className="hint" aria-haspopup="dialog" onClick={() => setShow(true)}><Mark size={18}/>Why this date</button>
+      {verdict==="Conflict" && <button className="secondary" aria-haspopup="dialog" onClick={compare}>Compare schedules</button>}
+    </div>
     {show && <Dialog title="Schedule evidence" close={() => setShow(false)}>
       <p>{result.evidence}</p>
       <p>Prerequisites must finish in an earlier term. Completed courses use no future seats.</p>
@@ -101,6 +105,7 @@ function Schedule({ result, plan }: { result: DegreeResult; plan: DegreePlan }) 
 export function Graduation() {
   const {current, result, error, update, reset, canUndo, undo, retry, answerRef} = useScenario<DegreePlan, DegreeResult>(initial);
   const [editing, setEditing] = useState<string>();
+  const [comparing, setComparing] = useState(false);
   const { rules, facts } = current;
   const change = (courses: Requirement[]) => update({ ...current, facts: { ...facts, courses } });
   return <>
@@ -142,10 +147,16 @@ export function Graduation() {
         <p className="caption">Check a course to count it as completed. Edit it to change prerequisites or offerings.</p>
       </section>
       <div data-answer tabIndex={-1} ref={answerRef}>
-        {result ? <Schedule result={result} plan={current}/> : error ? <Interrupted error={error} retry={retry}/>
+        {result ? <Schedule result={result} plan={current} compare={()=>setComparing(true)}/> : error ? <Interrupted error={error} retry={retry}/>
           : <p role="status">Checking schedules…</p>}
       </div>
     </div>
+    {comparing && result && <ScheduleChoices plan={current} original={result} close={()=>setComparing(false)}
+      apply={next=>{
+        setComparing(false);
+        update(next);
+        requestAnimationFrame(()=>answerRef.current?.focus());
+      }}/>}
     {editing && <CourseEditor id={editing} courses={facts.courses} close={()=>setEditing(undefined)}
       save={changes => { change(changes); setEditing(undefined); }}/>}
   </>;

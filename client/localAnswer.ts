@@ -16,3 +16,5 @@ export function matchesExample(input: DegreePlan | Illustration, reply: unknown)
 export function matchesReading(domain: string, text: string, reply: unknown) {
   return equal(parseRule({domain, text}), reply);
 }
+
+export { alternatives } from "./alternatives.ts";
