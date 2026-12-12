@@ -46,3 +46,9 @@ dialog::backdrop { background: #191e1aaa; }
   .check-actions > * { flex:1 0 100%; }
   .runtime { padding:14px; }
 }
+
+/* Allow for a sticky two-line title when the browser scrolls to a newly
+   focused control, especially while tabbing back toward the title. */
+dialog:has(.document-picker, .plan-options, .catalog, .reading, .sentence) {
+  scroll-padding-block: 96px 10px;
+}
