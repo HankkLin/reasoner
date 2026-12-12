@@ -10,9 +10,10 @@ const request = z.strictObject({
 type Expiry = "associated" | typeof policy;
 type Clause = {
   original:string; meaning:string;
-  kind:"facts"|"expiry"|"promise"|"renewal"|"grants";
+  kind:"facts"|"expiry"|"promise"|"renewal"|"grants"|"question";
 };
 export type Interpretation = {
+  question?: { target: string; benefit: string };
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
   values: Record<string, string | number> & { target?: string; expiry?: Expiry };
@@ -113,15 +114,36 @@ function writtenBenefits(raw:string) {
   return labels;
 }
 
+// A question may narrow the displayed answer, never the expiry action or
+// the set of benefits checked. Bind it to the rule even when it comes first.
+const queryEvent = /^(.+?) (?:when|after|once) (?:(?:the|my) )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)\s*\?$/i;
+const pluralQuery = /^(?:which benefits (?:stay|remain|will i keep)|what will i keep)$/i;
+const queryFillers = new Set(["anything","everything","i","it","me","my","some","still","them","these","they","will","you","your"]);
+
+function readQuestion(line:string) {
+  const match=queryEvent.exec(line.replace(/^question: */i,""));
+  if(!match || reserved.has(match[2].toLowerCase())) return;
+  const [,query,target]=match;
+  if (pluralQuery.test(query)) return {target,benefit:""};
+  const name=/^will i (?:still )?(?:keep|have access to) (.+)$/i.exec(query)?.[1]
+    ?? /^will (.+) (?:stay|remain)$/i.exec(query)?.[1];
+  const labels=name && writtenBenefits(name);
+  if (!labels || labels.length!==1) return;
+  const benefit=labels[0];
+  if (reserved.has(benefit.toLowerCase()) || benefit.toLowerCase().split(/[ -]+/).some(w=>queryFillers.has(w))) return;
+  return {target,benefit};
+}
+
 export function parseRule(data: unknown): Interpretation {
   const validated = request.safeParse(data);
   if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
   const { domain, text } = validated.data;
   if (domain !== "membership") return numericFacts(domain, text);
-  const parts = text.split(/[.;!\n]+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
+  const parts = text.split(/[.;!\n]+|(?<=\?)\s+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
   const clauses: Clause[] = [];
   const grants=new Map<string,string[]>();
   const issues: string[] = [];
+  let question: Interpretation["question"];
   let target: string | undefined;
   let expiry: Expiry | undefined;
   for (const original of parts) {
@@ -141,7 +163,19 @@ export function parseRule(data: unknown): Interpretation {
     }
     const line = original.replace(/[’‘]/g, "'").replace(/\s+/g, " ");
     const lower = line.toLowerCase();
-    if (guarantee.test(lower)) {
+    if (line.includes("?")) {
+      const query=readQuestion(original.replace(/\p{Zs}+/gu," "));
+      if (!query) {
+        issues.push("Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires.");
+      } else if (question) {
+        issues.push("Use one question at a time. You can still check all benefits.");
+      } else {
+        question=query;
+        clauses.push({ original, kind:"question", meaning:query.benefit
+          ? "Follow " + query.benefit + " through expiry. Check all benefits."
+          : "Show which benefits stay when the plan expires." });
+      }
+    } else if (guarantee.test(lower)) {
       clauses.push({ original, kind:"promise", meaning: "Independent purchases should keep their benefits." });
     } else if (renewal.test(lower)) {
       clauses.push({ original, kind:"renewal", meaning: "Access continues to the end of the paid period." });
@@ -162,6 +196,8 @@ export function parseRule(data: unknown): Interpretation {
     }
   }
   if (!target || !expiry) issues.push("Include a clear expiry rule, such as “When Pro expires, remove all Pro benefits.”");
+  if (target && question && question.target.toLowerCase()!==target.toLowerCase())
+    issues.push("Your question names " + question.target + " but the rule ends " + target + ". Use the same plan in both.");
   let mappings: Interpretation["mappings"];
   if (target && grants.size) {
     const lifetime=grants.get("lifetime");
@@ -175,5 +211,6 @@ export function parseRule(data: unknown): Interpretation {
     }
   }
   return { text, clauses, issues, supported: !issues.length, ...(mappings && {mappings}),
+    ...(!issues.length && question && target ? {question:{...question,target}} : {}),
     values: target && expiry ? { target, expiry } : {} };
 }

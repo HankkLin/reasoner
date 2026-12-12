@@ -25,17 +25,18 @@ Each example supplies a focused question. The offline parser understands a limit
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits.
 
-A complete example with two purchase lists fits in **Proposed rule**.
+You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule.
 
 ```text
 Lifetime grants: Workshop.
 Gold grants: Workshop, Office hours.
 When Gold expires, remove all Gold benefits.
 Keep lifetime access.
+Will Workshop stay when Gold expires?
 ```
 
 1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit.
-2. Choose **Workshop**, then **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
+2. Check that **Workshop** is selected and choose **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
 3. Open **Compare rules** for the two outcomes on the same purchases. **Download summary** saves a local text file with benefit numbers, build ID and proof scope. It omits benefit names and the original text.
 4. Use **Try more purchases** to add up to six hypothetical purchases. **Check combinations** tries every subset of the other purchases at one expiry, up to 128 cases. Each counts once. The counts say nothing about customer frequency. These replays do not extend the proof.
 

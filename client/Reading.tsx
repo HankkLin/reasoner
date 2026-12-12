@@ -3,7 +3,7 @@ import { Dialog } from "./Controls.tsx";
 
 const role = {
   grants:"Purchase benefits", promise:"Access promise", expiry:"Expiry action",
-  renewal:"Cancellation", facts:"Facts"
+  question:"Your question", renewal:"Cancellation", facts:"Facts"
 } as const;
 
 export function Reading({parsed,changes,close}:{

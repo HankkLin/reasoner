@@ -125,3 +125,17 @@ dialog:has(.reading) { width:min(94vw,620px); }
   .proposal-head .eyebrow { font-size:12px; }
   .proposal-head button.hint { font-size:13px; }
 }
+
+/* Keep a five-line rule and question in view on common projector screens. */
+@media (min-width:1000px) and (max-height:940px) {
+  main:has(.confirm) { padding-block:clamp(14px,16vh - 101px,42px); }
+  .stage-heading:has(~ .confirm) > div { display:flex; gap:24px; align-items:center; }
+  .stage-heading:has(~ .confirm) h1 { margin:0; font-size:clamp(40px,5.4vh,50px); }
+  .stage-heading:has(~ .confirm) { margin-bottom:clamp(10px,6vh - 33px,22px); }
+  .workspace.confirm { padding-block:clamp(14px,4vh - 15px,22px); }
+  .confirm .quote { margin-block:6px 12px; font-size:clamp(18px,2.3vh,21px); line-height:1.35; padding-block:10px; }
+  .confirm-grid { gap:4%; }
+  .confirm-grid h2 { margin-bottom:10px; }
+  .confirm-grid label { margin-bottom:8px; }
+  .confirm .details { padding-top:10px; margin-top:6px; }
+}

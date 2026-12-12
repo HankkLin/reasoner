@@ -13,6 +13,7 @@ import "./replay.css";
 
 export type MappingDraft = {
   written?: Interpretation["mappings"];
+  question?: Interpretation["question"];
   focus?: string;
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
@@ -50,14 +51,16 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
       setParsed(data);
       if (data.values.expiry) setExpiry(data.values.expiry);
       const fromText=data.mappings;
+      const sameQuestion=saved?.question?.benefit===data.question?.benefit;
       const sameLists=JSON.stringify(saved?.written)===JSON.stringify(fromText);
+      const previous=saved?.target===data.values.target && sameQuestion && sameLists ? saved?.focus : undefined;
+      setFocus(excerpt?.focus ?? previous ?? data.question?.benefit ?? "");
       if (fromText && !(sameLists && saved && saved.target===data.values.target)) {
         setLifetime(fromText.lifetime.join(", "));
         setRecurring(fromText.recurring.join(", "));
       } else if (saved && saved.target === data.values.target) {
         setLifetime(saved.lifetime);
         setRecurring(saved.recurring);
-        if (!excerpt) setFocus(saved.focus ?? "");
         setOneSource(saved.oneSource);
         setSubSource(saved.subSource);
       }
@@ -67,7 +70,7 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
 
   const target = parsed?.values.target;
   function editRule() {
-    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,focus} : undefined);
+    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,question:parsed.question,focus} : undefined);
   }
   const oneTime = benefits(lifetime);
   const subscription = benefits(recurring);
@@ -75,8 +78,10 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   const written=parsed?.mappings;
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
+  const changedQuestion=parsed?.question && parsed.question.benefit!==focus;
   const changes:string[]=[];
   if (target && parsed?.supported) {
+    if (changedQuestion) changes.push(focus ? "Focus on "+focus+"." : "Show all benefits together.");
     if (expiry!==parsed.values.expiry) changes.push(expiry==="associated"
       ? "Remove every benefit in "+target+"." : "Remove only "+target+" grants.");
     if (oneSource || JSON.stringify(oneTime)!==JSON.stringify(written?.lifetime??["Course"]))
@@ -150,10 +155,13 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
             {absent && <option value={focus} disabled>{focus} · Missing</option>}
             {choices.map(name=><option key={name} value={name}>{name}</option>)}
           </select></label>
-          {focus && <p className="notice" role="status">
-            {!excerpt && excerptQuestion(focus)+" "}The verdict covers all benefits.
+          {changedQuestion && <p className="notice" role="status" data-question-edit>
+            Your written question asks about {parsed.question?.benefit || "all benefits"}. Confirm to focus on {focus || "all benefits"}.
           </p>}
-          <p>Cancellation stops renewal. Paid access lasts until {target} expires.</p>
+          {focus && <p className="notice" role="status">
+            {!excerpt && !parsed.question && excerptQuestion(focus)+" "}The verdict covers all benefits.
+          </p>}
+          <p>Cancellation stops renewal. Access lasts until {target} expires.</p>
           <p><strong>Guarantee</strong> · Keep benefits from other active purchases.</p>
         </div>
         <div>

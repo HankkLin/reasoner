@@ -91,6 +91,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
       <div className="quote"><Mark size={18}/>When Gold expires, remove all Gold benefits. Keep lifetime access.</div>
       <p>You can include both lists in the rule, using commas between benefit names.</p>
       <div className="quote"><Mark size={18}/>Lifetime grants: Course. Gold grants: Course, Chat.</div>
+      <p>You can add one question on its own line, such as “Will Course stay when Gold expires?” Or choose a benefit during review.</p>
       <p>Next, confirm which benefits the purchases grant. If the rule breaks the promise, try a fix on the same purchases.</p>
       <p className="caption">This field checks a short rule locally. You don’t need a full document or a separate question. To work from a longer policy, choose Use a document. Leave out customer details.</p>
     </Dialog>}
