@@ -306,3 +306,68 @@ test.each([390,1280])("selected controls keep a readable surface under the point
     await inspect(".events [aria-current=step]","Selected expiry event");
   } finally { await page.close(); }
 });
+
+test.each([["dark",false],["light",true]] as const)(
+  "forced colors retain the selected source, step and related grants in the %s palette, reduced motion %s",
+  async(colorScheme,reduced)=>{
+    const page=await browser.newPage({viewport:{width:1280,height:720},colorScheme,forcedColors:"active",
+      reducedMotion:reduced?"reduce":"no-preference"});
+    const errors=trackErrors(page);
+    const click=(name:string)=>button(page,name).click();
+    try{
+      // Keep the catalog entirely local. Focus and the selected source may differ.
+      await page.route("**/api/whop/**",route=>route.fulfill({json:{
+        ok:false,source:route.request().url().includes("catalog")?"catalog":"public",reason:"offline"
+      }}));
+      await start(page);
+      expect(await page.evaluate(()=>matchMedia("(forced-colors: active)").matches)).toBe(true);
+      await click("Review rule");
+      await click("Browse Whop");
+      await click("My catalog");
+      await button(page,"Public").focus();
+      await see(button(page,"Public")).toBeFocused();
+      await see(button(page,"My catalog")).toHaveAttribute("aria-pressed","true");
+      const underlined=async (selector:string)=>page.locator(selector).evaluateAll(elements=>
+        elements.map(el=>getComputedStyle(el).textDecorationLine.includes("underline")));
+      expect.soft(await underlined(".sources button")).toEqual([false,true,false]);
+      await page.keyboard.press("Escape");
+      await click("Confirm and replay");
+      const events=page.locator(".events button");
+      const check=async(current:number,highlighted:boolean[])=>{
+        await see(events.nth(current)).toHaveAttribute("aria-current","step");
+        expect.soft(await underlined(".events button > span:last-child")).toEqual([0,1,2,3].map(i=>i===current));
+        const granted=await page.locator("[data-grant]").evaluateAll(rows=>rows.map(el=>{
+          const style=getComputedStyle(el);
+          return style.outlineStyle!=="none" && parseFloat(style.outlineWidth)>=2 && parseFloat(style.outlineOffset)<0;
+        }));
+        expect.soft(granted).toEqual(highlighted);
+        const targets=highlighted.flatMap((on,i)=>on?[i]:[]);
+        await observeMotion(page,current,reduced,targets);
+        const visible=await page.locator(".connectors [data-to]").evaluateAll(all=>{
+          const swatch=document.createElement("span");
+          swatch.style.color="CanvasText";
+          document.body.append(swatch);
+          const ink=getComputedStyle(swatch).color;
+          swatch.remove();
+          return all.every(path=>getComputedStyle(path).stroke===ink);
+        });
+        expect.soft(visible).toBe(true);
+      };
+      await check(0,[true,false,false]);
+      await click("Next step");
+      await check(1,[false,true,true]);
+      await page.setViewportSize({width:390,height:844});
+      await click("Next step");
+      await check(2,[false,true,true]);
+      await click("Next step");
+      await check(3,[true,true,true]);
+      await click("Repair rule");
+      await see(page.locator("[data-verdict]")).toHaveText("Verified");
+      await check(3,[false,true,true]);
+      await events.last().press("ArrowLeft");
+      await see(events.nth(2)).toBeFocused();
+      await check(2,[false,true,true]);
+      await layout(page,"high contrast replay");
+      expect(errors).toEqual([]);
+    } finally {await page.close()}
+  });

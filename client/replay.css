@@ -117,6 +117,19 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   .tracer { display: none; }
 }
+/* The active step and selected source can differ from keyboard focus.
+   Keep the event and its grants identifiable when fills are replaced. */
+@media (forced-colors: active) {
+  .sources button[aria-pressed="true"], .events button[aria-current="step"] > span:last-child {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+  .events button[aria-current="step"] .step-dot { border: 3px double currentColor; }
+  [data-grant][data-highlight] { outline: 2px solid CanvasText; outline-offset: -4px; }
+  .connectors g[data-state] { stroke: CanvasText; }
+  .tracer { stroke: Canvas; }
+  .grant-name svg { color: CanvasText; }
+}
 
 .proposal-head { display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; }
 .proposal-head button.hint { margin:0; padding-block:4px; min-height:34px; }
