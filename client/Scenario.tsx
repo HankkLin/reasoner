@@ -27,7 +27,7 @@ export function ScenarioView({ id, draft, edit, reset }: {
   id: Scenario; draft: string; edit: (s: string) => void; reset: () => void
 }) {
   const current = examples[id];
-  const [show, setShow] = useState(false);
+  const [show, setShow] = useState<"why" | "guide">();
   const [review, setReview] = useState(false);
   if (id === "graduation") return <Graduation/>;
   if (id !== "membership") return <CaseReview id={id}/>;
@@ -44,21 +44,30 @@ export function ScenarioView({ id, draft, edit, reset }: {
       <div>
         <h1>{current.title}</h1>
         <p className="lead">{current.intro}</p>
-        <button className="hint" onClick={() => setShow(true)}><Mark size={18} />Why this matters</button>
+        <button className="hint" aria-haspopup="dialog" onClick={() => setShow("why")}><Mark size={18} />Why this matters</button>
       </div>
       <Artwork id={id} />
     </section>
     <section className="workspace">
-      <div className="strip">
+      <div className="strip input-tools">
         <label htmlFor="proposed">Proposed rule</label>
+        <button className="guide" aria-haspopup="dialog" onClick={()=>setShow("guide")}>What can I enter?</button>
         <button onClick={reset}><Icon name="reset" size={16}/>Reset</button>
       </div>
-      <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)} />
-      <div className="details"><span>Review the interpretation before replaying a purchase.</span>
+      <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)}
+        aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>
+      <div className="details"><span id="input-help">Try the sample or enter one expiry rule. Next, confirm what each purchase unlocks.</span>
         <button className="primary" disabled={!draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
       </div>
     </section>
-    {show && <Dialog title="Why this matters" close={() => setShow(false)}>
+    {show === "guide" && <Dialog title="What can I enter?" close={()=>setShow(undefined)}>
+      <p>This example asks one question. <strong>Which benefits should a customer keep when a membership expires?</strong></p>
+      <p>Enter the relevant clause. Name the plan, when it ends and what to remove. You can add a promise to protect separate purchases.</p>
+      <div className="quote"><Mark size={18}/>When Gold expires, remove all Gold benefits. Keep lifetime access.</div>
+      <p>Next, confirm which benefits the purchases grant. If the rule breaks the promise, try a fix on the same purchases.</p>
+      <p className="caption">This field checks a short rule locally. You don’t need a full document or a separate question. Leave out customer details.</p>
+    </Dialog>}
+    {show === "why" && <Dialog title="Why this matters" close={() => setShow(undefined)}>
       <p>{current.note}</p><div className="quote"><Mark size={18}/><span>{current.rule}</span></div>
       <p className="caption">Source · {current.source} example, synthetic data</p>
     </Dialog>}

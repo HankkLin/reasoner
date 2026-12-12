@@ -1,7 +1,7 @@
 export const examples = {
   membership: {
-    name: "Membership access", source: "Whop", title: "Can a cancellation erase lifetime access?",
-    intro: "A student buys the course for life, then adds Pro. Both purchases unlock the same course.",
+    name: "Membership access", source: "Whop", title: "Will lifetime access survive when Pro ends?",
+    intro: "A student buys a course for life, then adds Pro. Both unlock the same course. Replay the rule to see what the student keeps.",
     rule: "When Pro expires, remove all Pro benefits. Keep lifetime course access while its purchase is active.",
     note: "Lifetime and Pro both grant the course. Ending one purchase should leave the other intact. Check which purchase supports each benefit before removing access.",
     detail: "One course, two purchases"

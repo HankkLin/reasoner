@@ -60,6 +60,29 @@ test.each(sizes)("visible controls, readable evidence and no overflow at %d x %d
   } finally { await page.close(); }
 });
 
+test("the input guide explains the built-in question and scope without replacing typed text",async()=>{
+  const page=await browser.newPage({viewport:{width:360,height:740}});
+  try {
+    await start(page);
+    const editor=page.getByRole("textbox",{name:"Proposed rule"});
+    const draft="When Silver expires, remove its benefits.";
+    await editor.fill(draft);
+    await see(editor).toHaveAccessibleDescription(/one expiry rule/i,{timeout:900});
+    await button(page,"What can I enter?").press("Enter");
+    const guide=page.getByRole("dialog");
+    await see(guide).toContainText("Which benefits");
+    await see(guide).toContainText("full document");
+    await see(guide).toContainText("purchases");
+    await layout(page,"guide");
+    await scan(page,"guide");
+    await page.keyboard.press("Escape");
+    await see(button(page,"What can I enter?")).toBeFocused();
+    await see(editor).toHaveValue(draft);
+    await button(page,"Review rule").click();
+    await see(page.getByRole("textbox",{name:"Silver grants"})).toBeVisible();
+  } finally { await page.close(); }
+});
+
 test("keyboard playback moves and retains focus on the selected event and after a repair",async()=>{
   const page = await browser.newPage();
   try {
