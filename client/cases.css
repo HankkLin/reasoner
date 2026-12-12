@@ -1,0 +1,31 @@
+.case-fields { display:grid; gap:14px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.case-fields label:first-child:nth-last-child(3), .case-fields label:has(select[name="preserve"]) { grid-column:1/-1; }
+.case-fields:has(select[name="preserve"]) label:first-child { grid-column:auto; }
+.case-fields input, .case-fields select { margin-top:6px; min-width:0; }
+.facts p { font:22px/1.35 var(--serif); letter-spacing:-.015em; }
+.facts button { margin-top:20px; }
+.facts button:not(:disabled) { background:var(--ink); color:white; }
+.case-answer:focus { outline:none; }
+.illustration.Conflict { border-color:#e1b39e; background:#fff9f3; }
+.metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:22px 0; padding-block:16px; border-block:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.metrics dt { font-size:14px; color:var(--muted); }
+.metrics dd { font-size:17px; font-weight:600; margin:4px 0 0; }
+.illustration .actions { flex-wrap:wrap; gap:12px 22px; }
+.placements { display:flex; gap:6px; flex-wrap:wrap; }
+.placements span { width:32px; height:32px; border-radius:50%; display:grid; place-items:center; font:15px var(--mono); }
+.seat { background:var(--green); color:white; }
+.waiting { color:var(--accent); border:2px dashed currentColor; }
+.illustration summary { cursor:pointer; font-weight:600; padding:10px 0; }
+@media (max-width:1050px) {
+  .case-fields input, .case-fields select { padding-inline:6px; }
+  .metrics dd { font-size:15px; }
+}
+@media (max-width:490px) {
+  .case-fields { grid-template-columns:minmax(0,1fr); gap:10px; }
+  .case-fields label { display:grid; align-items:center; grid-template-columns:42% minmax(0,1fr); gap:6px; font-size:14px; }
+  .case-fields input, .case-fields select { margin-top:0; }
+  .facts p { font-size:19px; }
+  .metrics { grid-template-columns:minmax(0,1fr); gap:4px; margin:14px 0; padding-block:12px; }
+  .metrics div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+  .metrics dd { margin:0; }
+}

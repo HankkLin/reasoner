@@ -4,6 +4,7 @@ import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { MembershipReview } from "./Membership.tsx";
 import { Graduation } from "./Graduation.tsx";
+import { CaseReview } from "./CaseReview.tsx";
 
 export function Gallery({ choose }: { choose: (id: Scenario) => void }) {
   return <>
@@ -27,7 +28,8 @@ export function ScenarioView({ id, draft, edit, reset }: {
   const [show, setShow] = useState(false);
   const [review, setReview] = useState(false);
   if (id === "graduation") return <Graduation/>;
-  if (review && id === "membership") return <MembershipReview draft={draft} back={() => {
+  if (id !== "membership") return <CaseReview id={id}/>;
+  if (review) return <MembershipReview draft={draft} back={() => {
     setReview(false);
     requestAnimationFrame(() => document.getElementById("proposed")?.focus());
   }} />;
@@ -50,11 +52,9 @@ export function ScenarioView({ id, draft, edit, reset }: {
         <button onClick={reset}><Icon name="reset" size={16}/>Reset</button>
       </div>
       <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)} />
-      <div className="details"><span>{id === "membership" ? "Review the interpretation before replaying a purchase." :
-        draft === current.rule ? "Sample text" : "Edited in this tab"}</span>
-        {id === "membership" ?
-          <button className="primary" disabled={!draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
-          : <span>Draft only · No analysis yet</span>}</div>
+      <div className="details"><span>Review the interpretation before replaying a purchase.</span>
+        <button className="primary" disabled={!draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
+      </div>
     </section>
     {show && <Dialog title="Why this matters" close={() => setShow(false)}>
       <p>{current.note}</p><div className="quote"><Mark size={18}/><span>{current.rule}</span></div>

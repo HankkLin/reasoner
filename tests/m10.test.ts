@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
 import { handle } from "../server/api.ts";
+import { expect as see } from "@playwright/test";
+import { trackErrors } from "./journey.ts";
+import { openBrowser, testPreview } from "./support.ts";
 
 function local(domain: string, facts: object, rules: object) {
   return { domain, facts, rules, assumptions: ["local-illustration"], provenance: { source: "local" }, confirmed: true };
@@ -84,4 +87,93 @@ test("refund example is the first separating day on or after delivery across lea
   expect((await check("2027-12-31","2027-12-31",0)).verdict).toBe("Possible");
   expect((await check("2027-02-29","2027-03-01",7)).verdict).toBe("Unknown");
   expect((await check("2027-02-28","2027-02-20",10)).verdict).toBe("Unknown");
+});
+
+test("each local illustration calculates the sample, shows its rule, repairs, accepts new facts and reverses edits", async () => {
+  const pair = await testPreview();
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({viewport:{width:1280,height:720}});
+    const errors = trackErrors(page);
+    page.setDefaultTimeout(4500);
+    const click = (name:string) => page.getByRole("button",{name,exact:true}).click();
+    await page.goto(pair.url);
+    const check = async (title:string,verdict:string) => {
+      await see(page.locator("[data-result]")).toHaveText(title);
+      await see(page.locator("[data-verdict]")).toHaveText(verdict);
+    };
+    for (const [example,initial,repair,fixed,field,value,changed,verdict] of [
+      ["Internship eligibility","7 months early","Try December 2027","In the window","Degree month","2029-02","9 months late","Conflict"],
+      ["Shared payment","$66.00 each","Raise cap to $66.00","$66.00 each","Bill total (USD)","120.30","$40.10 each","Possible"],
+      ["Student placements","2 students waiting","Add 2 slots","Everyone placed","Students","14","9 students waiting","Conflict"],
+      ["Plan renewal","$20.00 extra","Keep the 20% discount","Rate honored","List price (USD)","64.99","$13.00 extra","Conflict"],
+      ["Refund window","Mar 16, 2027","Count from delivery","Deadlines match","Delivery date","2027-03-22","Mar 22, 2027","Conflict"]
+    ]) {
+      await click("Examples");
+      await page.getByRole("button",{name:new RegExp(example)}).click();
+      await check(initial,"Conflict");
+      await click("See evidence");
+      await see(page.getByRole("dialog")).toContainText("Local illustration");
+      await page.keyboard.press("Escape");
+      await click(repair);
+      await check(fixed,"Possible");
+      await click("Undo");
+      await check(initial,"Conflict");
+      await page.getByLabel(field,{exact:true}).fill(value);
+      await see(page.locator("[data-verdict]")).toHaveCount(0);
+      await click("Recalculate");
+      await check(changed,verdict);
+      await click("Undo");
+      await check(initial,"Conflict");
+      await see(page.getByLabel(field,{exact:true})).not.toHaveValue(value);
+      await click(repair);
+      await check(fixed,"Possible");
+      await click("Reset");
+      await check(initial,"Conflict");
+      await see(page.getByRole("button",{name:"Undo",exact:true})).toBeDisabled();
+    }
+    expect(errors).toEqual([]);
+  } finally { await browser.close(); await pair.stop(); }
+});
+
+test("membership and graduation also calculate unfamiliar facts and undo without using the original outcome", async () => {
+  const pair = await testPreview();
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage();
+    const errors = trackErrors(page);
+    const click = (name:string) => page.getByRole("button",{name,exact:true}).click();
+    const verdict = page.locator("[data-verdict]");
+    await page.goto(pair.url);
+    await page.getByLabel("Proposed rule").fill("When Workshop expires, drop all Workshop benefits.");
+    await click("Review rule");
+    await page.getByLabel("Lifetime grants").fill("Notebooks, Studio");
+    await page.getByRole("textbox",{name:"Workshop grants"}).fill("Critique, Notebooks");
+    await click("Confirm and replay");
+    for (let i=0;i<3;i++) await click("Next step");
+    const book = page.locator('[data-grant="Lifetime → Notebooks"]');
+    await see(book).toHaveAttribute("data-state","lost");
+    await see(verdict).toHaveText("Conflict");
+    await click("Repair rule");
+    await see(verdict).toHaveText("Verified");
+    await see(book).toHaveAttribute("data-state","active");
+    await see(page.locator('[data-grant="Workshop → Critique"]')).toHaveAttribute("data-state","ended");
+    await click("Undo repair");
+    await see(book).toHaveAttribute("data-state","lost");
+    await click("Examples");
+    await page.getByRole("button",{name:/Graduation plan/}).click();
+    const date = page.locator("[data-earliest]");
+    await see(date).toHaveText("Spring 2028");
+    await click("Edit Capstone");
+    await page.getByLabel("Offered Spring 2028").uncheck();
+    await click("Save course");
+    await see(date).toHaveText("Spring 2029");
+    await page.getByLabel("Target term").selectOption("4");
+    await see(verdict).toHaveText("Possible");
+    await click("Undo");
+    await see(verdict).toHaveText("Conflict");
+    await click("Undo");
+    await see(date).toHaveText("Spring 2028");
+    expect(errors).toEqual([]);
+  } finally { await browser.close(); await pair.stop(); }
 });
