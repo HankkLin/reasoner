@@ -11,7 +11,8 @@
 | M5 | Passed | Interactive replay, grant evidence, repair and undo |
 | M6 | Passed | Offline parsing, editable interpretations and stale-result invalidation |
 | M7 | Passed | Read-only Whop metadata and offline recovery |
-| M8–M14 | Pending | Time the typed creator demo and disable Lean |
+| M8 | Passed | Timed creator journey with and without proof |
+| M9–M14 | Pending | Evaluate and independently check graduation schedules |
 
 ## M1
 
@@ -54,5 +55,11 @@ Agent reviewed the confirmation layout at 1280×720. The parser recognizes a sco
 Tested `9d99f78` with `npm run verify -- --through m07`. All 89 tests across 8 suites passed, with clean Lean, browser and production checks. The 11 Whop tests covered separate synthetic credentials and hosts, pagination, missing fields, cancellation, one-time purchases, no writes, timeouts, unauthorized and rate-limited responses, recovery and browser-confirmed mapping changes.
 
 Separate `npm run verify:public` on that clean revision returned HTTP 200 with API version `2026-12-09-3` at 2026-12-12 04:47 UTC. Chrome matched 4 products and 6 experience labels in 3.55 seconds. Adapter SHA-256 starts `84e41016eb09`, picker `72b59fbec986`. Aggregate evidence is local. Authenticated catalog and sandbox reads remain unverified because no credentials were configured. No participant feedback. Next, time a fresh creator journey and remove the binary in an isolated preview.
+
+## M8
+
+Tested `2076225` with `npm run verify -- --through m08`. All 91 checks across 9 suites passed. Fresh Chrome typed the proposal with 45 ms between characters, confirmed the interpretation, found the loss, repaired it and opened the proof in 5.185 seconds with zero console errors. Without the binary in a separate test copy the repair was Possible, the proof control disappeared, and the journey took 1.558 seconds with faster typing. The headline names what stays and ends. The 1280×720 check keeps primary actions in view.
+
+Agent also inspected the 720p playback. No human timing or comprehension claim. Public evidence retained for unchanged Whop adapter and picker. Next, solve and independently check the missed May 2027 deadline and its correction.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
