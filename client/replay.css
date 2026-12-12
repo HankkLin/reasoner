@@ -14,6 +14,17 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 .notice { color: var(--green); font-size: 14px; }
 .issues { background: #fff3e9; padding: 18px; border-radius: 12px; }
 .issues h2 { font-size: 26px; margin-bottom: 12px; }
+.mapping-head, .sources { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+.mapping-head h2 { margin-bottom: 0; }
+.mapping-head button, .catalog button { padding: 6px 10px; }
+.sources { justify-content: flex-start; }
+.sources button { padding: 8px 10px; }
+.sources [aria-pressed="true"] { background: var(--ink); color: white; }
+.catalog { list-style: none; padding: 0; }
+.catalog li { padding: 14px 0; border-top: 1px solid var(--line); }
+.catalog p { font-size: 15px; margin: 6px 0 12px; }
+.catalog .actions { flex-wrap: wrap; }
+.modal-body:has(.catalog) header { position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line); padding: 8px 0; }
 .confirm-grid h2 { font-size: 27px; margin-bottom: 15px; }
 .confirm .details { border-top: 1px solid var(--line); padding-top: 20px; }
 .replay .strip { border-bottom: 1px solid var(--line); padding-bottom: 15px; }

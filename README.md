@@ -35,3 +35,11 @@ Completed features go to [develop](https://github.com/HankkLin/reasoner/tree/dev
 [Policy.lean](formal/Policy.lean) proves that removing one membership for one user leaves a benefit available whenever another grant supports it. It also proves that repeating the removal has no further effect. It assumes correct purchase IDs, benefit mappings and expiry events. It cannot certify those inputs or a live account.
 
 Builds use a clean Lake project with the pinned Lean version. The formal sources, build recipe and toolchain have a reviewed SHA-256 digest in `server/proof.ts`. Review any changes and update the binding before building a new policy. The Windows executable uses the shared Lean runtime, so leave the corresponding toolchain bin directory on PATH. `GET /api/verification` checks the local executable and reports its scope and source digest. If it is unavailable or mismatched, a replay cannot establish a proof.
+
+## Read-only catalog checks
+
+The demonstration runs locally without credentials. **Browse Whop** requests one page of [public products](https://docs.whop.com/api-reference/products/list-products). Select an experience list to suggest benefits, then review the mapping before replay. The account history is synthetic. No write operations are implemented.
+
+Run `npm run verify:public` separately to compare a live product response with the fields rendered in Chrome. It stores only counts, file digests, revision, version and timing in ignored local evidence. An outage leaves the live check outstanding. Deterministic tests use synthetic responses.
+
+Optional server environment variables are read at process startup. For **My catalog**, set `WHOP_CATALOG_KEY` and `WHOP_CATALOG_ACCOUNT_ID` for an authorized read-only account. For [sandbox](https://whop.com/blog/whop-sandbox/) [membership reads](https://docs.whop.com/api-reference/memberships/list-memberships), set separate `WHOP_SANDBOX_KEY` and `WHOP_SANDBOX_ACCOUNT_ID`. Never put keys in client variables or source files. The adapter requests version `2026-12-09-3` and returns only selected presentation fields. It does not use sandbox identities as replay subjects.

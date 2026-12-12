@@ -18,7 +18,9 @@ export const membership = z.strictObject({
   facts: z.strictObject({ products: z.array(product).min(1).max(8) }),
   confirmed: z.literal(true), rules,
   assumptions: z.tuple([z.literal("one-user"), z.literal("accurate-grants")]),
-  provenance: z.strictObject({ source: z.enum(["synthetic", "public", "catalog", "sandbox"]),
+  provenance: z.strictObject({ source: z.enum(["synthetic", "public", "catalog", "sandbox", "mixed"]),
+    imports: z.array(z.strictObject({purchase: identifier, source: z.enum(["public","catalog","sandbox"]),
+      asOf: z.iso.datetime()})).max(8).optional(),
     asOf: z.iso.datetime().optional() })
 }).refine(({ facts, rules }) => distinct(facts.products.map(p => p.id)) &&
     facts.products.some(p => p.id === rules.target && p.kind === "subscription"))

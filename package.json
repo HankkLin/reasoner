@@ -9,6 +9,7 @@
   "scripts": {
     "test": "vitest run",
     "verify": "node scripts/verify.ts",
+    "verify:public": "node scripts/live-whop.ts",
     "build": "node scripts/build.ts",
     "dev": "node scripts/dev.ts",
     "preview": "node scripts/preview.ts",

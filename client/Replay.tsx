@@ -80,6 +80,8 @@ export function Replay(initial: Review) {
         <p><strong>Still active</strong> · {frame.active.join(", ") || "None"}</p>
         <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
         <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>
+        {scenario.provenance.imports?.map(i => <p className="caption" key={i.purchase}>
+          {i.purchase} · {i.source} read on {new Date(i.asOf).toLocaleString()}</p>)}
       </>}
     </Dialog>}
   </section>;

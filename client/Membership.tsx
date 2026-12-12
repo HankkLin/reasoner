@@ -4,6 +4,7 @@ import type { Interpretation } from "../server/language.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
+import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
 
 function benefits(text: string) {
@@ -18,6 +19,9 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
+  const [catalog, showCatalog] = useState(false);
+  const [oneSource, setOneSource] = useState<Imported>();
+  const [subSource, setSubSource] = useState<Imported>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -43,6 +47,10 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
   const valid = oneTime && subscription && !inconsistent;
   async function confirm() {
     if (!parsed?.supported || !target || !valid || busy) return;
+    const imports = [
+      ...(oneSource ? [{ purchase: "Lifetime", source: oneSource.source, asOf: oneSource.asOf }] : []),
+      ...(subSource ? [{ purchase: target, source: subSource.source, asOf: subSource.asOf }] : [])
+    ];
     const scenario: Membership = {
       domain: "membership", proposal: draft, confirmed: true,
       facts: { products: [
@@ -50,7 +58,9 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
         { id: target, kind: "subscription", benefits: subscription }
       ] },
       rules: { target, expiry, renewal: "keep-until-expiry", guarantee: "preserve-active" },
-      assumptions: ["one-user", "accurate-grants"], provenance: { source: "synthetic" }
+      assumptions: ["one-user", "accurate-grants"], provenance: imports.length
+        ? { source: imports.every(i => i.source === imports[0].source) ? imports[0].source : "mixed", imports }
+        : { source: "synthetic" }
     };
     setBusy(true);
     setError("");
@@ -88,16 +98,30 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
           <p>Cancellation stops renewal. Paid access lasts until {target} expires.</p>
           <p><strong>Guarantee</strong> · Keep benefits from other active purchases.</p>
         </div>
-        <div><h2>Benefits by purchase</h2>
-          <label>Lifetime grants<input value={lifetime} maxLength={520} onChange={e => setLifetime(e.target.value)} /></label>
-          <label>{target} grants<input value={recurring} maxLength={520} onChange={e => setRecurring(e.target.value)} /></label>
+        <div>
+          <div className="mapping-head"><h2>Benefits by purchase</h2>
+            <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>
+          </div>
+          <label>Lifetime grants<input value={lifetime} maxLength={520} onChange={e => {
+            setLifetime(e.target.value); setOneSource(undefined);
+          }}/></label>
+          {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
+          <label>{target} grants<input value={recurring} maxLength={520} onChange={e => {
+            setRecurring(e.target.value); setSubSource(undefined);
+          }}/></label>
+          {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
           {!valid && <p role="alert">{inconsistent ? "Use matching capitalization for shared benefits."
             : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each."}</p>}
         </div>
       </fieldset>}
       {error && <p role="alert">{error}</p>}
-      <div className="details"><span>Local interpretation · One student, synthetic purchases</span>
+      {catalog && target && <Catalog target={target} close={() => showCatalog(false)} choose={(slot, item) => {
+        if (slot === "one") { setOneSource(item); setLifetime(item.benefits); }
+        else { setSubSource(item); setRecurring(item.benefits); }
+        showCatalog(false);
+      }}/>}
+      <div className="details"><span>{oneSource || subSource ? "Review imported benefits" : "Local interpretation"} · One student, synthetic purchases</span>
         <button className="primary" disabled={busy || !parsed?.supported || !valid} onClick={confirm}>
           {busy ? "Checking…" : "Confirm and replay"}<Icon name="arrow"/></button>
       </div>

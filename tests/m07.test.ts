@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { readWhop, apiVersion, type Transport } from "../server/whop.ts";
-import { testPreview } from "./support.ts";
+import { expect as see } from "@playwright/test";
+import { openBrowser, testPreview } from "./support.ts";
 
 const keys = {
   catalog: { token: "catalog-fixture", account: "biz_example" },
@@ -105,4 +106,54 @@ test("no write route or browser-supplied account and endpoint override", async (
       expect((await fetch(pair.api + path + "?url=elsewhere&account_id=arbitrary")).status).toBe(400);
     }
   } finally { await pair.stop(); }
+});
+
+test("offline recovery, pagination, mapping edits and explicit confirmation in the browser", async () => {
+  const pair = await testPreview();
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(4500);
+    const click = (name: string) => page.getByRole("button", {name, exact:true}).click();
+    const time = "2026-12-10T12:00:00.000Z";
+    let request = 0;
+    await page.route("**/api/whop/**", async route => {
+      const url = new URL(route.request().url());
+      expect(route.request().method()).toBe("GET");
+      if (url.pathname.endsWith("memberships")) {
+        await route.fulfill({json: {source:"sandbox",ok:false,reason:"unconfigured"}}); return;
+      }
+      const second = url.searchParams.has("after");
+      await route.fulfill({json: request++ === 0 ? {ok:false,source:"public",reason:"offline"} : {
+        ok:true, source:"public", asOf:time, next: second ? null : "abc",
+        items:[{ title:second ? "Studio" : "Art lab", billing:"Recurring", experiences:second ? ["Course", "Forum"] : ["Sketches"] }]
+      }});
+    });
+    await page.goto(pair.url);
+    await click("Review rule");
+    await click("Browse Whop");
+    const dialog = page.getByRole("dialog");
+    await see(dialog).toContainText("unavailable");
+    await click("Try again");
+    await see(dialog).toContainText("Art lab");
+    await see(dialog).toContainText("Sketches");
+    await click("Next products");
+    await see(dialog).toContainText("Studio");
+    await click("Use for Pro");
+    await see(page.getByRole("textbox", { name: "Pro grants" })).toHaveValue("Course, Forum");
+    await see(page.locator("main")).toContainText("Studio");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await click("Browse Whop");
+    await click("Sandbox");
+    await see(dialog).toContainText("not configured");
+    await page.keyboard.press("Escape");
+    await click("Confirm and replay");
+    await page.getByRole("button", {name:/Pro expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await see(page.locator('[data-grant="Pro → Forum"]')).toHaveAttribute("data-state","ended");
+    await click("See evidence");
+    await see(dialog).toContainText("public");
+    await see(dialog).toContainText("Pro · public read");
+    await see(dialog).toContainText("2026");
+  } finally { await browser.close(); await pair.stop(); }
 });
