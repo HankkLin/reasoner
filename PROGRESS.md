@@ -14,7 +14,8 @@
 | M8 | Passed | Timed creator journey with and without proof |
 | M9 | Passed | Editable six-term plan and independent schedule validation |
 | M10 | Passed | Interactive local cases and independent changed inputs across the gallery |
-| M11–M14 | Pending | Check responsive layouts, evidence, motion, contrast and keyboard operation |
+| M11 | Passed | Responsive gallery, guided input, keyboard replay and motion audit |
+| M12–M14 | Pending | Independent review of unfamiliar inputs and defect fixes from a fresh state |
 
 ## M1
 
@@ -75,5 +76,11 @@ Agent inspected the planner and course dialog at 1280×720. Results cover the su
 Tested `7d32124` with `npm run verify -- --through m10`. All 109 checks across 11 suites passed, including production and Lean builds. Chrome changed and reversed inputs across seven examples. Local cases cover an inclusive graduation window, exact-cent division and a $66 cap, distinct placements with zero or surplus openings, discount rounding and the first disputed refund day. Type checking, bundle review and preview pinning passed. An early regression caught a validator that rejected zero slots. The corrected calculation reports every unplaced student.
 
 Agent inspected placement, refund, eligibility and renewal screens at 1280×720 or 390×844. These are hypothetical local rules. Only the existing public Whop adapter has live evidence. No participant feedback. Next, audit focus, evidence, responsive layouts and individual frames of the timeline.
+
+## M11
+
+Tested `031c7c3` with `npm run verify -- --through m11`. All 120 checks in 12 suites passed. Four viewport tests covered 1440×900, 1366×768, 1280×720 and 390×844. A separate 360px test retained typed text through the input guide. Keyboard checks covered arrows, Home, End, repair, undo, evidence at every step and focus on dismissal. No violations in the selected automated axe-core checks after correcting the version label. All seven examples fit at 720p, and the mobile guide tap target was enlarged. The browser sampled 1,731 frames including reverse playback and reduced motion. Path endpoints matched the selected event and highlighted grants within a pixel.
+
+Agent reviewed private screenshots at each required size and inspected moving and still traces. The axe-core development package is locked and installed in the isolated environment. These are automated and agent observations. No human accessibility or participant evaluation was performed. The public catalog source digests still match the M7 receipt. Next, try new typed scenarios and log and fix independent review findings.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
