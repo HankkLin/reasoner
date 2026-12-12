@@ -13,7 +13,8 @@
 | M7 | Passed | Read-only Whop metadata and offline recovery |
 | M8 | Passed | Timed creator journey with and without proof |
 | M9 | Passed | Editable six-term plan and independent schedule validation |
-| M10–M14 | Pending | Make all five remaining gallery cases playable and reversible |
+| M10 | Passed | Interactive local cases and independent changed inputs across the gallery |
+| M11–M14 | Pending | Check responsive layouts, evidence, motion, contrast and keyboard operation |
 
 ## M1
 
@@ -69,10 +70,10 @@ Tested `7f54865` with `npm run verify -- --through m09`. All 97 checks across 10
 
 Agent inspected the planner and course dialog at 1280×720. Results cover the supplied courses and six terms only. They do not establish university eligibility. No participant feedback. Next, exercise all gallery examples with changed facts and undo.
 
-## Restart checkpoint after M9
+## M10
 
-Paused for a workstation restart. The last tested, published preview is `m09` at `a554ce6`. The site, API and Lean proof matched that revision. M10 is incomplete. Ten initial regression cases for the five new scenarios failed as expected because the analysis endpoint does not yet support them. No failing suite was added to the release.
+Tested `7d32124` with `npm run verify -- --through m10`. All 109 checks across 11 suites passed, including production and Lean builds. Chrome changed and reversed inputs across seven examples. Local cases cover an inclusive graduation window, exact-cent division and a $66 cap, distinct placements with zero or surplus openings, discount rounding and the first disputed refund day. Type checking, bundle review and preview pinning passed. An early regression caught a validator that rejected zero slots. The corrected calculation reports every unplaced student.
 
-On the original workstation run `./private/preflight-1211/resume-preview.ps1` to restore the pinned preview. After activating the isolated environment, copy the saved `private/preflight-1211/m10.test.ts.pending` to `tests/m10.test.ts` if absent. Run `npm test -- tests/m10.test.ts`, implement the five calculations, then test edits, evidence and reversal in Chrome across all seven examples. Continue through M14 and the additional pitch and usability checks.
+Agent inspected placement, refund, eligibility and renewal screens at 1280×720 or 390×844. These are hypothetical local rules. Only the existing public Whop adapter has live evidence. No participant feedback. Next, audit focus, evidence, responsive layouts and individual frames of the timeline.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
