@@ -2,8 +2,8 @@ import {readBytes} from "./document.ts";
 import type {ReadPage} from "./pdf.ts";
 import type {PolicyModel,Clause} from "../server/shared/policy.ts";
 
-export type Source={pages:ReadPage[];file:"pdf"|"text";question:string;reviewed:boolean};
-export const emptySource=():Source=>({pages:[{page:1,text:""}],file:"text",question:"",reviewed:false});
+export type Source={pages:ReadPage[];file:"pdf"|"text";question:string;name?:string};
+export const emptySource=():Source=>({pages:[{page:1,text:""}],file:"text",question:""});
 export function selectedPages(s:Source) {
   return s.pages.filter(p=>!p.omit).map(({page,text})=>({page,text}));
 }

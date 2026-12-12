@@ -1,17 +1,18 @@
 import {useEffect,useRef,useState} from "react";
 import type {PolicyCase} from "./policyExamples.ts";
 import {emptySource,localDraft,openSource,selectedPages,type Source} from "./policySource.ts";
-import {Dialog,DialogTrigger,Icon} from "./Controls.tsx";
-import {modelName,selection,readProposal} from "../server/shared/translation.ts";
+import {Icon} from "./Controls.tsx";
+import {selection} from "../server/shared/translation.ts";
+import {matchesReceipt} from "../server/shared/evidence.ts";
+import type {DocumentAnswer} from "../server/shared/documentAnswer.ts";
 
-type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase)=>void;transferredFile?:File};
+type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase,answer?:DocumentAnswer)=>void;transferredFile?:File};
 
 export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
   const [index,go]=useState(0);
   const [error,fail]=useState("");
   const [loading,reading]=useState(false);
   const [sending,send]=useState(false);
-  const [consent,show]=useState(false);
   const input=useRef<HTMLInputElement>(null);
   const request=useRef<AbortController|undefined>(undefined);
   useEffect(()=>{
@@ -21,20 +22,20 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
   const current=s.pages[index]??s.pages[0],pdf=s.file==="pdf";
   const picked=selectedPages(s),all=picked.length===s.pages.length;
   const empty=picked.filter(p=>!p.text.trim());
-  const incomplete=empty.length>0||!picked.length||loading||sending||(pdf&&!s.reviewed)||!!error;
-  const selectionCheck=selection.safeParse({pages:picked,question:s.question});
+  const incomplete=!picked.length||loading||sending;
+  const readable=picked.filter(p=>p.text.trim());
+  const selectionCheck=selection.safeParse({pages:readable,question:s.question});
   const warning=!selectionCheck.success&&picked.length&&!empty.length ? s.question.trim().length>800?
-    "Use a shorter question (up to 800 characters).":"Choose a smaller section for OpenAI. Each request can include about 48 KB of text." : "";
+    "Use a shorter question (up to 800 characters).":"This check can read about 48 KB of text at once. Use a shorter document or select fewer pages." : "";
   function edit(patch:Partial<Source>){
     request.current?.abort();
     reading(false);
     send(false);
-    show(false);
     fail("");
     update({...s,...patch});
   }
   function editPage(change:Partial<typeof current>){
-    edit({pages:s.pages.map(p=>p.page===current.page?{...p,...change}:p),reviewed:false});
+    edit({pages:s.pages.map(p=>p.page===current.page?{...p,...change}:p)});
   }
   async function read(f:File) {
     request.current?.abort();
@@ -45,7 +46,7 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
     try {
       const next=await openSource(f,controller.signal);
       if(controller.signal.aborted)return;
-      update({...next,question:s.question,reviewed:false});
+      update({...next,question:s.question,name:f.name});
       const first=next.pages.findIndex(p=>p.issue);
       go(Math.max(0,first));
     }catch(e){
@@ -58,41 +59,40 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
         note:all?"Build or review the formal rules. Include exceptions and definitions.":"Only the selected pages are in scope."});
     }catch(e){fail((e as Error).message);}
   }
-  async function translate(){
-    if(incomplete||!selectionCheck.success||!consent)return;
-    show(false);send(true);fail("");
+  async function analyze(){
+    if(incomplete||!selectionCheck.success||!readable.length)return;
+    send(true);fail("");
     const controller=new AbortController();
     request.current=controller;
     const selected=selectionCheck.data;
     try{
-      const response=await fetch("./api/translate",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({...selected,consent:"send-selected-text"}),
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(82000)])});
+      const response=await fetch("./api/analyze-document",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({...selected,consent:"analyze"}),
+        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(132000)])});
       const result=await response.json();
       if(controller.signal.aborted)return;
       if(!response.ok) {
-        fail(typeof result.error==="string"?result.error:"Translation unavailable. Try local review.");
+        fail(typeof result.error==="string"?result.error:"Analysis unavailable. Try again shortly.");
         return;
       }
-      if(result.model!==modelName)throw Error();
-      const {model,assumptions,uncited}=readProposal(selected,result.proposal);
-      const pagesOmitted=s.pages.length-selected.pages.length;
-      const edited=s.pages.filter(p=>p.edited&&!p.omit).length;
-      const note=[...assumptions,
-        ...(pagesOmitted?[pagesOmitted+" pages excluded from this check."]:[]),
-        ...(edited&&pdf?["Quotes reflect your corrected text."]:[]),
-        ...(uncited.length?["No clauses cited on pages "+uncited.join(", ")+". Check these for exceptions."]:[]),
-        ...(!model.ask&&selected.question?["This reading starts a conflict scan. If you meant a specific question, choose a claim under Edit rules."]:[])
-      ].join(" ");
-      review({title:"Your document",origin:"OpenAI",question:selected.question,model,pages:selected.pages,note});
+      const {model,receipt,assumptions,uncited}=result as DocumentAnswer;
+      if(!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
+      if(controller.signal.aborted)return;
+      const omitted=s.pages.length-selected.pages.length;
+      const note=[...(omitted?[`${omitted} pages excluded or unreadable.`]:[]),
+        ...(pdf&&s.pages.some(p=>p.edited&&!p.omit)?["Quotes reflect edited text."]:[]),
+        ...(pdf&&s.pages.some(p=>p.issue==="order"&&!p.omit&&!p.edited)?["The PDF layout may affect reading order."]:[]),
+        ...(uncited.length?["No cited clauses on pages "+uncited.join(", ")+"."]:[]),...assumptions].join(" ");
+      review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result);
     }catch{
-      if(!controller.signal.aborted)fail("No usable translation was returned. Check the selected pages or enter the rules locally.");
+      if(!controller.signal.aborted)fail("The analysis could not be verified. Your document is still here. Try again.");
     }finally{if(!controller.signal.aborted)send(false);}
   }
-  return <section className="pa-panel pa-desk" aria-label="Document reader">
+  return <section className="pa-panel pa-desk" aria-label="Document reader" onDragOver={e=>e.preventDefault()}
+    onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&!sending)void read(f);}}>
     <div className="pa-between">
       <h2>Your document</h2>
-      <input className="visually-hidden" tabIndex={-1} ref={input} aria-label="Open policy file" type="file" accept=".txt,.md,.pdf"
+      <input hidden tabIndex={-1} ref={input} aria-label="Open policy file" type="file" accept=".txt,.md,.pdf"
         onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f)void read(f);}}/>
       <div className="pa-actions">
         {(pdf||current.text||loading)&&<button onClick={()=>{go(0);edit(emptySource());}}>Clear</button>}
@@ -100,10 +100,17 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
       </div>
     </div>
     {loading&&<p role="status">Reading locally…</p>}
-    {sending&&<div role="status" className="pa-warning">OpenAI is preparing rules. Lean will run after your review.
+    {sending&&<div role="status" className="pa-warning">Reading the policy and checking possible outcomes…
       <button onClick={()=>edit({})}>Stop waiting</button></div>}
     {error&&<div role="alert" className="pa-warning">{error}
       <button onClick={()=>fail("")}>Dismiss</button></div>}
+    {s.name&&<div className="pa-file" data-pages="">
+      <div><b>{s.name}</b><small>{s.pages.length} {s.pages.length===1?"page":"pages"} · {readable.reduce((n,p)=>n+p.text.length,0).toLocaleString()} characters</small></div>
+      {empty.length>0&&<p className="pa-warning">{empty.length} unreadable {empty.length===1?"page":"pages"} will be excluded.</p>}
+      {!all&&<p>Only {picked.length} of {s.pages.length} pages included.</p>}
+    </div>}
+    <details key={s.name??"paste"} className="pa-preview" open={!s.name||undefined}>
+      <summary hidden={!s.name}>Preview text</summary>
     {pdf&&<div className="pa-paging">
       <div className="pa-between">
         <strong>{s.pages.length} {s.pages.length===1?"page":"pages"}</strong>
@@ -117,46 +124,32 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
       </div>
       <label><input type="checkbox" checked={!current.omit} onChange={e=>editPage({omit:!e.target.checked})}/> Include page {current.page}</label>
       {s.pages.length>1&&<div className="pa-actions">
-        <button onClick={()=>edit({pages:s.pages.map(p=>({...p,omit:current.page!==p.page})),reviewed:false})}>Only this page</button>
-        {!all&&<button onClick={()=>edit({pages:s.pages.map(p=>({...p,omit:false})),reviewed:false})}>Include all pages</button>}
+        <button onClick={()=>edit({pages:s.pages.map(p=>({...p,omit:current.page!==p.page}))})}>Only this page</button>
+        {!all&&<button onClick={()=>edit({pages:s.pages.map(p=>({...p,omit:false}))})}>Include all pages</button>}
       </div>}
-      {current.issue&&<p className="pa-warning">{current.issue==="order"?"Check reading order. Compare this text with the PDF and move conditions beside their rules.":
-        "No readable text on this page. Paste its contents below or exclude the page explicitly."}</p>}
+      {current.issue&&<p className="pa-warning">{current.issue==="order"?"The layout may affect reading order. You can still analyze this PDF.":
+        "This page has no readable text. It will be skipped unless you add text."}</p>}
     </div>}
     <textarea aria-label="Document text" spellCheck={false} autoComplete="off" rows={pdf?8:5}
-      placeholder="Paste your policy here or open a PDF, TXT or Markdown file." value={current.text}
+      placeholder="Drop a PDF, TXT or Markdown file here, or paste the text." value={current.text}
       onChange={e=>editPage({text:e.target.value,edited:true})}/>
     {pdf&&<>
       {!all&&<p>Review covers {picked.length} of {s.pages.length} pages. Excluded pages may contain exceptions.</p>}
-      {empty.length>0&&<p className="pa-warning">Text needed on {empty.length} {empty.length===1?"page":"pages"}.
+      {empty.length>0&&<p className="pa-warning">{empty.length} unreadable {empty.length===1?"page":"pages"} will be skipped.
         <button onClick={()=>go(empty[0].page-1)}>Go to page {empty[0].page}</button></p>}
-      <label><input type="checkbox" checked={s.reviewed} onChange={e=>edit({reviewed:e.target.checked})}/>
-        I checked the reading order and conditions on all included pages.</label>
     </>}
+    </details>
     <label className="pa-question">Your question <span>Optional · leave blank to scan for conflicts</span>
-      <input type="text" value={s.question} autoComplete="off" placeholder="Will I keep this benefit if my plan changes?"
+      <textarea rows={2} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();void analyze();}}} value={s.question} autoComplete="off" placeholder="Will I keep this benefit if my plan changes?"
         onChange={e=>edit({question:e.target.value})}/></label>
     {warning&&<p className="pa-warning">{warning}</p>}
     <div className="pa-between pa-controls">
-      <span>Review what leaves this device before sending.</span>
-      <div className="pa-actions">
-        <button className="secondary" disabled={incomplete} onClick={local}>Review locally</button>
-        <DialogTrigger className="primary" disabled={incomplete||!selectionCheck.success} onClick={()=>show(true)}>Review with OpenAI<Icon name="arrow"/></DialogTrigger>
-      </div>
+      <span>Analyze sends the text and question to an AI service. API charges apply.</span>
+      <button className="primary" disabled={incomplete||!selectionCheck.success} onClick={analyze}>
+        {sending?"Analyzing…":"Analyze"}<Icon name="arrow"/></button>
     </div>
-    {consent&&selectionCheck.success&&<Dialog title="Review before sending" close={()=>show(false)}>
-      <div className="pa-consent">
-        <p>One paid API request sends the text below and your question to OpenAI ({modelName}) to propose rules.
-          The file and filename stay here. Lean checks your confirmed rules locally.</p>
-        <p><strong>{picked.length} of {s.pages.length} pages</strong> · {picked.reduce((n,p)=>n+p.text.length,0).toLocaleString()} characters</p>
-        {s.question&&<p>{s.question}</p>}
-        <div tabIndex={0} className="pa-source">{picked.map(p=><div key={p.page}><b>Page {p.page}</b><p>{p.text}</p></div>)}</div>
-        <p>Send only material you are allowed to share. API storage is disabled for this request. OpenAI’s data retention rules still apply.</p>
-        <div className="pa-between"><button onClick={()=>show(false)}>Cancel</button>
-          <button className="primary" onClick={translate}>Send to OpenAI<Icon name="arrow"/></button></div>
-      </div>
-    </Dialog>}
-    <details><summary>Enter rules without a cloud service</summary>
+    <details><summary>Advanced · enter rules manually</summary>
+      <button className="secondary" disabled={incomplete||!!empty.length} onClick={local}>Review locally</button>
       <p>Build rules manually or use one line per rule. An arrow means “requires”, &amp; joins conditions and ! means “false”. Match statement names exactly.</p>
       <pre>{"Final -> Notify\nNotify -> Give reason\nConfidential & !Consent -> !Give reason"}</pre>
     </details>

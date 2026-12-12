@@ -48,8 +48,9 @@
 .pa summary{color:var(--green);font-weight:600;cursor:pointer}
 .pa details.pa-panel{padding:14px 20px;border-radius:12px}
 .pa summary span{font-size:13px;color:#57594d;margin-left:10px;font-weight:400}
-.pa details.pa-technical{order:4}
-.pa details.pa-scope{order:3}
+.pa-examples>summary{text-align:center}
+.pa .pa-desk>.pa-between h2{font-size:25px}
+.pa .pa-technical,.pa .pa-scope{min-width:0}
 .pa-technical pre{color:#eef6ed;background:#1b2923;border-radius:12px;overflow:auto;max-height:55vh;font:15px/1.55 var(--mono);padding:15px}
 .pa-warning{border-left:3px solid #ac6d19;padding:13px 16px;border-radius:5px}
 .pa-what>div{flex:1 1 400px}
@@ -58,10 +59,18 @@
 .pa-desk textarea{margin:12px 0;background:#fbfaf6;font:19px/1.5 var(--serif);min-height:120px}
 .pa-desk details{font-size:14px;margin-top:12px}
 .pa-desk pre{white-space:pre-wrap}
-dialog:has(.pa-consent){width:min(94vw,680px)}
-.pa-consent .pa-source{max-height:32vh;overflow-wrap:anywhere}
-.pa-consent>p{font-size:15px}
-.pa-desk .pa-controls .pa-actions{gap:8px}
+.pa-desk .pa-preview>summary{margin-bottom:8px}
+.pa-desk .pa-preview>summary[hidden]{display:none}
+.pa-desk .pa-question textarea{font:16px/1.45 var(--sans,system-ui);min-height:48px;padding:10px 12px;margin:5px 0 0;display:block}
+.pa-file{background:#eff5ee;border:1px solid #b7caba;padding:12px 16px;border-radius:10px;margin-top:12px}
+.pa-file small{display:block}
+.pa-examples{margin-top:18px;font-size:15px}
+.pa .pa-citations blockquote{margin-top:14px;font-size:17px}
+.pa .pa-citations blockquote b{color:var(--green);font:600 14px var(--sans,system-ui)}
+.pa .pa-citations h2{font-size:25px}
+.pa-citations span{font-size:14px;color:var(--muted)}
+.pa .pa-desk .pa-controls>.primary{min-height:46px;font-size:16px;padding:10px 25px}
+@media(max-width:700px){.pa .pa-desk .pa-controls>.primary{width:100%;justify-content:center}.pa-desk h2{font-size:23px}.pa-desk>.pa-between{gap:6px}.pa-desk .pa-actions{gap:4px}}
 .pa-desk label:not(.pa-question){display:flex;align-items:flex-start;gap:9px;font-weight:500;font-size:14px}
 .pa-desk input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--green);margin:2px 0 0}
 .pa-desk .pa-question{margin-top:18px}

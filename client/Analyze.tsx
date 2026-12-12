@@ -6,6 +6,7 @@ import {LogicReplay,ClauseText,Conditions} from "./LogicReplay.tsx";
 import {ReadingDesk} from "./ReadingDesk.tsx";
 import {PolicyEditor} from "./PolicyEditor.tsx";
 import {emptySource} from "./policySource.ts";
+import type {DocumentAnswer} from "../server/shared/documentAnswer.ts";
 import type {Transfer} from "./ReviewTransfer.ts";
 import {matchesReceipt,type Receipt} from "../server/shared/evidence.ts";
 import {statement,type PolicyModel} from "../server/shared/policy.ts";
@@ -29,7 +30,7 @@ function Samples({choose}:{choose:(c:PolicyCase)=>void}){
 export default function Analyze({link,sourceAtOpen,consumed}:{link:string;sourceAtOpen?:Transfer;consumed:()=>void}){
   const [session,setSession]=useState<PolicyCase|undefined>(()=>link==="#analyze/plan"?policyExamples.plan:
     link==="#analyze/school"?policyExamples.school:undefined);
-  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean}>();
+  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer}>();
   const [busy,setBusy]=useState(false);
   const [source,updateSource]=useState(()=>sourceAtOpen?
     {...emptySource(),question:sourceAtOpen.question,pages:[{page:1,text:sourceAtOpen.text}]}:emptySource());
@@ -73,32 +74,39 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
   const m=session?.model;
   return <div className="pa" tabIndex={-1} ref={top}>
     <div className="pa-between pa-top">
-      <span className="eyebrow"><Mark size={17}/> {session?session.origin+" · "+session.title:"Document analysis"}</span>
+      <span className="eyebrow"><Mark size={17}/> {session?session.origin==="Document"?"Document analysis":session.origin+" · "+session.title:"Document analysis"}</span>
       {session&&<button onClick={()=>{updateSource(emptySource());open();}}><Icon name="reset" size={16}/>New analysis</button>}
     </div>
-    {!session||!m?<><h1>What do the rules allow?</h1>
+    {!session||!m?<><h1>What do the rules say?</h1>
       <p className="lead">Look for a conflict or ask a specific question. Follow each conclusion back to the words that support it.</p>
-      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} update={updateSource} review={next=>open(next,next.origin==="Manual")}/>
-      <Samples choose={open}/>
-      <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p>
+      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} update={updateSource} review={(next,answer)=>{open(next,next.origin==="Manual");if(answer)setResult({receipt:answer.receipt,model:next.model,answer,changed:false});}}/>
+      <details className="pa-examples"><summary>Explore examples</summary><Samples choose={open}/>
+      <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p></details>
     </>:<>
       <h1>{session.question||"Can every rule be followed?"}</h1>
       {editing?<PolicyEditor session={session} save={open} close={()=>open(m.rules.length?session:undefined)}/>:
       result?<div className="pa-stack">
         {result.changed&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
-        <LogicReplay key={result.receipt.modelId} model={result.model} receipt={result.receipt}/>
+        <LogicReplay key={result.receipt.modelId} model={result.model} receipt={result.receipt} automatic={result.answer} note={session.note}/>
         {session.suggestion&&<section className="pa-panel pa-what">
           <div><h2>What if the rule changes?</h2><p>{session.suggestion.explain}</p></div>
           <button className="primary" disabled={busy} onClick={()=>check(result.changed?m:session.suggestion!.model,!result.changed)}>
             {result.changed?"Undo change":session.suggestion.action}<Icon name={result.changed?"reset":"arrow"}/></button>
         </section>}
+        {result.answer&&<div className="pa-actions">
+          <button className="primary" onClick={()=>{updateSource({...source,question:""});open();requestAnimationFrame(()=>top.current?.querySelector<HTMLTextAreaElement>(".pa-question textarea")?.focus());}}>Ask another question<Icon name="arrow"/></button>
+          <button onClick={()=>open()}>Back to document</button>
+        </div>}
+        {result.answer?<details className="pa-panel"><summary>Advanced · review the interpretation</summary>
+          <button onClick={()=>open(session)}>Review original rules</button>
+          <button onClick={()=>open(session,true)}>Edit rules</button></details>:
         <div className="pa-actions"><button className="secondary" onClick={()=>open(session)}><Icon name="back"/>Review original rules</button>
           <button className="secondary" onClick={()=>open(session,true)}>Edit rules</button>
-          {session.pages&&<button onClick={()=>open()}>Back to document</button>}</div>
+          {session.pages&&<button onClick={()=>open()}>Back to document</button>}</div>}
       </div>:<section className="pa-panel">
         <div className="pa-between"><h2>Review the rules</h2><span className="eyebrow">{m.ask?"Question":"Conflict scan"}</span></div>
         {session.note&&<p>{session.note}</p>}
-        {session.origin==="OpenAI"&&<p>Check the source and interpretation side by side below. Only the listed rules are included. Correct missing terms or exceptions before continuing.</p>}
+        {session.origin==="Document"&&<p>Check the source and interpretation side by side below. Only the listed rules are included. Correct missing terms or exceptions before continuing.</p>}
         {m.unresolved.length>0&&<div className="pa-warning"><strong>Edit rules to resolve these points</strong>
           <ul>{m.unresolved.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
         <div className="pa-actions">

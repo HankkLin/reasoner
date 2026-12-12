@@ -5,10 +5,7 @@ import { holds, allows, type Receipt, type Report } from "../server/shared/evide
 import { application, leanFile } from "../server/shared/leanFile.ts";
 import { Icon, Mark } from "./Controls.tsx";
 
-const verdicts:Record<Report["verdict"],string>={
-  yes:"Yes",no:"No",conflict:"Conflict",undetermined:"Not determined",conditional:"It depends",
-  clear:"No conflict found",impossible:"Impossible starting point"
-};
+import {verdicts,type DocumentAnswer} from "../server/shared/documentAnswer.ts";
 export function Conditions({model,values}:{model:PolicyModel;values:number[]}) {
   return <div className="pa-conditions">{values.map(v=><span key={v} data-negative={v<0||undefined}>
     <b>{v<0?"No":"Yes"}</b> {literalName(model,v)}
@@ -71,7 +68,7 @@ function frames(m:PolicyModel,{answer:a,input}:Receipt):Frame[] {
   if(a.verdict==="undetermined"||a.verdict==="conditional")return a.examples.map((w,i)=>{
     const values=[...m.facts,...m.outcomes].map((_,j)=>holds(w,j+1)?j+1:-(j+1));
     return {label:i===0?"Case A · Yes":"Case B · No",title:statement(m,i===0?m.ask:-m.ask),
-      description:"All confirmed rules hold in this example.",ids:[],values};
+      description:"All modeled rules hold in this example.",ids:[],values};
   });
   if(a.verdict==="clear")return [{label:"A compliant choice",title:outcomeName(m,a.examples[0]),
     description:"One example from the checked situations.",values:facts(m,a.examples[0]),ids:[]}];
@@ -110,7 +107,7 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
   </details>;
 }
 
-export function LogicReplay({model,receipt}:{model:PolicyModel;receipt:Receipt}) {
+export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;receipt:Receipt;automatic?:DocumentAnswer;note?:string}) {
   const [index,setIndex]=useState(0);
   const refs=useRef<(HTMLButtonElement|null)[]>([]);
   const {answer:a}=receipt;
@@ -125,12 +122,25 @@ export function LogicReplay({model,receipt}:{model:PolicyModel;receipt:Receipt})
   }
   return <>
     <div className="pa-verdict" data-kind={a.verdict}>
-      <div className="pa-answer"><span data-logic-verdict>{verdicts[a.verdict]}</span><p>{summary(model,receipt)}</p></div>
+      <div className="pa-answer"><span data-logic-verdict>{verdicts[a.verdict]}</span><p data-explanation={automatic?.explanation?"live":undefined}>{automatic?.explanation?.text??summary(model,receipt)}</p></div>
       {context.length>0&&<Conditions model={model} values={context}/>}
       <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
         {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
           a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
     </div>
+    {automatic&&<>
+      {!automatic.explanation&&<p role="alert" className="pa-warning">The explanation service didn’t finish. Only the local check is shown.</p>}
+      <section className="pa-panel pa-citations">
+        <div className="pa-between"><h2>Supporting passages</h2>
+        <span>{model.rules.length} {model.rules.length===1?"rule":"rules"} checked · {automatic.uncited.length?"Partial coverage":"Selected clauses"}</span></div>
+        {[...new Set([...a.core,...(automatic.explanation?.sources??[])])].filter(id=>model.rules[id-1]).map(id=>{
+          const r=model.rules[id-1];
+          return <blockquote key={id}><b>Page {r.page} · </b>{r.quote}</blockquote>;
+        })}
+        <p>Results apply to the interpreted clauses. Other conditions may affect this answer.</p>
+        {note&&<details><summary>Scope and assumptions</summary><p>{note}</p></details>}
+      </section>
+    </>}
     {frame && <section className="pa-panel" aria-label="Logic replay">
       <div className="pa-between"><h2>Logic replay</h2>
         <span className="eyebrow">{conflict?"Choice":"Step"} {index+1} of {items.length}</span></div>
@@ -162,7 +172,7 @@ export function LogicReplay({model,receipt}:{model:PolicyModel;receipt:Receipt})
     </section>}
     <Observations model={model} answer={a}/>
     <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} rules</summary>
-      <p>These findings cover the confirmed rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>
+      <p>These findings cover the modeled rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>
       {model.rules.map((r,i)=><article key={i}><b>{r.kind==="scope"?"Scope":"Rule"} {i+1} · Page {r.page}</b>
         <p><ClauseText r={r} model={model}/></p><blockquote>{r.quote}</blockquote></article>)}
     </details>

@@ -1,6 +1,6 @@
 import { saveFeedback } from "./feedback.ts";
 import { reasonRequest } from "./reason.ts";
-import { translate } from "./translate.ts";
+import { analyzeDocument } from "./analyzeDocument.ts";
 import { verification } from "./proof.ts";
 import { analyzeMembership, repair } from "./membership.ts";
 import { analyzeCombinations } from "./combinations.ts";
@@ -17,7 +17,7 @@ export interface Environment {
 
 export async function handle(request: Request, env: Environment): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if(request.method==="POST" && pathname==="/api/translate")return translate(request);
+  if(request.method==="POST" && pathname==="/api/analyze-document")return analyzeDocument(request,env.releaseDir);
   if(request.method==="POST" && pathname==="/api/reason")
     return reasonRequest(await request.json().catch(()=>null), env.releaseDir);
   if (request.method === "GET" && ["/api/whop/products", "/api/whop/sandbox/memberships"].includes(pathname)) {

@@ -19,8 +19,9 @@ test("move a rejected PDF from the plan dialog into general review locally witho
     await see(p.getByRole("alert")).toContainText("layout");
     await click("Review this PDF in document analysis");
     await see(p.getByRole("dialog")).toHaveCount(0);
+    await p.getByText("Preview text",{exact:true}).click();
     await see(p.getByLabel("Document text")).toHaveValue(/Consent required\.[\s\S]*Unless exempt\./);
-    await see(p.getByLabel(/checked.*reading order/i)).not.toBeChecked();
+    await see(p.getByRole("button",{name:"Analyze",exact:true})).toBeEnabled();
     await click("Next page");
     await see(p.getByLabel("Document text")).toHaveValue("Appeals allowed.");
     await click("Clear");
@@ -49,22 +50,25 @@ test("uncertain reading order or a scan leaves other pages intact, with review a
     await file(policyPdf([["Registration persists."],[
       {text:"The records are confidential.",x:40,y:700},{text:"Unless consent is given.",x:380,y:700}
     ],[],["A separate exception."]]));
+    await p.getByText("Preview text",{exact:true}).click();
     await see(p.getByText("4 pages",{exact:true})).toBeVisible();
     const pagePicker=p.getByLabel("Go to page");
     await pagePicker.selectOption("2");
     await see(editor).toHaveValue(/The records are confidential\.[\s\S]+Unless consent is given\./);
-    await see(p.getByText(/Check reading order/).last()).toBeVisible();
+    await see(p.getByText(/may affect reading order/).last()).toBeVisible();
     await editor.fill("The records are confidential unless consent is given.");
     await pagePicker.selectOption("3");
     await see(editor).toHaveValue("");
-    await see(p.getByText(/No readable text/).last()).toBeVisible();
+    await see(p.getByText(/no readable text/i).last()).toBeVisible();
+    await see(button("Analyze")).toBeEnabled();
+    await p.getByText("Advanced · enter rules manually").click();
     await see(button("Review locally")).toBeDisabled();
     await editor.fill("Consent applies only to the requested records.");
     await pagePicker.selectOption("4");
     await see(editor).toHaveValue("A separate exception.");
     await pagePicker.selectOption("1");
     await see(editor).toHaveValue("Registration persists.");
-    await p.getByLabel(/checked.*reading order/i).check();
+    await see(p.getByLabel(/checked.*reading order/i)).toHaveCount(0);
     await see(button("Review locally")).toBeEnabled();
     expect(sent).toEqual([]);
     expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -75,7 +79,7 @@ test("uncertain reading order or a scan leaves other pages intact, with review a
     await see(p.getByText("50 pages",{exact:true})).toBeVisible();
     await pagePicker.selectOption("50");
     await see(editor).toHaveValue("Paragraph 49.");
-    await see(button("Review locally")).toBeDisabled();
+    await see(button("Analyze")).toBeEnabled();
     expect(sent).toEqual([]);
     expect(errors).toEqual([]);
   }finally{await browser.close();await pair.stop()}
@@ -95,6 +99,7 @@ test("upload an unfamiliar text file, review the relationships, then ask and che
     await input.setInputFiles({name:"unseen-policy.txt",mimeType:"text/plain",buffer:Buffer.from(text)});
     await see(p.getByLabel("Document text")).toHaveValue(text);
     await p.getByLabel("Your question").fill("If I have a permit, will I receive a badge?");
+    await p.getByText("Advanced · enter rules manually").click();
     await click("Review locally");
     await p.getByLabel("Claim to check").selectOption({label:"Receives badge"});
     await click("+ Add starting fact");

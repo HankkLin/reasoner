@@ -2,6 +2,8 @@ import {expect,test} from "vitest";
 import {expect as see} from "@playwright/test";
 import {openBrowser,testPreview} from "./support.ts";
 import {trackErrors} from "./journey.ts";
+import {join} from "node:path";
+import {createDocumentAnalyzer} from "../server/analyzeDocument.ts";
 import {policyPdf} from "./pdf-cases.ts";
 
 test("scan and question with six native Lean runs, reversible changes and a downloadable proof",async()=>{
@@ -16,6 +18,7 @@ test("scan and question with six native Lean runs, reversible changes and a down
     p.on("request",r=>{if(r.url().endsWith("/api/reason"))checks++});
     await p.goto(pair.url);
     await click("Analyze a document");
+    await p.getByText("Explore examples").click();
     await click("School privacy");
     expect(checks).toBe(0);
     await click("Confirm and scan");
@@ -28,6 +31,7 @@ test("scan and question with six native Lean runs, reversible changes and a down
     await click("Undo change");
     await see(verdict).toHaveText("Conflict");
     await click("New analysis");
+    await p.getByText("Explore examples").click();
     await click("Pro to Plus");
     await click("Confirm and check");
     await see(verdict).toHaveText("Yes");
@@ -64,41 +68,44 @@ test("selected policy → simulated translator → native Lean → linked eviden
       rules:[{kind:"rule",when:["recalled"],then:"return",quote,page:2}],
       given:["recalled"],ask:"return",assumptions:["One library item."],unresolved:[]};
     let manual=false;
-    await p.route("**/api/translate",async route=>{
-      sent.push(route.request().postDataJSON());
-      await route.fulfill({json:{proposal:manual?{...proposal,unresolved:["Which branch?"]}:proposal,model:"gpt-5.4-mini"}});
+    const inputs:unknown[]=[];
+    const analyze=createDocumentAnalyzer({key:async()=>"test-only",send:async(_,init)=>{
+      const body=JSON.parse(String(init.body));
+      inputs.push(JSON.parse(body.input));
+      const mock=body.text.format.name==="explanation"?
+        {alignment:"same",verdict:"yes",text:"The recall requires the return.",sources:[1]}:
+        manual?{...proposal,unresolved:["Which branch?"]}:proposal;
+      return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(mock)}]}]});
+    }});
+    await p.route("**/api/analyze-document",async route=>{
+      const body=route.request().postDataJSON();
+      sent.push(body);
+      const response=await analyze(new Request(route.request().url(),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),join(pair.root,"builds",pair.version));
+      await route.fulfill({status:response.status,json:await response.json()});
     });
     await p.goto(pair.url+"/#analyze");
     await p.getByLabel("Open policy file").setInputFiles({name:"sensitive-file-name.pdf",mimeType:"application/pdf",
       buffer:policyPdf([["Confidential material."],[quote]])});
+    await p.getByText("Preview text",{exact:true}).click();
     await see(p.getByText("2 pages",{exact:true})).toBeVisible();
     await p.getByLabel("Include page 1").uncheck();
-    await p.getByLabel(/checked.*reading order/i).check();
     await p.getByLabel("Your question").fill(q);
-    await post("Review with OpenAI");
-    const dialog=p.getByRole("dialog");
-    await see(dialog).toContainText("API");
-    await see(dialog).not.toContainText("Confidential material");
-    await p.keyboard.press("Escape");
     expect(sent).toHaveLength(0);
-    await post("Review with OpenAI");
-    await post("Send to OpenAI");
-    await see(p.getByRole("heading",{name:"Review the rules"})).toBeVisible();
-    expect(sent).toEqual([{pages:[{page:2,text:quote}],question:q,consent:"send-selected-text"}]);
-    await see(p.getByText("One library item.",{exact:false})).toBeVisible();
-    await post("Confirm and check");
+    await post("Analyze");
     await see(p.locator("[data-logic-verdict]")).toHaveText("Yes");
+    expect(sent).toEqual([{pages:[{page:2,text:quote}],question:q,consent:"analyze"}]);
+    expect(inputs).toHaveLength(2);
+    expect(JSON.stringify(inputs)).not.toContain("Confidential material");
+    expect(JSON.stringify(inputs)).not.toContain("sensitive-file-name");
+    await see(p.locator("[data-explanation]")).toContainText("The recall requires the return.");
     await see(p.locator("[data-logic-quote]")).toHaveText(quote);
     await see(p.locator(".pa-evidence")).toContainText("Page 2");
     await post("Back to document");
     manual=true;
-    await post("Review with OpenAI");await post("Send to OpenAI");
-    await see(p.getByRole("button",{name:"Confirm and check"})).toBeDisabled();
-    await see(p.getByText("Which branch?")).toBeVisible();
-    await post("Edit rules");
-    await post("I addressed this");
-    await post("Review interpretation");
-    await see(p.getByRole("button",{name:"Confirm and check"})).toBeEnabled();
-    expect(errors).toEqual([]);
+    await post("Analyze");
+    await see(p.getByRole("alert")).toContainText("Which branch?");
+    await see(p.locator("[data-logic-verdict]")).toHaveCount(0);
+    expect(inputs).toHaveLength(3);
+    expect(errors.filter(e=>!e.includes("422"))).toEqual([]);
   }finally{await browser.close();await pair.stop()}
 },90000);
