@@ -342,3 +342,12 @@ Human evaluation and pitch work are outside this milestone. No paid calls, produ
 For publication, repeat the cumulative check on this documentation commit, promote by fast-forward only and verify that `m15`, main and the default preview agree with `npm run release:status`. Check that the previous pinned build and its API still work. Stop at M15. No further implementation is scheduled.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
+
+## Document analysis · M16 and M17 development
+
+The user resumed the new implementation on December 12, 2026. Keep M15 as the stable preview. Prioritize a working demonstration of both a specific question and an unguided scan, followed by upload, translation, confirmation and corrections. Use remaining time for broader checks. The revised time budget is three and a half hours, targeting 5:15 p.m. Eastern, ahead of the 5:30 deadline.
+
+- [M16 · 59864e9](https://github.com/HankkLin/reasoner/commit/59864e92d0b4ab8895608914de3306f99051a773) passed all 429 tests in 47 suites, type checking, production and standalone builds and proof checks through runGates("m16") on an isolated Git archive with an offline install. Conditional duties, exclusions, signed premises, contradictory input rejection and coverage of finite choices were tested with school, privacy and refund cases.
+- [M17 · 7d240f6](https://github.com/HankkLin/reasoner/commit/7d240f6ef1bed28dc7958f12245e10f1bab6333d) adds the fixed Lean program and a matching server receipt. All seven targeted tests passed. 10,000 generated policies matched a separate truth table, including 5,370 conflicts. A test with 8,192 assignments took 122 ms on this machine. The exported question and scan files were checked with Lean. The full cumulative M17 run is in progress.
+
+No user document or account was involved in these checks. The checked facts are manually encoded. End-to-end translation and review remain outstanding.
