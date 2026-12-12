@@ -8,7 +8,8 @@
 | M2 | Passed | Keyboard gallery, reset, local feedback and preview switching |
 | M3 | Passed | Lean proofs, matching binary and negative control |
 | M4 | Passed | Bounded history search and reversible repairs |
-| M5–M14 | Pending | Step through and reverse a membership replay in the browser |
+| M5 | Passed | Interactive replay, grant evidence, repair and undo |
+| M6–M14 | Pending | Parse and confirm typed proposals locally |
 
 ## M1
 
@@ -33,5 +34,11 @@ Scope is membership-specific grant removal for one user. No billing integration,
 Tested `3865dab` with `npm run verify -- --through m04`. All 16 tests passed across 5 suites, including production build, bundle scan, clean Lean checks and browser smoke. The independent reference matched 7,810 prefixes up to five events across both policies. Different IDs including Unicode, disjoint grants, duplicates, missing facts, either or both products removed, eight-product inputs and a deliberately exhausted search passed. An unknown event had been treated as removal. A regression now requires rejection.
 
 Manual synthetic check with Archive and Guild found loss of Handbook in 11 search nodes, then retained Handbook and removed Forum under the checked policy. The search covers one expiring subscription and one independent purchase per witness. No live changes. Next, present the trace and its reversal in the browser.
+
+## M5
+
+Tested `f2a0cda` with `npm run verify -- --through m05`. All 17 tests across 6 suites passed, including a clean Lean build and the full Chrome journey. The original feature commit failed development smoke because the proxy had intercepted the client module. The fix scopes proxying to `/api/` and adds failed-resource checks. A second regression stopped mobile events from reordering. Browser checks covered cancellation retaining access, forward and backward steps, loss, proof scope, repair, undo, reduced motion and controls in view at 1280×720.
+
+Agent reviewed the timeline and sampled moving connectors in both directions at 1366×768 and 390×844. The current flow confirms the sample only. No participant feedback or private service reads. Next, support edited text and block unresolved clauses.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
