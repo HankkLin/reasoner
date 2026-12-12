@@ -18,6 +18,49 @@ const provider=(value:unknown)=>Response.json({status:"completed",usage:{input_t
   output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(value)}]}]});
 const prose={alignment:"same",verdict:"no",text:"A hold prevents renewal.",sources:[1]};
 
+test("a broken source link gets one automatic second reading, never an invented source",async()=>{
+  const pair=await testPreview();
+  try{
+    for(const recover of [true,false]){
+      const calls:string[]=[];
+      const analyze=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+        const data=JSON.parse(String(init.body));
+        calls.push(data.text.format.name);
+        if(data.text.format.name==="explanation"){
+          expect(JSON.parse(data.input).context).toEqual(pages);
+          return provider(prose);
+        }
+        expect(JSON.parse(data.input).question).toBe(question);
+        return provider({...translation,rules:[{...translation.rules[0],quote:recover&&calls.length===2?"1":"9-10"}]});
+      }});
+      const res=await analyze(body(),join(pair.root,"builds",pair.version));
+      const result=await res.json();
+      expect(calls).toEqual(["policy_reading","policy_reading",...(recover?["explanation"]:[])]);
+      expect(res.status).toBe(recover?200:422);
+      expect(result.usage.length).toBe(calls.length);
+      if(recover)expect(result.model.rules[0].quote).toBe(pages[0].text);
+      else expect(result.receipt).toBeUndefined();
+    }
+  }finally{await pair.stop();}
+});
+
+test("an invented scope restriction cannot produce the opposite of a documented right",async()=>{
+  const pair=await testPreview();
+  try{
+    const contradiction={...translation,rules:[...translation.rules,{...translation.rules[0],then:"renew",kind:"scope"}]};
+    let calls=0;
+    const analyze=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+      calls++;
+      return provider(JSON.parse(String(init.body)).text.format.name==="policy_reading"?contradiction:
+        {...prose,verdict:"conflict",text:"Renewal is both allowed and not allowed."});
+    }});
+    const res=await analyze(body(),join(pair.root,"builds",pair.version));
+    expect(res.status).toBe(422);
+    expect(calls).toBe(2);
+    expect((await res.json()).receipt).toBeUndefined();
+  }finally{await pair.stop()}
+});
+
 test("integration controls cover polarity, missing evidence, stale proof and disagreement",async()=>{
   const pair=await testPreview();
   try{

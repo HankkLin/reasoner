@@ -28,8 +28,13 @@ test("one explicit, text-only translation with no tools or model-supplied verdic
     const payload=JSON.parse(String(init.body));
     expect(payload).toMatchObject({store:false,text:{format:{type:"json_schema",strict:true}},model:"gpt-5.4-mini"});
     expect(payload.tools).toBeUndefined();
-    expect(JSON.parse(payload.input)).toEqual(selected);
+    const forwarded=JSON.parse(payload.input);
+    expect(forwarded.question).toBe(selected.question);
+    expect(Object.values(forwarded.pages[0].lines)).toEqual(["A pass is required to enter.","Visitors without a pass must stay outside."]);
     expect(payload.text.format.schema.properties.verdict).toBeUndefined();
+    const refs=new RegExp(payload.text.format.schema.properties.rules.items.properties.quote.pattern);
+    expect(refs.test("1-3")).toBe(true);
+    expect(refs.test("1. Text stitched from two places")).toBe(false);
     return providerResult(draft);
   });
   const response=await translate(request());
@@ -39,6 +44,21 @@ test("one explicit, text-only translation with no tools or model-supplied verdic
   expect(JSON.stringify(contract)).not.toContain(dummy);
   expect(readProposal(selected,contract.proposal).model).toMatchObject({ask:2,given:[-1],rules:[{when:[-1],then:-2}]});
   expect(calls).toBe(1);
+});
+test("numbered citations recover exact contiguous passages, never a different page or invented wording",async()=>{
+  const answer=async(quote:string,page=2)=>{
+    const translated=await config(async()=>providerResult({...draft,rules:[{...draft.rules[0],quote,page}]}))(request());
+    return {status:translated.status,value:await translated.json()};
+  };
+  expect((await answer("2")).value.proposal.rules[0].quote).toBe(draft.rules[0].quote);
+  expect((await answer("1-2")).value.proposal.rules[0].quote).toBe(selected.pages[0].text);
+  for(const ref of ["0","1,2","2-1","2-4","A fake quote"])expect((await answer(ref)).status).toBe(422);
+  expect((await answer("1",1)).status).toBe(422);
+});
+test("a missing provision can explain an incomplete check without inventing a rule",async()=>{
+  const result=await config(async()=>providerResult({...draft,rules:[],unresolved:["This rule addresses entry only."]}))(request());
+  expect(result.status).toBe(422);
+  expect((await result.json()).error).toContain("addresses entry only");
 });
 test("no implicit contact, unselected metadata, excessive inputs, duplicate pages or incomplete credentials",async()=>{
   let calls=0;
