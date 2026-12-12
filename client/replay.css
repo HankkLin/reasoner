@@ -177,3 +177,16 @@ dialog:has(.reading) { width:min(94vw,620px); }
 @media (max-width:470px) {
   .question-start .actions button { width:100%; }
 }
+
+/* The follow-up changes only the explanation below the grant diagram. */
+.outcome > div { min-width:0; }
+.benefit-view { display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px; margin-top:10px; }
+.benefit-view label { display:flex; align-items:center; gap:10px; font-size:14px; min-width:0; max-width:100%; }
+.benefit-view select { font-size:15px; min-width:0; width:auto; max-width:15rem; min-height:38px; padding:6px 10px; }
+.benefit-view .reset-focus { padding:6px 2px; color:var(--ink); text-decoration:underline; text-underline-offset:3px; }
+[data-focus-answer] { flex:1 1 300px; min-width:0; color:var(--green); font-size:15px; font-weight:600; overflow-wrap:anywhere; }
+[data-focus-answer="lost"] { color:#952e12; }
+@media(max-width:740px) {
+  .benefit-view select { font-size:16px; }
+  [data-focus-answer] { flex-basis:100%; }
+}

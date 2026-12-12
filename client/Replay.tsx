@@ -13,6 +13,8 @@ type Review = { scenario: Membership; result: MembershipResult };
 export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:string[]}) {
   const [review, setReview] = useState<Review>(initial);
   const [index, select] = useState(0);
+  const [focus,follow]=useState(initial.focus);
+  const picker=useRef<HTMLSelectElement>(null);
   const [modal, setModal] = useState<"proof" | "evidence" | "compare" | "more" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,14 +45,18 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
     : frame.lost.join(", ") + " access disappears";
   const title = !final ? eventTitle(event) : frame.lost.length ? lostTitle
     : frame.grants.length ? "Independent access stays active" : "The subscription ends";
-  const focus=initial.focus;
+  // Inspect the last frame without changing the confirmed proposal, proof
+  // or grant graph. Only benefits actually granted in this history appear.
+  const names=final ? [...new Set(frames[index-1].grants.map(g=>g.benefit))] : [];
+  const other=focus!==initial.focus;
   const survivors=frame.grants.filter(g=>g.benefit===focus).map(g=>g.membership);
   const focusOutcome=frame.lost.includes(focus) ? "lost" : survivors.length ? "kept" : "ended";
+  const access=/^access to /i.test(focus) ? focus : "Access to "+focus;
   const answer=final && focus && (focusOutcome==="lost"
-    ? focus+" is lost despite an active purchase."
+    ? access+" is lost despite an active purchase."
     : survivors.length
-      ? focus+" stays. "+list.format(survivors)+" still grants it."
-      : focus+" ends with "+event.id+". No other active purchase grants it.");
+      ? access+" stays active. "+list.format(survivors)+" still grants it."
+      : access+" ends with "+event.id+". No other active purchase grants it.");
   async function changePolicy() {
     if (busy) return;
     setBusy(true);
@@ -76,7 +82,20 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
       <div>
         <div className="outcome-title">{final && <span data-verdict>{verdict}</span>}<h2>{title}</h2></div>
         <p data-summary>{summary}</p>
-        {answer && <div data-focus-answer={focusOutcome}>Benefit check · {answer}</div>}
+        {final && <div className="benefit-view">
+          <label>Follow
+            <select aria-label="Follow a benefit" ref={picker} value={focus}
+              disabled={busy} onChange={event=>follow(event.target.value)}>
+              <option value="">All benefits</option>
+              {names.map(name=><option key={name}>{name}</option>)}
+            </select>
+          </label>
+          {other && <button className="reset-focus" disabled={busy} onClick={()=>{
+            follow(initial.focus);
+            picker.current?.focus();
+          }}>Reset view</button>}
+          {answer && <div data-focus-answer={focusOutcome}>{answer}</div>}
+        </div>}
       </div>
       <button className="hint" aria-haspopup="dialog" disabled={busy} ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
     </section>
@@ -126,6 +145,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
           : "The proposed rule removes every benefit associated with the expired membership, regardless of who else grants it."}</div>
         <p><strong>Still active</strong> · {frame.active.join(", ") || "None"}</p>
         <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
+        {final && other && <p><strong>Original focus</strong> · {initial.focus || "All benefits"}. The verdict still covers all benefits.</p>}
         {answer && <p><strong>Benefit check</strong> · {answer}</p>}
         {initial.changes.length>0 && <p><strong>Changed in review</strong> · {initial.changes.join(" ")}</p>}
         {initial.excerpt && <p className="caption">{initial.excerpt.lines} · {initial.excerpt.withQuestion

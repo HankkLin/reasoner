@@ -27,12 +27,10 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
 .ack, .keep-question { font-size:14px; font-weight:500; }
 .keep-question { background:#edf4ed; border-radius:8px; padding:10px 12px; overflow-wrap:anywhere; }
 .keep-question strong { display:block; color:var(--green); margin-bottom:3px; }
-.document-picker .check-question, .selected-rule, [data-focus-answer] { color:var(--green); font-weight:600; overflow-wrap:anywhere; }
+.document-picker .check-question, .selected-rule { color:var(--green); font-weight:600; overflow-wrap:anywhere; }
 .check-question { display:flex; align-items:center; gap:9px; }
 .selected-rule { margin:10px 0; font-size:14px; }
 .selected-rule span { color:var(--muted); font-weight:400; }
-[data-focus-answer] { padding:10px 0 0; font-size:15px; }
-[data-focus-answer="lost"] { color:#952e12; }
 @media(max-width:700px){
   .input-tools .from-document { order:2; font-size:13px; padding:3px 8px; min-height:38px; margin:2px 0; }
   .source-tools small { margin-left:0; }
