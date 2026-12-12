@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Icon, Mark, PreviewVersion } from "./Controls.tsx";
+import type { Excerpt } from "./document.ts";
 import { Feedback } from "./Feedback.tsx";
 import { examples, type Scenario } from "./examples.ts";
 import { Gallery, ScenarioView } from "./Scenario.tsx";
@@ -11,7 +12,7 @@ import "./style.css";
 function App() {
   const [id, setId] = useState<Scenario>("membership");
   const [gallery, showGallery] = useState(false);
-  const [drafts, setDrafts] = useState<Partial<Record<Scenario, string>>>({});
+  const [drafts, setDrafts] = useState<Partial<Record<Scenario, { text:string; excerpt?:Excerpt }>>>({});
   const main = useRef<HTMLElement>(null);
   function navigate(next?: Scenario) {
     if (next) setId(next);
@@ -19,7 +20,7 @@ function App() {
     main.current?.focus();
     window.scrollTo(0, 0);
   }
-  const edit = (s: string) => setDrafts(old => ({ ...old, [id]: s }));
+  const edit = (text: string, excerpt?:Excerpt) => setDrafts(old => ({ ...old, [id]: {text,excerpt} }));
   return <>
     <a className="skip" href="#review">Skip to example</a>
     <header className="masthead">
@@ -35,7 +36,7 @@ function App() {
     <main className="wrap" tabIndex={-1} ref={main} id="review">
       {gallery && <Gallery choose={navigate} />}
       <div hidden={gallery}>
-        <ScenarioView key={id} id={id} draft={drafts[id] ?? examples[id].rule}
+        <ScenarioView key={id} id={id} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
           edit={edit} reset={() => edit(examples[id].rule)} />
       </div>
     </main>

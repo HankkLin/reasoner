@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
+import type { Excerpt } from "./document.ts";
 import { post } from "./api.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
 
 type Review = { scenario: Membership; result: MembershipResult };
-export function Replay(initial: Review) {
+export function Replay(initial: Review & {excerpt?:Excerpt}) {
   const [review, setReview] = useState(initial);
   const [index, select] = useState(0);
   const [modal, setModal] = useState<"proof" | "evidence" | null>(null);
@@ -38,6 +39,12 @@ export function Replay(initial: Review) {
     : frame.lost.join(", ") + " access disappears";
   const title = !final ? eventTitle(event) : frame.lost.length ? lostTitle
     : frame.grants.length ? "Independent access stays active" : "The subscription ends";
+  const focus=initial.excerpt?.focus;
+  const answer=final && focus && (frame.lost.includes(focus)
+    ? focus+" is lost despite an active purchase."
+    : frame.grants.some(g=>g.benefit===focus)
+      ? focus+" stays. "+list.format(frame.grants.filter(g=>g.benefit===focus).map(g=>g.membership))+" still grants it."
+      : focus+" ends with "+event.id+". No other active purchase grants it.");
   async function changePolicy() {
     if (busy) return;
     setBusy(true);
@@ -63,6 +70,7 @@ export function Replay(initial: Review) {
       <div>
         <div className="outcome-title">{final && <span data-verdict>{verdict}</span>}<h2>{title}</h2></div>
         <p data-summary>{summary}</p>
+        {answer && <div data-focus-answer>Benefit check · {answer}</div>}
       </div>
       <button className="hint" aria-haspopup="dialog" ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
     </section>
@@ -105,6 +113,7 @@ export function Replay(initial: Review) {
           : "The proposed rule removes every benefit associated with the expired membership, regardless of who else grants it."}</div>
         <p><strong>Still active</strong> · {frame.active.join(", ") || "None"}</p>
         <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
+        {initial.excerpt && <p className="caption">{initial.excerpt.lines} · Only the selected text and confirmed mappings were considered.</p>}
         <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>
         {scenario.provenance.imports?.map(i => <p className="caption" key={i.purchase}>
           {i.purchase} · {i.source} read on {new Date(i.asOf).toLocaleString()}</p>)}

@@ -1,0 +1,48 @@
+// Keep the entire source in the dialog. Only the requested paragraphs and
+// their line numbers can pass the boundary into the rule editor.
+export const byteLimit=64*1024;
+export type Paragraph={start:number;end:number;text:string};
+export type Excerpt={lines:string;focus?:string};
+
+export function paragraphs(source:string):Paragraph[] {
+  if(source.length>byteLimit || new TextEncoder().encode(source).length>byteLimit)
+    throw Error("Use up to 64 KB of text. Include the full conditions that affect your question.");
+  if(source.slice(1).includes("\ufeff") || !source.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069]/u.test(source))
+    throw Error("Remove hidden control characters and use plain UTF-8 text.");
+  const lines=source.replace(/^\ufeff/,"").split(/\r\n?|\n|\u2028|\u2029/);
+  const result:Paragraph[]=[];
+  let start=0;
+  for (let i=0;i<=lines.length;i++) {
+    if(lines[i]?.trim()) continue;
+    if(i>start) result.push({start:start+1,end:i,text:lines.slice(start,i).join("\n").trim()});
+    start=i+1;
+    if(result.length>200) throw Error("Use up to 200 paragraphs. Include every condition relevant to the rule.");
+  }
+  if(!result.length)throw Error("Paste a rule or choose a text file with at least one paragraph.");
+  return result;
+}
+
+export async function readDocument(file:File):Promise<string> {
+  if(!/\.(?:txt|md)$/i.test(file.name))throw Error("Choose a .txt or .md file, or paste plain text.");
+  if(file.size>byteLimit)throw Error("Choose a file up to 64 KB.");
+  let text:string;
+  try { text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()); }
+  catch { throw Error("Couldn’t read this file as UTF-8. Paste the relevant text instead."); }
+  paragraphs(text);
+  return text;
+}
+
+export function lineRange(p:Paragraph) {
+  return p.start===p.end ? String(p.start) : p.start+"–"+p.end;
+}
+
+export function excerptQuestion(focus?:string) {
+  return focus ? "Will "+focus+" stay when the plan expires?" : "Which benefits stay when the plan expires?";
+}
+
+// Catch obvious continuations, including Markdown list items and headings.
+// This cue supplements the reader's review of every omitted paragraph.
+export function startsCondition(text:string) {
+  const body=text.replace(/^[\s*#_>+~•-]+/u,"").replace(/^\d+[.)]\s*/u,"").replace(/^[*_]+/u,"");
+  return /^(?:unless|except|exceptions?|excluding|but|only if|provided (?:that|however)|subject to|however|otherwise|if|even if|notwithstanding)\b/i.test(body);
+}

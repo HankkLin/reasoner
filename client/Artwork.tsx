@@ -1,7 +1,7 @@
 import type { Scenario } from "./examples.ts";
 
 // The same print motif appears at full size in a case and as a miniature in the index.
-export function Artwork({ id }: { id: Scenario }) {
+export function Artwork({ id, custom }: { id: Scenario; custom?: boolean }) {
   const orange = "#e34b20";
   const ink = "#27372f";
   const cream = "#fbfaf3";
@@ -17,7 +17,7 @@ export function Artwork({ id }: { id: Scenario }) {
       </g>
       <g transform="rotate(9 208 107)">
         <rect x="120" y="52" width="176" height="107" rx="10" fill={orange} stroke="var(--paper)" strokeWidth="4"/>
-        <text x="138" y="84" fontSize="16" fontWeight="700" fill="white">Pro</text>
+        <text x="138" y="84" fontSize="16" fontWeight="700" fill="white">{custom ? "Plan" : "Pro"}</text>
         <path d="M140 133h52M140 140h28" stroke={cream} strokeWidth="3"/>
         <path d="M252 83v51M226 109h52M234 91l36 36M234 127l36-36" stroke={cream} strokeWidth="8" />
       </g>

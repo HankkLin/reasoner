@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
 import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
+import { excerptQuestion, type Excerpt } from "./document.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
@@ -13,8 +14,8 @@ export type MappingDraft = {
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
 
-export function MembershipReview({ draft, saved, back }: {
-  draft: string; saved?: MappingDraft; back: (mapping?: MappingDraft) => void
+export function MembershipReview({ draft, saved, back, excerpt }: {
+  draft: string; excerpt?:Excerpt; saved?: MappingDraft; back: (mapping?: MappingDraft) => void
 }) {
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
   const [parsed, setParsed] = useState<Interpretation>();
@@ -63,7 +64,8 @@ export function MembershipReview({ draft, saved, back }: {
   const written=parsed?.mappings;
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
-  const valid = oneTime && subscription && !inconsistent;
+  const absent=excerpt?.focus && oneTime && subscription && ![...oneTime,...subscription].includes(excerpt.focus);
+  const valid = oneTime && subscription && !inconsistent && !absent;
   async function confirm() {
     if (!parsed?.supported || !target || !valid || busy) return;
     const imports = [
@@ -98,7 +100,8 @@ export function MembershipReview({ draft, saved, back }: {
       </div>
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>Edit rule</button>
     </div>
-    {review ? <Replay {...review} /> : <section className="workspace confirm">
+    {excerpt && !review && <p className="selected-rule">{excerptQuestion(excerpt.focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
+    {review ? <Replay {...review} excerpt={excerpt} /> : <section className="workspace confirm">
       <span className="eyebrow">Your proposal</span>
       <div className="quote"><Mark size={18}/><span>{draft}</span></div>
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
@@ -136,7 +139,9 @@ export function MembershipReview({ draft, saved, back }: {
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
-          {!valid && <p role="alert">{lifetime.length>1200 || recurring.length>1200
+          {!valid && <p role="alert">{absent
+            ? "“" + excerpt?.focus + "” is missing from the lists. Check the spelling or change the selection before confirming."
+            : lifetime.length>1200 || recurring.length>1200
             ? "Use up to 1,200 characters per list. Check for extra spaces."
             : inconsistent ? "Use matching capitalization for shared benefits."
             : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each. Remove hidden control characters."}</p>}
