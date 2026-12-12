@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { GalleryResult, Illustration } from "../server/gallery.ts";
 import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { examples, ids } from "./examples.ts";
+import { useDraft, type Fields as DraftFields } from "./Drafts.tsx";
 import { useScenario } from "./useScenario.ts";
 import { Sentence } from "./Sentence.tsx";
 import "./cases.css";
@@ -25,17 +26,17 @@ const condition = {
   vert:"The customer was promised a refund window starting when the parcel arrives."
 };
 
-function Fields({plan}:{plan:Illustration}) {
+function Fields({plan,draft}:{plan:Illustration;draft?:DraftFields}) {
   function count(label:string, name:string, value:number, min=1, max=500) {
-    return <label>{label}<input required type="number" name={name} defaultValue={value} min={min} max={max} step={1}/></label>;
+    return <label>{label}<input required type="number" name={name} defaultValue={draft?.[name] ?? value} min={min} max={max} step={1}/></label>;
   }
   function money(label:string, name:string, cents:number) {
-    return <label>{label}<input required type="number" name={name} defaultValue={(cents/100).toFixed(2)}
+    return <label>{label}<input required type="number" name={name} defaultValue={draft?.[name] ?? (cents/100).toFixed(2)}
       step="0.01" min={name === "cap" ? "0" : "0.01"} max="999999.99" inputMode="decimal"/></label>;
   }
   function date(label:string, name:string, value:string) {
     const month = value.length === 7;
-    return <label>{label}<input required type={month ? "month" : "date"} name={name} defaultValue={value}
+    return <label>{label}<input required type={month ? "month" : "date"} name={name} defaultValue={draft?.[name] ?? value}
       min={month ? "2000-01" : "2000-01-01"} max={month ? "2099-12" : "2099-12-31"}/></label>;
   }
   switch (plan.domain) {
@@ -56,7 +57,7 @@ function Fields({plan}:{plan:Illustration}) {
     case "netlify":return <>
       {money("List price (USD)","price",plan.facts.priceCents)}
       {count("Original discount (%)","discount",plan.facts.discount,0,100)}
-      <label>Renewal rule<select name="preserve" defaultValue={plan.rules.preserve ? "keep" : "drop"}>
+      <label>Renewal rule<select name="preserve" defaultValue={draft?.preserve ?? (plan.rules.preserve ? "keep" : "drop")}>
         <option value="drop">Charge the full price</option><option value="keep">Keep the discount</option>
       </select></label>
     </>;
@@ -64,7 +65,7 @@ function Fields({plan}:{plan:Illustration}) {
       {date("Purchase date","purchase",plan.facts.purchase)}
       {date("Delivery date","delivery",plan.facts.delivery)}
       {count("Refund days","days",plan.rules.days,0,365)}
-      <label>Proposed start<select name="basis" defaultValue={plan.rules.basis}>
+      <label>Proposed start<select name="basis" defaultValue={draft?.basis ?? plan.rules.basis}>
         <option value="purchase">Purchase</option><option value="delivery">Delivery</option>
       </select></label>
     </>;
@@ -117,11 +118,17 @@ function Outcome({result, change}:{result:GalleryResult; change:(input:Illustrat
 
 export function CaseReview({id}:{id:Id}) {
   const {current,result,error,update,reset,undo,canUndo,retry,answerRef:output} = useScenario<Illustration,GalleryResult>(initial[id]);
-  const [dirty, setDirty] = useState(false);
+  const [draft, store] = useDraft(id,"fields");
+  const dirty=!!draft;
+  function remember(e:FormEvent<HTMLFormElement>) {
+    const fields:DraftFields={};
+    new FormData(e.currentTarget).forEach((value,key)=>{fields[key]=String(value)});
+    store(fields);
+  }
   const [generation, refresh] = useState(0);
   function apply(action:()=>void) {
     action();
-    setDirty(false);
+    store(undefined);
     refresh(i=>i+1);
   }
   function change(next:Illustration) {
@@ -145,9 +152,9 @@ export function CaseReview({id}:{id:Id}) {
       </div>
     </div>
     <div className="planner case-grid">
-      <form className="workspace facts" key={generation} onChange={()=>setDirty(true)} onSubmit={submit}>
+      <form className="workspace facts" key={generation} onChange={remember} onSubmit={submit}>
         <p>{condition[id]}</p>
-        <div className="case-fields"><Fields plan={current}/></div>
+        <div className="case-fields"><Fields plan={current} draft={draft}/></div>
         <button className="secondary" disabled={!dirty}>Recalculate<Icon name="arrow"/></button>
       </form>
       <div data-answer tabIndex={-1} ref={output} aria-live="polite" className="case-answer">

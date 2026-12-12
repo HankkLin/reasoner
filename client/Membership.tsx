@@ -18,9 +18,12 @@ export type MappingDraft = {
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
 
-export function MembershipReview({ draft, saved, back, excerpt }: {
-  draft: string; excerpt?:Excerpt; saved?: MappingDraft; back: (mapping?: MappingDraft) => void
+export function MembershipReview({ draft, saved:initial, remember, back, excerpt }: {
+  draft: string; excerpt?:Excerpt; saved?: MappingDraft; remember:(edited?:MappingDraft)=>void; back: (mapping?: MappingDraft) => void
 }) {
+  // Load a single snapshot on entry. Editing the draft must not start
+  // another parse or replace a selection the creator just made.
+  const [saved]=useState(initial);
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
   const [parsed, setParsed] = useState<Interpretation>();
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
@@ -54,11 +57,11 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
       const sameQuestion=saved?.question?.benefit===data.question?.benefit;
       const sameLists=JSON.stringify(saved?.written)===JSON.stringify(fromText);
       const previous=saved?.target===data.values.target && sameQuestion && sameLists ? saved?.focus : undefined;
-      setFocus(excerpt?.focus ?? previous ?? data.question?.benefit ?? "");
+      setFocus(previous ?? excerpt?.focus ?? data.question?.benefit ?? "");
       if (fromText && !(sameLists && saved && saved.target===data.values.target)) {
         setLifetime(fromText.lifetime.join(", "));
         setRecurring(fromText.recurring.join(", "));
-      } else if (saved && saved.target === data.values.target) {
+      } else if (saved && sameLists && saved.target === data.values.target) {
         setLifetime(saved.lifetime);
         setRecurring(saved.recurring);
         setOneSource(saved.oneSource);
@@ -69,6 +72,12 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   }, [draft,saved,excerpt]);
 
   const target = parsed?.values.target;
+  useEffect(()=>{
+    if(!target || !parsed?.supported) return;
+    const custom=oneSource || subSource || focus || lifetime!=="Course" || recurring!=="Course, Chat" ||
+      parsed.mappings || parsed.question;
+    remember(custom ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,question:parsed.question,focus} : undefined);
+  },[parsed,target,lifetime,recurring,oneSource,subSource,focus,remember]);
   function editRule() {
     back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,question:parsed.question,focus} : undefined);
   }
@@ -171,9 +180,9 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
           {written ? <p className="notice" role="status">{changed
             ? "These benefits differ from your rule. Confirm to use the edited lists."
             : "Benefits from your rule. Check both lists before confirming."}</p>
-            : saved && <p className="notice" role="status">{saved.target === target
+            : saved && <p className="notice" role="status">{saved.target === target && !saved.written
             ? "Check your previous benefits before confirming this rule."
-            : "The plan changed. Review the sample benefits for this example."}</p>}
+            : "The plan or lists changed. Review the sample benefits for this example."}</p>}
           <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" aria-invalid={!oneTime} onChange={e => {
             setLifetime(e.target.value); setOneSource(undefined);
           }}/></label>

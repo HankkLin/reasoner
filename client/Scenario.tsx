@@ -1,23 +1,27 @@
 import { useState } from "react";
+import { useDraft, useEditedExamples } from "./Drafts.tsx";
 import { Artwork } from "./Artwork.tsx";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { PolicyText } from "./PolicyText.tsx";
 import { excerptQuestion, type Excerpt } from "./document.ts";
-import { MembershipReview, type MappingDraft } from "./Membership.tsx";
+import { MembershipReview } from "./Membership.tsx";
 import { Graduation } from "./Graduation.tsx";
 import { CaseReview } from "./CaseReview.tsx";
 
-export function Gallery({ choose }: { choose: (id: Scenario) => void }) {
+export function Gallery({ choose, editedRule }: { choose: (id: Scenario) => void; editedRule:boolean }) {
+  const edited=useEditedExamples();
+  const draft=(id:Scenario)=>edited(id) || (id==="membership" && editedRule);
   return <>
     <header className="gallery-header">
       <h1>Explore examples</h1>
-      <p className="lead">Choose a question, change a rule and see the result. Each example starts with local data.</p>
+      <p className="lead">{ids.some(draft) ? "Drafts stay in this tab until you reset the example or refresh the page."
+        : "Choose a question, change a rule and see the result. Each example starts with local data."}</p>
     </header>
     <div className="gallery">
       {ids.map(id => <button key={id} onClick={() => choose(id)}>
         <Artwork id={id} />
-        <span className="eyebrow">{examples[id].source}</span>
+        <span className="eyebrow">{examples[id].source}{draft(id) && <span className="draft-flag">Draft</span>}</span>
         <strong>{examples[id].name}<Icon name="arrow" /></strong>
         <span>{examples[id].detail}</span>
       </button>)}
@@ -31,14 +35,13 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   const current = examples[id];
   const [show, setShow] = useState<"why" | "guide" | "document">();
   const [review, setReview] = useState(false);
-  const [mapping, save] = useState<MappingDraft>();
+  const [mapping, save] = useDraft("membership","purchases");
   const tooLong=draft.length>1200;
   if (id === "graduation") return <Graduation/>;
   if (id !== "membership") return <CaseReview id={id}/>;
   const custom=!!excerpt || draft!==current.rule;
-  if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} back={updated => {
+  if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} remember={save} back={updated => {
     if (updated) {
-      save(updated);
       if (excerpt && updated.focus !== excerpt.focus) edit(draft,{lines:excerpt.lines,focus:updated.focus});
     }
     setReview(false);
@@ -51,7 +54,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
     </div>
     <section className="intro">
       <div>
-        <h1>{custom ? excerptQuestion(excerpt?.focus) : current.title}</h1>
+        <h1>{custom ? excerptQuestion(excerpt ? mapping?.focus ?? excerpt.focus : undefined) : current.title}</h1>
         <p className="lead">{custom ? "Check a plan against a separate lifetime purchase. Confirm which benefits each one unlocks, then replay the expiry." : current.intro}</p>
         <button className="hint" aria-haspopup="dialog" onClick={() => setShow("why")}><Mark size={18} />Why this matters</button>
       </div>

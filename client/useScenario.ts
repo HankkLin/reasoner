@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DegreePlan } from "../server/graduation.ts";
 import type { Illustration } from "../server/gallery.ts";
+import { useDraft } from "./Drafts.tsx";
 import { post } from "./api.ts";
 
 // Keep changes reversible within the current scenario. Results are tied to the
 // exact input object so a late response cannot confirm an edit or an undo.
 export function useScenario<T extends DegreePlan | Illustration, R>(initial: T) {
-  const [history, setHistory] = useState([initial]);
-  const current = history.at(-1)!;
+  const [saved,keep] = useDraft(initial.domain,"history");
+  const history = saved ?? [initial];
+  const current = history.at(-1) as T;
   const [answer, setAnswer] = useState<{input:T; result?: R; error?: string}>();
   const [retry, setRetry] = useState(0);
   const answerRef = useRef<HTMLDivElement>(null);
@@ -33,9 +35,16 @@ export function useScenario<T extends DegreePlan | Illustration, R>(initial: T) 
   }, [current, latest]);
   return {
     current, answerRef, result: latest?.result, error: latest?.error, canUndo: history.length > 1,
-    update: (next:T) => setHistory(old => [...old.slice(-49), next]),
-    reset: () => setHistory([initial]),
-    undo: () => setHistory(old => old.length > 1 ? old.slice(0,-1) : old),
+    update: (next:T) => {
+      if(next.domain===initial.domain) keep([...history.slice(-49), next]);
+    },
+    reset: () => keep(undefined),
+    undo: () => {
+      if (history.length<2) return;
+      // After 50 entries the oldest retained input can itself be an edit.
+      const prior=history.slice(0,-1);
+      keep(prior.length===1 && prior[0]===initial ? undefined : prior);
+    },
     retry: () => { returnAfterRetry.current=current; setAnswer(undefined); setRetry(value => value+1); }
   };
 }

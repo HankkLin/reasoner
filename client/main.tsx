@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { Icon, Mark, PreviewVersion } from "./Controls.tsx";
 import type { Excerpt } from "./document.ts";
+import { Drafts } from "./Drafts.tsx";
 import { Feedback } from "./Feedback.tsx";
 import { examples, type Scenario } from "./examples.ts";
 import { Gallery, ScenarioView } from "./Scenario.tsx";
@@ -21,7 +22,7 @@ function App() {
     window.scrollTo(0, 0);
   }
   const edit = (text: string, excerpt?:Excerpt) => setDrafts(old => ({ ...old, [id]: {text,excerpt} }));
-  return <>
+  return <Drafts>
     <a className="skip" href="#review">Skip to example</a>
     <header className="masthead">
       <div className="wrap">
@@ -34,14 +35,15 @@ function App() {
       </div>
     </header>
     <main className="wrap" tabIndex={-1} ref={main} id="review">
-      {gallery && <Gallery choose={navigate} />}
+      {gallery && <Gallery choose={navigate} editedRule={!!drafts.membership &&
+        (!!drafts.membership.excerpt || drafts.membership.text!==examples.membership.rule)} />}
       <div hidden={gallery}>
         <ScenarioView key={id} id={id} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
           edit={edit} reset={() => edit(examples[id].rule)} />
       </div>
     </main>
     <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>
-  </>;
+  </Drafts>;
 }
 // Publish the skip link and navigation before the browser's first Tab.
 // Subsequent renders use React's normal scheduling.
