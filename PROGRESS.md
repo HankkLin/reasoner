@@ -12,7 +12,8 @@
 | M6 | Passed | Offline parsing, editable interpretations and stale-result invalidation |
 | M7 | Passed | Read-only Whop metadata and offline recovery |
 | M8 | Passed | Timed creator journey with and without proof |
-| M9–M14 | Pending | Evaluate and independently check graduation schedules |
+| M9 | Passed | Editable six-term plan and independent schedule validation |
+| M10–M14 | Pending | Make all five remaining gallery cases playable and reversible |
 
 ## M1
 
@@ -61,5 +62,11 @@ Separate `npm run verify:public` on that clean revision returned HTTP 200 with A
 Tested `2076225` with `npm run verify -- --through m08`. All 91 checks across 9 suites passed. Fresh Chrome typed the proposal with 45 ms between characters, confirmed the interpretation, found the loss, repaired it and opened the proof in 5.185 seconds with zero console errors. Without the binary in a separate test copy the repair was Possible, the proof control disappeared, and the journey took 1.558 seconds with faster typing. The headline names what stays and ends. The 1280×720 check keeps primary actions in view.
 
 Agent also inspected the 720p playback. No human timing or comprehension claim. Public evidence retained for unchanged Whop adapter and picker. Next, solve and independently check the missed May 2027 deadline and its correction.
+
+## M9
+
+Tested `7f54865` with `npm run verify -- --through m09`. All 97 checks across 10 suites passed. The earliest finish was Spring 2028 for a Fall 2027 prerequisite followed by a spring-only course. Marking the prerequisite complete made Spring 2027 feasible. Chrome exercised undo, target changes, missing availability, adding and removing Fieldwork, and schedule evidence. A separate brute-force search agreed on 2,000 generated schedules (847 on time, 263 late, 890 infeasible). Cycles, exhausted search, forged schedules, limited capacity and the eight-course boundary passed.
+
+Agent inspected the planner and course dialog at 1280×720. Results cover the supplied courses and six terms only. They do not establish university eligibility. No participant feedback. Next, exercise all gallery examples with changed facts and undo.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
