@@ -46,11 +46,12 @@ export function quoteIn(text:string,quote:string) {
 // Recognize a spelled-out number only to check a claimed source value.
 // The reader still supplies the quantity, direction, units and time.
 function spellsNumber(text:string,n:number){
-  if(n<1||n>99)return false;
+  if(n<0||n>99)return false;
   const units="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
   const tens="zero ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
   const words=text.toLowerCase().match(/[a-z]+/g)??[];
   for(let i=0;i<words.length;i++){
+    const start=i;
     let value=units.indexOf(words[i]);
     const t=tens.indexOf(words[i]);
     if(t>=2){
@@ -58,7 +59,9 @@ function spellsNumber(text:string,n:number){
       const last=units.indexOf(words[i+1]);
       if(last>0&&last<=9){value+=last;i++;}
     }
-    if(value===n&&!["hundred","thousand","million"].includes(words[i+1]))return true;
+    const before=words[start-1]==="and"?words[start-2]:words[start-1];
+    const multiple=["hundred","thousand","million","billion","point"];
+    if(value===n&&!multiple.includes(words[i+1])&&!multiple.includes(before))return true;
   }
   return false;
 }
@@ -86,15 +89,16 @@ export function readProposal(input:Selection,value:unknown) {
   });
   const given=p.given.map(number);
   const numbersIn=(text:string)=>new Set((text.replace(/(\d),(?=\d{3}\b)/g,"$1").match(/\d+(?:\.\d+)?/g)??[]).map(Number));
+  const mentions=(text:string,n:number)=>numbersIn(text).has(n)||spellsNumber(text,n);
   const measures=p.measures?.map(({label,value,cuts})=>{
-    if(value!==null&&!numbersIn(input.question).has(value))throw Error("Missing user measurement");
+    if(value!==null&&!mentions(input.question,value))throw Error("Missing user measurement");
     const ordered=cuts.map(({id,minimum})=>{
       const lit=number(id);
       if(lit<1||lit>p.facts.length)throw Error("Measurement must be an external condition");
       const source=rules.find(r=>{
         if(r.kind!=="rule"||!r.when.some(n=>Math.abs(n)===lit))return false;
-        const digits=numbersIn(r.quote);
-        return digits.has(minimum)||digits.has(minimum-1);
+        // For whole units, "over three" becomes "at least four".
+        return mentions(r.quote,minimum)||mentions(r.quote,minimum-1);
       });
       if(!source)throw Error("Threshold lacks a cited bound");
       const sign=value!==null&&value>=minimum?lit:-lit;
@@ -114,7 +118,7 @@ export function readProposal(input:Selection,value:unknown) {
   const fields=p.fields?.map(({label,options})=>{
     const list=options.map(({id,value})=>({id:number(id),value}));
     for(const [i,option] of list.entries()){
-      const source=rules.find(r=>r.kind==="rule"&&r.then===option.id&&numbersIn(r.quote).has(option.value));
+      const source=rules.find(r=>r.kind==="rule"&&r.then===option.id&&mentions(r.quote,option.value));
       if(!source||option.id<=p.facts.length)throw Error("Exact assignment lacks a cited value");
       for(const other of list.slice(0,i))rules.push({
         page:source.page,quote:source.quote,kind:"scope",when:[other.id],then:-option.id});
@@ -125,7 +129,7 @@ export function readProposal(input:Selection,value:unknown) {
     const ordered=cuts.map(c=>({...c,id:number(c.id)})).sort((a,b)=>edge(a)-edge(b));
     for(const [i,c] of ordered.entries()){
       const ref=rules.find(r=>r.kind==="rule"&&(c.id<=p.facts.length?r.when.some(n=>Math.abs(n)===c.id):Math.abs(r.then)===c.id)&&
-        (numbersIn(r.quote).has(c.bound)||spellsNumber(r.quote,c.bound)));
+        mentions(r.quote,c.bound));
       if(!ref)throw Error("A numeric limit is missing from the source.");
       if(i)rules.push({kind:"scope",when:[c.id],then:ordered[i-1].id,quote:ref.quote,page:ref.page});
     }

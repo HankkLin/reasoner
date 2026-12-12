@@ -115,6 +115,31 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("whole-number limits and question values accept written numbers without inventing a count",async()=>{
+  const quote="Guests may stay for up to three consecutive nights.";
+  const input={pages:[{page:1,text:quote}],question:"May my guest stay for four consecutive nights?"};
+  const draft={task:"decision",facts:[{id:"long",label:"At least four consecutive nights"}],
+    outcomes:[{id:"stay",label:"This stay is permitted"}],
+    rules:[{kind:"rule",when:["long"],then:"!stay",page:1,quote}],
+    measures:[{label:"Consecutive nights",value:4,cuts:[{id:"long",minimum:4}]}],
+    given:[],ask:"stay",assumptions:[],unresolved:[]};
+  const {model}=readProposal(input,draft);
+  expect(model.given).toEqual([1]);
+  expect(()=>readProposal({...input,question:"May my guest stay for fourteen nights?"},draft)).toThrow("Missing user measurement");
+  expect(()=>readProposal({...input,question:"May my guest stay for four hundred nights?"},draft)).toThrow("Missing user measurement");
+  const numeric={...input,question:"May my guest stay for 4 nights?"};
+  const wrong=structuredClone(draft);
+  wrong.measures[0].cuts[0].minimum=5;
+  expect(()=>readProposal(numeric,wrong)).toThrow("Threshold lacks a cited bound");
+  const pair=await testPreview();
+  try{
+    const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+    expect(receipt?.answer.verdict).toBe("no");
+    expect(receipt?.proof?.names).toContain("everyValue1");
+    expect(await matchesReceipt(model,receipt!)).toBe(true);
+  }finally{await pair.stop();}
+},30000);
+
 test("a duty to do the impossible has a reachable conflict while an explicit exception remains feasible",async()=>{
   const pair=await testPreview();
   try{
