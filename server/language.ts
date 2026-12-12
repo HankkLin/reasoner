@@ -52,9 +52,15 @@ const prefix = /^(?:(?:when|if|once|after) )?(?:(?:the|my) )?([a-z][\w+-]{0,39})
 const atExpiry = /^(?:at|on|upon|after) (?:the )?([a-z][\w+-]{0,39})(?:'s)? (?:expiration|expiry|period end)[,:]? (.+)$/i;
 const suffix = /^(.+?) (?:when|once|after|if) (?:the )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)$/i;
 const action = /^(?:remove|revoke|drop|take away|strip) /;
-const reserved = new Set(["it", "plan", "that", "something", "subscription", "membership", "they", "lifetime", "access", "user", "everything", "period", "this"]);
+const reserved = new Set([
+  "it", "its", "my", "your", "plan", "that", "something", "subscription", "membership", "they", "their",
+  "lifetime", "access", "user", "everything", "period", "this", "an", "the", "any", "all", "every", "either",
+  "another", "each", "some", "both", "other", "none", "one", "which", "current", "active", "expired"
+]);
 
 function expiryClause(line: string, prior?: string): { target: string; expiry: Expiry } | undefined {
+  // The marker below may only come from substituting an actual name.
+  if (line.includes("@")) return;
   const leading = prefix.exec(line) ?? atExpiry.exec(line);
   const trailing = !leading && suffix.exec(line);
   const name = leading ? leading[1] : trailing ? trailing[2] : prior;

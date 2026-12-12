@@ -17,7 +17,7 @@ export async function startDev(port = 5173, apiPort = 5174) {
   try {
     const vite = await createServer({ ...viteOptions(version), server: {
       host: "127.0.0.1", port, strictPort: true,
-      fs: { allow: [resolve("client"), resolve("node_modules")] },
+      fs: { allow: [resolve("client"), resolve("server/shared"), resolve("node_modules")] },
       proxy: { "/api/": { target: api.url } }
     } });
     await vite.listen();

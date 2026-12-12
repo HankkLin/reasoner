@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
+import { benefitLabel, consistentLabels, validBenefit } from "../server/shared/benefits.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
@@ -8,8 +9,8 @@ import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
 
 function benefits(text: string) {
-  const names = text.split(",").map(s => s.trim());
-  return names.length <= 8 && names.every(s => s.length && s.length <= 64) &&
+  const names = text.split(",").map(s => benefitLabel(s.trim()));
+  return names.length <= 8 && names.every(validBenefit) &&
     new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
 }
 
@@ -43,7 +44,7 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
   const target = parsed?.values.target;
   const oneTime = benefits(lifetime);
   const subscription = benefits(recurring);
-  const inconsistent = oneTime?.some(a => subscription?.some(b => a !== b && a.toLowerCase() === b.toLowerCase()));
+  const inconsistent = oneTime && subscription && !consistentLabels([...oneTime,...subscription]);
   const valid = oneTime && subscription && !inconsistent;
   async function confirm() {
     if (!parsed?.supported || !target || !valid || busy) return;
@@ -102,17 +103,17 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
           <div className="mapping-head"><h2>Benefits by purchase</h2>
             <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>
           </div>
-          <label>Lifetime grants<input value={lifetime} maxLength={520} onChange={e => {
+          <label>Lifetime grants<input value={lifetime} maxLength={1200} onChange={e => {
             setLifetime(e.target.value); setOneSource(undefined);
           }}/></label>
           {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
-          <label>{target} grants<input value={recurring} maxLength={520} onChange={e => {
+          <label>{target} grants<input value={recurring} maxLength={1200} onChange={e => {
             setRecurring(e.target.value); setSubSource(undefined);
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
           {!valid && <p role="alert">{inconsistent ? "Use matching capitalization for shared benefits."
-            : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each."}</p>}
+            : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each. Remove hidden control characters."}</p>}
         </div>
       </fieldset>}
       {error && <p role="alert">{error}</p>}

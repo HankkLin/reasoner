@@ -1,12 +1,13 @@
 import { z } from "zod";
 import { evaluate, identifier, policy, properties, scope, type Grant } from "./proof.ts";
 import { parseRule } from "./language.ts";
+import { benefitLabel, consistentLabels, validBenefit } from "./shared/benefits.ts";
 
 const distinct = (items: string[]) => new Set(items).size === items.length;
 const product = z.strictObject({
   id: identifier,
   kind: z.enum(["one-time", "subscription"]),
-  benefits: z.array(identifier).min(1).max(8).refine(distinct)
+  benefits: z.array(z.string().max(256).transform(benefitLabel).refine(validBenefit)).min(1).max(8).refine(distinct)
 });
 const rules = z.strictObject({
   target: identifier, expiry: z.enum(["associated", policy]),
@@ -23,6 +24,7 @@ export const membership = z.strictObject({
       asOf: z.iso.datetime()})).max(8).optional(),
     asOf: z.iso.datetime().optional() })
 }).refine(({ facts, rules }) => distinct(facts.products.map(p => p.id)) &&
+    consistentLabels(facts.products.flatMap(p=>p.benefits)) &&
     facts.products.some(p => p.id === rules.target && p.kind === "subscription"))
   .refine(({ proposal, rules }) => {
     if (proposal === undefined) return true;
