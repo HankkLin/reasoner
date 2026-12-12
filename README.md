@@ -33,6 +33,8 @@ If you already have the policy, choose **Use a document** with the question in t
 
 These shortcuts appear only for one clear question typed or pasted directly. For a document excerpt or a draft with additional clauses, include the expiry rule in the text. A pending refund could change the outcome. Keep that condition with the rule even if the checker must stop.
 
+If the selected policy or a rule with a written question has no benefit lists, both fields start empty. Enter what Lifetime grants and what the plan grants, or import and check the lists during review. A rule typed on its own starts with labeled sample benefits for the demo. Confirm the correct lists before replaying.
+
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
 
 You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule. For a multiword plan, use double quotes every time you mention it, as in `When "Gold Plus" expires, remove all "Gold Plus" benefits.`
@@ -49,7 +51,7 @@ Check the spelling across purchases. If Lifetime lists “Workshop” and Gold l
 
 The checker flags possible conditions in benefit names. For example, “Workshop once payment clears” and “Workshop for 30 days” need clarification because payment or a time limit could change access. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
 
-1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit. After editing or importing, **Use written lists** restores both lists from the proposal. **Undo list reset** brings back the edits and their sources.
+1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. After editing or importing, **Use written lists** restores both lists from the proposal. **Undo list reset** brings back the edits and their sources.
 2. Check that **Workshop** is selected and choose **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
 3. Open **Compare rules** for the two outcomes on the same purchases. **Download summary** saves a local text file with benefit numbers, build ID and proof scope. It omits benefit names and the original text.
 4. Use **Try more purchases** to add up to six hypothetical purchases. **Check combinations** tries every subset of the other purchases at one expiry, up to 128 cases. Each counts once. The counts say nothing about customer frequency. These replays do not extend the proof.

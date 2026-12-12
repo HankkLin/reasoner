@@ -37,8 +37,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
   const [chosen,setChosen]=useState(false);
   const [focus, setFocus] = useState(excerpt?.focus ?? "");
-  const [lifetime, setLifetime] = useState("Course");
-  const [recurring, setRecurring] = useState("Course, Chat");
+  const [lifetime, setLifetime] = useState("");
+  const [recurring, setRecurring] = useState("");
   const [reading, showReading] = useState(false);
   const [adding, addDetails]=useState<"fields"|"document">();
   const [previousLists,saveLists]=useState<Lists>();
@@ -69,16 +69,22 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       const fromText=data.mappings;
       const sameQuestion=saved?.question?.benefit===data.question?.benefit;
       const sameLists=JSON.stringify(saved?.written)===JSON.stringify(fromText);
-      const previous=saved?.target===data.values.target && sameQuestion && sameLists ? saved?.focus : undefined;
+      const samePlan=saved && saved.target===data.values.target && sameLists;
+      const previous=samePlan && sameQuestion ? saved.focus : undefined;
       setFocus(previous ?? excerpt?.focus ?? data.question?.benefit ?? "");
-      if (fromText && !(sameLists && saved && saved.target===data.values.target)) {
-        setLifetime(fromText.lifetime.join(", "));
-        setRecurring(fromText.recurring.join(", "));
-      } else if (saved && sameLists && saved.target === data.values.target) {
+      // A question added to the example must not inherit its sample facts.
+      // Reopening the same question may restore even a partially entered list.
+      if (samePlan && (fromText || sameQuestion)) {
         setLifetime(saved.lifetime);
         setRecurring(saved.recurring);
         setOneSource(saved.oneSource);
         setSubSource(saved.subSource);
+      } else if (fromText) {
+        setLifetime(fromText.lifetime.join(", "));
+        setRecurring(fromText.recurring.join(", "));
+      } else if (!excerpt && !data.question) {
+        setLifetime("Course");
+        setRecurring("Course, Chat");
       }
     }).catch(() => { if (live) setError("Couldn’t read your proposal. Go back and try again."); });
     return () => { live = false; };
@@ -89,9 +95,9 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   useEffect(()=>{
     if(!target || !parsed?.supported) return;
     const custom=oneSource || subSource || focus || lifetime!=="Course" || recurring!=="Course, Chat" ||
-      parsed.mappings || parsed.question;
+      parsed.mappings || parsed.question || excerpt;
     remember(custom ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,question:parsed.question,focus} : undefined);
-  },[parsed,target,lifetime,recurring,oneSource,subSource,focus,remember]);
+  },[parsed,target,lifetime,recurring,oneSource,subSource,focus,remember,excerpt]);
   function editRule() {
     back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,question:parsed.question,focus} : undefined);
   }
@@ -99,6 +105,10 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const subscription = benefits(recurring);
   const inconsistent = oneTime && subscription && !consistentLabels([...oneTime,...subscription]);
   const written=parsed?.mappings;
+  const unlisted=!written && !!(excerpt || parsed?.question);
+  const incomplete=unlisted && (!lifetime.trim() || !recurring.trim());
+  const invalidLife=!oneTime && (!unlisted || !!lifetime.trim());
+  const invalidPlan=!subscription && (!unlisted || !!recurring.trim());
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
   function editLists(){
@@ -128,9 +138,9 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     if (changedQuestion) changes.push(focus ? "Focus on "+focus+"." : "Show all benefits together.");
     if (expiry!==parsed.values.expiry) changes.push(expiry==="associated"
       ? "Remove every benefit in "+target+"." : "Remove only "+target+" grants.");
-    if (oneSource || JSON.stringify(oneTime)!==JSON.stringify(written?.lifetime??["Course"]))
+    if (oneSource || (unlisted ? !!lifetime.trim() : JSON.stringify(oneTime)!==JSON.stringify(written?.lifetime??["Course"])))
       changes.push(oneTime ? "Lifetime grants "+oneTime.join(", ")+"." : "Review the Lifetime list.");
-    if (subSource || JSON.stringify(subscription)!==JSON.stringify(written?.recurring??["Course","Chat"]))
+    if (subSource || (unlisted ? !!recurring.trim() : JSON.stringify(subscription)!==JSON.stringify(written?.recurring??["Course","Chat"])))
       changes.push(subscription ? target+" grants "+subscription.join(", ")+"." : "Review the "+target+" list.");
   }
   const choices=[...new Set([...(oneTime??[]),...(subscription??[])])];
@@ -182,7 +192,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
           onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
       </Proposal>
-      {reading && parsed?.supported && <Reading parsed={parsed} changes={changes} close={()=>showReading(false)}/>}
+      {reading && parsed?.supported && <Reading parsed={parsed} unlisted={unlisted} changes={changes} close={()=>showReading(false)}/>}
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
       {start && <div className="issues question-start">
         <h2>What happens when {start.target} expires?</h2>
@@ -208,11 +218,11 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
           </select></label>
           {expiry !== parsed.values.expiry && <p className="notice" role="status">You changed the original interpretation. Confirm to test this version.</p>}
           {/* A comma cannot be a name in either purchase list. */}
-          <label>Benefit to check<select value={undecided?",":focus} aria-invalid={absent || undecided}
+          <label>Benefit to check<select value={undecided?",":focus} aria-invalid={(absent && !incomplete) || undecided}
             onChange={event=>{setFocus(event.target.value);setChosen(true)}}>
             {undecided && <option value="," disabled>Choose a benefit</option>}
             <option value="">All benefits</option>
-            {absent && <option value={focus} disabled>{focus} · Missing</option>}
+            {absent && <option value={focus} disabled>{focus}{!incomplete && " · Missing"}</option>}
             {choices.map(name=><option key={name} value={name}>{name}</option>)}
           </select></label>
           {undecided && <p role="alert">Your question could refer to two benefit names. Choose which one to follow.</p>}
@@ -237,21 +247,28 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
               {previousLists ? "Undo list reset" : "Use written lists"}
             </button></>}
           </p>
+            : unlisted ? <p className="notice" role="status">
+              The text has no benefit lists. {incomplete
+                ? "Enter what Lifetime and "+target+" each grant."
+                : "Check both lists you supplied before confirming."}
+            </p>
             : saved && <p className="notice" role="status">{saved.target === target && !saved.written
             ? "Check your previous benefits before confirming this rule."
             : "The plan or lists changed. Review the sample benefits for this example."}</p>}
-          <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" aria-invalid={!oneTime} onChange={e => {
+          <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" required={unlisted} aria-invalid={invalidLife} onChange={e => {
             setLifetime(e.target.value); setOneSource(undefined); editLists();
           }}/></label>
           {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
-          <label>{target} grants<input value={recurring} spellCheck={false} autoComplete="off" aria-invalid={!subscription} onChange={e => {
+          <label>{target} grants<input value={recurring} spellCheck={false} autoComplete="off" required={unlisted} aria-invalid={invalidPlan} onChange={e => {
             setRecurring(e.target.value); setSubSource(undefined); editLists();
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
-          <small>Enter names separated by commas. Keep any conditions in the proposed rule.</small>
+          <small>{!written && !unlisted && !saved
+            ? "These lists start with sample benefits. Use commas between names."
+            : "Enter names separated by commas. Keep any conditions in the proposed rule."}</small>
           <NameWarning names={flagged} agreed={literal} onChange={acceptNames}/>
           <SpellingCheck pairs={pairs} agreed={separate} onChange={acceptDistinct}/>
-          {!valid && !undecided && <p role="alert">{absent && oneTime && subscription
+          {!valid && !undecided && (!incomplete || invalidLife || invalidPlan) && <p role="alert">{absent && oneTime && subscription
             ? "“" + focus + "” is missing from the lists. Check the spelling or choose a different benefit."
             : lifetime.length>1200 || recurring.length>1200
             ? "Use up to 1,200 characters per list. Check for extra spaces."

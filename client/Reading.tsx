@@ -39,8 +39,8 @@ export function Proposal({draft,questionOnly,excerpt,children}:{
   </>;
 }
 
-export function Reading({parsed,changes,close}:{
-  parsed:Interpretation; changes:string[]; close:()=>void;
+export function Reading({parsed,unlisted,changes,close}:{
+  parsed:Interpretation; unlisted:boolean; changes:string[]; close:()=>void;
 }){
   const has=(kind:string)=>parsed.clauses.some(c=>c.kind===kind);
   return <Dialog title="How this was read" close={close}>
@@ -60,7 +60,9 @@ export function Reading({parsed,changes,close}:{
       <h3>Assumptions</h3>
       <ul>
         <li>One customer holds the purchases. The benefit lists and expiry event are accurate.</li>
-        {!has("grants") && <li>Sample benefits fill the initial lists. The replay uses the benefits you confirm.</li>}
+        {!has("grants") && <li>{unlisted
+          ? "The text has no benefit lists. Enter or import both lists and confirm that they match the purchases."
+          : "Sample benefits fill the initial lists. The replay uses the benefits you confirm."}</li>}
         {!has("renewal") && <li>Stopping renewal keeps access until the end of the paid period.</li>}
         {!has("promise") && <li>Other active purchases should keep their benefits.</li>}
       </ul>

@@ -206,3 +206,96 @@ test("the combined limit counts the question and separator and never clips a con
     }
   }finally{await browser.close();await pair.stop()}
 });
+
+test.each(["document","question","both"])("a rule with no purchase lists cannot borrow example facts · %s",async mode=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:mode==="both"?390:1280,height:mode==="both"?844:720}});
+    const {button,click,field,editor,confirm}=tools(page);
+    const errors=trackErrors(page),sent:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")sent.push(r.url().split("/").at(-1)!)});
+    page.setDefaultTimeout(4800);
+    const expiry="When Gold expires, remove only Gold grants.";
+    const prompt="Will I keep Course when Gold expires?";
+    const life=field("Lifetime grants"),plan=field("Gold grants");
+    const modal=page.getByRole("dialog");
+    await page.goto(pair.url);
+    // Start with the same plan name. A previous focus must not turn the
+    // example purchases into evidence for an imported or written question.
+    await editor.fill(expiry);
+    await click("Review rule");
+    await see(confirm).toBeEnabled();
+    await see(life).toHaveValue("Course");
+    await page.getByLabel("Benefit to check").selectOption("Course");
+    await click("Edit rule");
+    if(mode==="question"){
+      await editor.fill(prompt+"\n"+expiry);
+    }else{
+      if(mode==="both")await editor.fill(prompt);
+      await click("Use a document");
+      await field("Policy text").fill(expiry);
+      await click("Choose paragraphs");
+      await click("Use selected text");
+    }
+    await click("Review rule");
+    await see(life).toHaveValue("",{timeout:1300});
+    await see(plan).toHaveValue("");
+    await see(confirm).toBeDisabled();
+    await see(page.locator(".confirm-grid")).toContainText("no benefit lists");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await click("How this was read");
+    await see(modal).toContainText("no benefit lists");
+    await see(modal).not.toContainText("Sample benefits");
+    await page.keyboard.press("Escape");
+    await life.fill("Course");
+    await see(confirm).toBeDisabled();
+    await click("Edit rule");
+    await click("Review rule");
+    await see(life).toHaveValue("Course");
+    await see(plan).toHaveValue("");
+    await see(confirm).toBeDisabled();
+    await layout(page,"partially entered benefits");
+    if(mode==="both") await scan(page,"partially entered benefits");
+    await plan.fill("Course, Chat");
+    await see(confirm).toBeEnabled();
+    await click("How this was read");
+    await see(modal.locator("[data-overrides]")).toContainText("Lifetime grants Course.");
+    await see(modal.locator("[data-overrides]")).toContainText("Gold grants Course, Chat.");
+    await page.keyboard.press("Escape");
+    await click("Edit rule");
+    await click("Review rule");
+    await see(life).toHaveValue("Course");
+    await see(plan).toHaveValue("Course, Chat");
+    expect(sent).toEqual(["parse","parse","parse","parse"]);
+    await confirm.click();
+    await page.getByRole("button",{name:/Gold expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    if(mode!=="document") await see(page.locator("[data-focus-answer]")).toContainText("Course stays");
+    await click("See evidence");
+    await see(modal).toContainText("Lifetime grants Course.");
+    await see(modal).toContainText("Gold grants Course, Chat.");
+    await page.keyboard.press("Escape");
+    await click("Edit rule");
+    await click("Reset");
+    await click("Review rule");
+    await see(button("Confirm and replay")).toBeEnabled();
+    await see(page.locator(".confirm-grid")).toContainText("sample benefits");
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("the default replay says where the sample benefits came from before confirmation",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    const {click,field,confirm}=tools(page);
+    await page.goto(pair.url);
+    await click("Review rule");
+    await see(field("Lifetime grants")).toHaveValue("Course");
+    await see(page.locator(".confirm-grid")).toContainText("sample benefits",{timeout:1000});
+    await see(confirm).toBeInViewport({ratio:1});
+    await confirm.click();
+    await page.getByRole("button",{name:/Pro expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+  }finally{await browser.close();await pair.stop()}
+});
