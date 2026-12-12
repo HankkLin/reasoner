@@ -20,7 +20,7 @@ export function viteOptions(version: string) {
 
 export async function checkBundle(web: string) {
   for (const name of await readdir(web, { recursive: true })) {
-    if (!/\.(?:js|css|html)$/.test(name)) continue;
+    if (!/\.(?:js|css|html|md)$/.test(name)) continue;
     const src = await readFile(join(web, name), "utf8");
     if (/WHOP_\w+|Authorization:\s*Bearer |BEGIN [\w ]*PRIVATE KEY|gh[pousr]_\w{32}|sk-[\w-]{28,}|[A-Z]:[\\/]+Users[\\/]|private[\\/]preflight/i.test(src))
       throw Error("Review potential private material in " + name);
@@ -32,7 +32,9 @@ export async function buildRelease(root: string, id: string) {
   const stage = dir + "-" + randomUUID();
   const web = join(stage, "web");
   await mkdir(stage, { recursive: true });
-  await build({ ...viteOptions(id), base: "./", build: { outDir: web, emptyOutDir: false, sourcemap: false } });
+  await build({ ...viteOptions(id), base: "./", build: {
+    outDir: web, emptyOutDir: false, sourcemap: false, license: {fileName:"third-party.md"}
+  } });
   await checkBundle(web);
   await cp(resolve("server"), join(stage, "server"), { recursive: true });
   await compileProof(stage);

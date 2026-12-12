@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { benefitLabel, validBenefit } from "../server/shared/benefits.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
-import { paragraphs, startsCondition, readDocument, lineRange, excerptQuestion, type Paragraph, type Excerpt } from "./document.ts";
+import { paragraphs, startsCondition, readPolicy, lineRange, excerptQuestion, type Paragraph, type Excerpt } from "./document.ts";
 import "./document.css";
 
 const sample=[
@@ -23,7 +23,11 @@ export function PolicyText({close,use}:{
   const [error,setError]=useState("");
   const [reading,setReading]=useState(false);
   const file=useRef<HTMLInputElement>(null);
-  const attempt=useRef(0);
+  // Undefined is plain text. An empty list means the PDF text was
+  // edited, so its original page numbers are no longer reliable.
+  const [pages,setPages]=useState<number[]>();
+  const active=useRef<AbortController | undefined>(undefined);
+  useLayoutEffect(()=>()=>{active.current?.abort()},[]);
   const step=useRef<HTMLHeadingElement>(null);
   const changed=useRef(false);
 
@@ -34,24 +38,32 @@ export function PolicyText({close,use}:{
     step.current?.focus({preventScroll:true});
   },[parts]);
 
-  function edit(value:string){
-    ++attempt.current;
+  function edit(value:string,replace=false){
+    active.current?.abort();
+    active.current=undefined;
+    setPages(previous=>replace || !previous ? undefined : []);
+    setFocus("");
+    setAccepted(false);
     setReading(false);
     setText(value);
     setError("");
   }
 
   async function read(input:File) {
-    edit("");
+    edit("",true);
     setReading(true);
-    const request=attempt.current;
+    const request=new AbortController();
+    active.current=request;
     try {
-      const value=await readDocument(input);
-      if(attempt.current===request) setText(value);
+      const value=await readPolicy(input,request.signal);
+      if(active.current===request) {
+        setText(value.text);
+        setPages(value.starts);
+      }
     } catch(failure) {
-      if(attempt.current===request) setError((failure as Error).message);
+      if(active.current===request) setError((failure as Error).message);
     } finally {
-      if(attempt.current===request) setReading(false);
+      if(active.current===request) setReading(false);
     }
   }
 
@@ -77,26 +89,28 @@ export function PolicyText({close,use}:{
   const validFocus=!benefit || (!benefit.includes(",") && validBenefit(benefit));
   const continuation=parts.find((p,i)=>!selected.includes(i) && selected.includes(i-1) &&
     startsCondition(p.text));
-  const permitted=proposal.length>0 && proposal.length<=1200 && validFocus && !continuation && (!omitted || accepted);
-  const lines=(chosen.length===1&&chosen[0].start===chosen[0].end?"Line ":"Lines ")+chosen.map(lineRange).join(", ");
+  const permitted=proposal.length>0 && proposal.length<=1200 && validFocus && !continuation && ((!omitted && !pages) || accepted);
+  const lines=(pages ? pages.length ? "PDF · " : "Edited PDF text · " : "")+(chosen.length===1&&chosen[0].start===chosen[0].end?"Line ":"Lines ")+chosen.map(lineRange).join(", ");
 
   return <Dialog title="Choose policy text" close={close}>
     <div className="document-picker">
       {!parts.length ? <>
         <h3 ref={step} tabIndex={-1}>Which benefits stay when a plan expires?</h3>
-        <p>Paste your policy or open a plain text file. You’ll select the paragraphs that describe one plan and its expiry rule.</p>
+        <p>Paste your policy or open a file. You’ll select the paragraphs that describe one plan and its expiry rule.</p>
         <div className="source-tools">
           <button className="secondary" onClick={()=>file.current?.click()}>Open a file</button>
-          <input hidden aria-label="Policy file" ref={file} type="file" accept=".txt,.md" onChange={e=>{
+          <input hidden aria-label="Policy file" ref={file} type="file" accept=".txt,.md,.pdf" onChange={e=>{
             const input=e.currentTarget.files?.[0];
             e.currentTarget.value="";
             if(input) void read(input);
           }}/>
-          <button className="guide" onClick={()=>edit(sample)}>Try sample</button>
-          <small>UTF-8 · .txt or .md · 64 KB</small>
+          <button className="guide" onClick={()=>edit(sample,true)}>Try sample</button>
+          <small>UTF-8 .txt or .md · 64 KB<br/>Text PDF · 4 MB · 20 pages</small>
         </div>
         <label>Policy text<textarea rows={6} value={text} autoComplete="off" spellCheck={false}
           placeholder="Separate paragraphs with a blank line." onChange={e=>edit(e.currentTarget.value)}/></label>
+        {pages && <p className="pdf-note" role="status">{pages.length ?
+          "PDF · "+pages.length+(pages.length===1 ? " page" : " pages") : "Edited PDF text"} · Check the wording against the original. Images, forms and notes may be missing.</p>}
         <p className="caption">The source stays on this device. Only the paragraphs you choose go to the local checker. Leave out personal details. Closing this window clears the source.</p>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={reading || !text.trim()} onClick={find}>{reading?"Reading…":"Choose paragraphs"}<Icon name="arrow"/></button>
@@ -111,14 +125,15 @@ export function PolicyText({close,use}:{
           {parts.map((p,i)=><label key={i}>
             <input type="checkbox" checked={selected.includes(i)} onChange={e=>select(e.target.checked
               ? [...selected,i] : selected.filter(v=>v!==i))}/>
-            <span><strong>{p.start===p.end?"Line ":"Lines "}{lineRange(p)}</strong>{p.text}</span>
+            <span><strong>{!!pages?.length && "Page "+pages.filter(row=>row<=p.start).length+" · "}{p.start===p.end?"Line ":"Lines "}{lineRange(p)}</strong>{p.text}</span>
           </label>)}
         </div>
         {proposal.length>1200 && <p role="alert">Select up to 1,200 characters. Keep all applicable exceptions.</p>}
         {continuation && <p role="alert">Include the condition that follows your selection on line {continuation.start}.</p>}
-        {!!omitted && !!chosen.length && <label className="ack">
+        {(!!omitted || !!pages) && !!chosen.length && <label className="ack">
           <input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>
-          I’ve included all relevant conditions. Only selected text will be checked.
+          {pages ? "I’ve compared this text with the PDF and included every relevant condition. Only selected text will be checked."
+            : "I’ve included all relevant conditions. Only selected text will be checked."}
         </label>}
         <label>Benefit to check<input value={focus} placeholder="Optional, e.g. Workshop" autoComplete="off" spellCheck={false}
           onChange={e=>setFocus(e.target.value)}/></label>

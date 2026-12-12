@@ -1,0 +1,188 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { release, versions } from "../scripts/release.ts";
+import { expect as see, type Page } from "@playwright/test";
+import { expect, test } from "vitest";
+import { openBrowser, testPreview } from "./support.ts";
+import { layout, scan } from "./accessibility.ts";
+import { trackErrors } from "./journey.ts";
+import { policyPdf } from "./pdf-cases.ts";
+
+const policy=[
+  "Lifetime grants: Studio.",
+  "Gold grants: Studio, Coaching.",
+  "When Gold expires, remove all Gold benefits.",
+  "Keep lifetime access."
+];
+const file=(buffer:Buffer)=>({name:"terms.PDF",mimeType:"application/pdf",buffer});
+const pick=(page:Page)=>page.getByLabel("Policy file");
+const button=(page:Page,name:string)=>page.getByRole("button",{name,exact:true});
+
+test.each([1280,390])("the PDF stays in this tab, and the user must compare the extracted wording at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(5000);
+    const external:string[]=[],posted:string[]=[],workers:string[]=[],errors=trackErrors(page);
+    await page.context().route("**/*",route=>{
+      const request=route.request(),url=new URL(request.url());
+      if(url.origin!==pair.url || url.pathname.includes("/whop/")){
+        external.push(url.origin);
+        return route.abort();
+      }
+      if(request.method()!=="GET") posted.push(request.postData() ?? "");
+      return route.continue();
+    });
+    page.on("worker",worker=>workers.push(worker.url()));
+    const click=(name:string)=>button(page,name).click();
+    await page.goto(pair.url);
+    await click("Use a document");
+    await see(page.getByRole("dialog")).toContainText("PDF",{timeout:1200});
+    expect(workers).toEqual([]);
+    const unselected="REFERENCE-OMITTED-5518";
+    await pick(page).setInputFiles(file(policyPdf([[unselected,...policy.slice(0,2)],policy.slice(2)])));
+    await see(page.getByRole("textbox",{name:"Policy text",exact:true})).toHaveValue([unselected,...policy].join("\n\n"));
+    await see(page.getByRole("dialog")).toContainText("2 pages");
+    await layout(page,"PDF extraction");
+    await scan(page,"PDF extraction");
+    expect(workers).toHaveLength(1);
+    expect(new URL(workers[0]).origin).toBe(pair.url);
+    await click("Choose paragraphs");
+    const list=page.getByRole("group",{name:"Policy paragraphs"});
+    await see(list.getByRole("checkbox")).toHaveCount(5);
+    await see(list).toContainText("Page 2");
+    await click("Select all");
+    await see(button(page,"Use selected text")).toBeDisabled();
+    await list.getByRole("checkbox").first().uncheck();
+    await page.getByRole("checkbox",{name:/compared.*PDF/i}).check();
+    await see(button(page,"Use selected text")).toBeEnabled();
+    await layout(page,"PDF selection");
+    await scan(page,"PDF selection");
+    await click("Use selected text");
+    await see(page.getByLabel("Proposed rule")).toHaveValue(policy.join("\n\n"));
+    await see(page.locator(".selected-rule")).toContainText("PDF");
+    expect(posted).toEqual([]);
+    await click("Review rule");
+    await see(page.getByRole("textbox",{name:"Gold grants"})).toHaveValue("Studio, Coaching");
+    expect(posted.map(entry=>JSON.parse(entry))).toEqual([{domain:"membership",text:policy.join("\n\n")}]);
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Gold expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await click("Repair rule");
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    for(const body of posted) {
+      expect(body).not.toContain(unselected);
+      expect(body).not.toContain("%PDF");
+      expect(body).not.toContain("terms.PDF");
+    }
+    expect(errors).toEqual([]);
+    expect(external).toEqual([]);
+    const web=join(release(pair.root,versions(pair.root).current),"web");
+    const notices=await readFile(join(web,"third-party.md"),"utf8");
+    for(const dependency of ["react-dom","zod","pdfjs-dist","Apache License"]) expect(notices).toContain(dependency);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("a missing page, unreadable PDF, oversized file or unsupported layout cannot fall back to a partial reading",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage();
+    const errors=trackErrors(page);
+    page.setDefaultTimeout(4500);
+    await page.goto(pair.url);
+    await button(page,"Use a document").click();
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true}), use=button(page,"Choose paragraphs");
+    for(const [buffer,reason] of [
+      [policyPdf([policy,[]]), "page 2"],
+      [policyPdf(Array.from({length:21},()=>["Keep lifetime access."])), "20 pages"],
+      [Buffer.alloc(4*1024*1024+1), "4 MB"],
+      [Buffer.from("%PDF-1.7\nnot a readable file"),"read"],
+      [policyPdf([[{text:"When Gold expires,",x:40,y:700},{text:"Except for trial members.",x:380,y:700}]]), "layout"],
+      [policyPdf([[{text:"When Gold expires,",x:40,y:670},{text:"Except for trial members.",x:380,y:760}]]), "layout"]
+    ] as const){
+      await pick(page).setInputFiles(file(buffer));
+      await see(page.getByRole("alert")).toContainText(reason);
+      await see(use).toBeDisabled();
+      await see(text).toHaveValue("");
+    }
+    await pick(page).setInputFiles(file(policyPdf([policy])));
+    await see(use).toBeEnabled();
+    await see(text).toHaveValue(policy.join("\n\n"));
+    await button(page,"Try sample").click();
+    await see(text).toHaveValue(/Membership handbook/);
+    await use.click();
+    await see(page.getByRole("dialog")).not.toContainText("Page 1");
+    await see(page.getByRole("dialog")).not.toContainText("compared");
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("wrapped rules join locally, a following PDF exception still blocks review and edited text loses page references",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:360,height:740}});
+    page.setDefaultTimeout(5000);
+    const click=(name:string)=>button(page,name).click();
+    await page.goto(pair.url);
+    await click("Use a document");
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true});
+    await pick(page).setInputFiles(file(policyPdf([[
+      {text:"When Gold expires, remove all",x:40,y:710},
+      {text:"Gold benefits.",x:40,y:696}
+    ],["Unless the request is pending."]])));
+    await see(text).toHaveValue(policy[2]+"\n\nUnless the request is pending.");
+    await click("Choose paragraphs");
+    await page.getByRole("group",{name:"Policy paragraphs"}).getByRole("checkbox").first().check();
+    await see(page.getByRole("alert")).toContainText("condition that follows");
+    await page.getByRole("checkbox",{name:/compared.*PDF/i}).check();
+    await see(button(page,"Use selected text")).toBeDisabled();
+    await click("Edit text");
+    await text.fill(policy[2]+"\n\nUnless a refund is pending.");
+    await click("Choose paragraphs");
+    await see(page.getByRole("dialog")).not.toContainText("Page 1");
+    await click("Select all");
+    await page.getByRole("checkbox",{name:/compared.*PDF/i}).check();
+    await click("Use selected text");
+    await see(page.locator(".selected-rule")).not.toContainText("Page 1");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("Unless a refund is pending");
+    await see(button(page,"Confirm and replay")).toBeDisabled();
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("a delayed PDF worker cannot overwrite a newer paste or a reopened dialog",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage();
+    page.setDefaultTimeout(4500);
+    const click=(name:string)=>button(page,name).click();
+    const context=page.context();
+    await page.goto(pair.url);
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true});
+    for(const mode of ["edit","close"]){
+      await click("Use a document");
+      let release!:()=>void,start!:()=>void;
+      const holding=new Promise<void>(resolve=>{release=resolve});
+      const waiting=new Promise<void>(resolve=>{start=resolve});
+      await context.route(/\/assets\/pdf\.worker[^/]*\.js$/,async route=>{
+        start();
+        await holding;
+        await route.continue().catch(()=>{});
+      },{times:1});
+
+      await pick(page).setInputFiles(file(policyPdf([["Obsolete file.",...policy]])));
+      await waiting;
+      if(mode==="edit") await text.fill("Newer text.");
+      else {
+        await page.keyboard.press("Escape");
+        await click("Use a document");
+      }
+      release();
+      await expect.poll(()=>page.workers().length,{timeout:3000}).toBe(0);
+      await see(text).toHaveValue(mode==="edit" ? "Newer text." : "");
+      await see(page.locator(".pdf-note")).toHaveCount(0);
+      await see(page.getByRole("alert")).toHaveCount(0);
+      await page.keyboard.press("Escape");
+    }
+  }finally{await browser.close();await pair.stop()}
+},20000);

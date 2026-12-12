@@ -23,7 +23,7 @@ export function paragraphs(source:string):Paragraph[] {
 }
 
 export async function readDocument(file:File):Promise<string> {
-  if(!/\.(?:txt|md)$/i.test(file.name))throw Error("Choose a .txt or .md file, or paste plain text.");
+  if(!/\.(?:txt|md)$/i.test(file.name))throw Error("Choose a .txt, .md or text PDF file, or paste plain text.");
   if(file.size>byteLimit)throw Error("Choose a file up to 64 KB.");
   let text:string;
   try { text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()); }
@@ -45,4 +45,15 @@ export function excerptQuestion(focus?:string) {
 export function startsCondition(text:string) {
   const body=text.replace(/^[\s*#_>+~•-]+/u,"").replace(/^\d+[.)]\s*/u,"").replace(/^[*_]+/u,"");
   return /^(?:unless|except|exceptions?|excluding|but|only if|provided (?:that|however)|subject to|however|otherwise|if|even if|notwithstanding)\b/i.test(body);
+}
+
+export type SourceText={text:string;starts?:number[]};
+
+export async function readPolicy(input:File,signal:AbortSignal):Promise<SourceText> {
+  if(!/\.pdf$/i.test(input.name)) return {text:await readDocument(input)};
+  if(input.size>4*1024*1024) throw Error("Choose a PDF up to 4 MB, or paste the relevant text.");
+  if(await input.slice(0,5).text()!=="%PDF-") throw Error("This file doesn’t look like a PDF. Choose another file or paste the text.");
+  signal.throwIfAborted();
+  const [reader,buffer]=await Promise.all([import("./pdf.ts"),input.arrayBuffer()]);
+  return reader.readPdf(new Uint8Array(buffer),signal);
 }
