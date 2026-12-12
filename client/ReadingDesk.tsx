@@ -104,7 +104,7 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
       }
       const {model}=result;
       const note=readingNote(s,selected.pages.length,result);
-      review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result,reused);
+      review({title:"Your document",origin:"Document",question:model.ask||result.task==="explain"?selected.question:"",model,pages:selected.pages,note},result,reused);
     }catch{
       if(!controller.signal.aborted)fail("The analysis could not be verified. Your document is still here. Try again.");
     }finally{

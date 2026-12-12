@@ -10,7 +10,7 @@ export type DocumentAnswer={
   topic?:string;
   others?:DocumentAnswer[];
   unchecked?:string[];
-  task?:"decision"|"criteria"|"scan";
+  task?:"decision"|"criteria"|"scan"|"explain";
   partial?:boolean;
   model:PolicyModel;
   receipt:Receipt;

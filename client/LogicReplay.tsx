@@ -129,7 +129,7 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
       })}</div>
     </div>)}
     {proof.statements.map((s,i)=><details key={s.name} data-proof={s.name}>
-      <summary>{i+1}. {s.title}</summary>
+      <summary>{i+1}. {s.name.startsWith("consequence")&&s.goal?statement(model,s.goal):s.title}</summary>
       {s.goal!==undefined&&<p><strong>{statement(model,s.goal)}</strong></p>}
       {s.values.length>0&&<><p>{s.values.length===model.facts.length+model.outcomes.length?
         "One concrete case that satisfies this statement":"Starting conditions for this statement"}</p>
@@ -182,7 +182,8 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
     if(rule)citations.set(rule.page+"\n"+rule.quote,rule);
   }
   const covered=new Set(model.rules.map(r=>r.page)).size;
-  const headline=incomplete?"Check incomplete":automatic&&a.verdict==="clear"?"No conflict in the rules checked":
+  const headline=incomplete?"Check incomplete":automatic?.task==="explain"&&a.verdict==="clear"?"What the rules say":
+    automatic&&a.verdict==="clear"?"No conflict in the rules checked":
     automatic&&a.verdict==="undetermined"&&[...a.forYes,...a.forNo].some(i=>Math.abs(i)<=model.facts.length)?"It depends":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
   function select(i:number,focus=false){

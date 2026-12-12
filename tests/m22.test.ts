@@ -377,3 +377,36 @@ test("a long blank scan checks two independent topics, surfaces conflict first a
     }
   }finally{await pair.stop();}
 },45000);
+
+test("a what-happens question gets every forced consequence and keeps optional outcomes open",async()=>{
+  const pair=await testPreview(),dir=join(pair.root,"builds",pair.version);
+  try{
+    const texts=["On cancellation a pass is closed.","A closed pass loses access.","Residents with a deposit may request a refund."];
+    const question="What happens to my pass when I cancel?";
+    const read={task:"explain",facts:[{id:"cancel",label:"Pass is cancelled"},{id:"deposit",label:"A resident has a deposit"}],
+      outcomes:[{id:"closed",label:"Pass is closed"},{id:"entry",label:"Pass grants entry"},{id:"refund",label:"A refund may be requested"}],
+      rules:["closed","!entry","refund"].map((then,i)=>({kind:"rule",when:[["cancel","closed","deposit"][i]],then,page:1,quote:String(i+1)})),
+      ask:"",given:["cancel"],unresolved:[],assumptions:[]};
+    const answer="The pass closes when you cancel it, so you lose access.";
+    const calls:string[]=[];
+    const analyze=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+      const req=JSON.parse(String(init.body));
+      const data=JSON.parse(req.input);
+      calls.push(req.text.format.name);
+      if(req.text.format.name==="policy_reading")return provider(read);
+      expect(data.question).toBe(question);
+      expect(data.task).toBe("explain");
+      expect(data.consequences).toEqual([3,-4]);
+      return provider({alignment:"same",text:answer,verdict:"clear",sources:[1,2]});
+    }});
+    const res=await analyze(new Request("http://localhost/",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({pages:[{page:1,text:texts.join(" ")}],question,consent:"analyze"})}),dir);
+    const data=await res.json();
+    expect(res.status).toBe(200);
+    expect(data.explanation?.text).toBe(answer);
+    expect(calls).toEqual(["policy_reading","explanation"]);
+    expect(data.receipt.proof.names).toEqual(expect.arrayContaining(["consequence3","consequence4"]));
+    expect(data.receipt.proof.names).not.toContain("consequence5");
+    expect(await matchesReceipt(data.model,data.receipt)).toBe(true);
+  }finally{await pair.stop();}
+},30000);

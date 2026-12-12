@@ -7,7 +7,7 @@ const term=z.strictObject({id:z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),l
 const pageNo=z.number().int().min(1).max(1000);
 const note=z.string().trim().min(1).max(400);
 export const proposalSchema=z.strictObject({
-  task:z.enum(["decision","criteria","scan"]).optional(),
+  task:z.enum(["decision","criteria","scan","explain"]).optional(),
   facts:z.array(term).max(limits.facts),
   outcomes:z.array(term).max(limits.outcomes),
   rules:z.array(z.strictObject({
@@ -52,8 +52,9 @@ export function readProposal(input:Selection,value:unknown) {
   };
   if(!input.question&&(p.ask||p.given.length)) throw Error("A scan cannot assume the case to find.");
   if(p.task==="scan"&&(p.ask||p.given.length))throw Error("A scan cannot contain a claim.");
-  if(p.task&&p.task!=="scan"&&(!input.question||!p.ask))throw Error("Missing claim");
-  if(!p.ask&&p.given.length)throw Error("Unscoped assumptions");
+  if(p.task==="explain"&&(!input.question||p.ask))throw Error("Expected a question about consequences");
+  if(p.task&&p.task!=="scan"&&p.task!=="explain"&&(!input.question||!p.ask))throw Error("Missing claim");
+  if(p.task!=="explain"&&!p.ask&&p.given.length)throw Error("Unscoped assumptions");
   const rules:Clause[]=p.rules.map(r=>{
     const page=input.pages.find(s=>s.page===r.page);
     const quote=page&&quoteIn(page.text,r.quote);

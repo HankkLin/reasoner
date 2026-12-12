@@ -42,6 +42,18 @@ function choices(p:CheckerInput){
 
 type Trigger={kind:"yes"|"no"|"conflict";values:number[];conditional:boolean};
 
+// Compute what follows even if the reader did not propose a yes/no answer.
+// Only call this for a consistent reading. An empty set entails nothing here.
+export function forcedOutcomes(p:CheckerInput){
+  let candidates:number[]|undefined;
+  for(let w=0;w<2**(p.facts+p.outcomes);w++){
+    if(!p.given.every(n=>holds(w,n))||!p.rules.every(r=>allows(w,r)))continue;
+    candidates=candidates?.filter(n=>holds(w,n))??witnesses(w,nums(p.outcomes).map(i=>i+p.facts));
+    if(!candidates.length)break;
+  }
+  return candidates??[];
+}
+
 // Search over at most 8 independent input facts. An outcome of the policy
 // cannot serve as the missing condition that would settle the question.
 // This only proposes a proof. The generated implications, feasibility
@@ -160,6 +172,17 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
         [args(facts),...premises(p.given,inputScope),"    : ∃ "+outcomes.map(literal).join(" ")+" : Prop,",
           "      "+conjunction(duties.map(implication))+" := by",
           "  refine ⟨"+choices(p).join(", ")+", ?_⟩","  grind (splits := 1024)"],p.rules,p.given);
+      for(const goal of forcedOutcomes(p)){
+        // Discard clauses that are unnecessary for this implication.
+        const contrary=Array.from({length:2**all.length},(_,i)=>i)
+          .filter(w=>!holds(w,goal)&&p.given.every(n=>holds(w,n)));
+        let support=p.rules;
+        for(const rule of p.rules){
+          const rest=support.filter(r=>r!==rule);
+          if(!contrary.some(w=>rest.every(r=>allows(w,r))))support=rest;
+        }
+        universal("consequence"+Math.abs(goal),"A consequence in every compliant outcome",p.given,support,goal);
+      }
       // A common compliant choice does not imply that two rules say the
       // same thing. Compare them in isolation, under the same input scope.
       const primary=p.rules.filter(r=>!r.scope);
