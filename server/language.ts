@@ -2,7 +2,7 @@ import { z } from "zod";
 import { competingLabels, ending, planToken, splitQuestion } from "./shared/questions.ts";
 import { benefitList, consistentLabels } from "./shared/benefits.ts";
 import { normalizeLabel, validLabel } from "./shared/labels.ts";
-import { possibleCondition } from "./shared/conditions.ts";
+import { conditionHeadingLength, possibleCondition } from "./shared/conditions.ts";
 import { policy } from "./shared/entitlements.ts";
 
 const request = z.strictObject({
@@ -193,12 +193,29 @@ function readQuestion(line:string) {
 // such as “Cancellation Toolkit” can still be followed at expiry.
 const asksCancellation=/\b(?:cancel(?:s|l?ing|l?ed|lation)?|(?:stop(?:s|ping|ped)?|turn(?:s|ing|ed)? off|disabl(?:e[ds]?|ing)) (?:the |my )?(?:(?:automatic )?renewal|auto[ -]?renew(?:al)?))\b/i;
 
+// Keep every word of a numbered condition and continue reading the
+// sentences after it, including conflicting instructions.
+function membershipClauses(text:string) {
+  const breakAt=/[.;!\n]+|(?<=\?)\s+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/gi;
+  const clauses:string[]=[];
+  let start=0;
+  while(start<text.length){
+    breakAt.lastIndex=start+conditionHeadingLength(text.slice(start));
+    const next=breakAt.exec(text);
+    const clause=text.slice(start,next?.index).trim();
+    if(clause) clauses.push(clause);
+    if(!next) break;
+    start=breakAt.lastIndex;
+  }
+  return clauses;
+}
+
 export function parseRule(data: unknown): Interpretation {
   const validated = request.safeParse(data);
   if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
   const { domain, text } = validated.data;
   if (domain !== "membership") return numericFacts(domain, text);
-  const parts = text.split(/[.;!\n]+|(?<=\?)\s+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
+  const parts = membershipClauses(text);
   const clauses: Clause[] = [];
   const grants=new Map<string,string[]>();
   let invalidList=false;

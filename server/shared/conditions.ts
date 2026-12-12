@@ -29,3 +29,14 @@ const qualifiers = [
 ];
 
 export const possibleCondition = new RegExp("\\b(?:"+qualifiers.join("|").replaceAll(" ","[\\s-]+")+")\\b","iu");
+
+// Retain a section label as part of a quoted exception. A decimal
+// point in “Section 2.3 Exceptions” does not end the sentence.
+const section=/^[\t \p{Zs}*#_>+~•-]*(?:(?:section|clause)\s+)?(?:\d+(?:\.\d+)*(?:[.)]\s*|\s+)|[a-z][.)]\s*)[*_]*/iu;
+
+export function conditionHeadingLength(text:string) {
+  const prefix=section.exec(text)?.[0];
+  if(!prefix) return 0;
+  const body=text.slice(prefix.length).normalize("NFKC");
+  return /^but\b/i.test(body) || possibleCondition.exec(body)?.index===0 ? prefix.length : 0;
+}

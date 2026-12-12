@@ -350,3 +350,88 @@ test.each([390,1280])("highlight only the words that may limit access, preservin
     expect(posts).toEqual(Array(7).fill("parse"));
   }finally{await browser.close();await pair.stop()}
 });
+
+test("keep numbered conditions intact without absorbing the next rule or question",()=>{
+  const entries=[
+    ["## 2.3 Excludes weekends","Excludes"],["Section 2.1 Exceptions","Exceptions"],["3.2.4) Unless paid","Unless"],
+    ["# 04. **Subject to approval**","Subject to"],["1.Unless already refunded","Unless"],
+    ["B. Only when the customer requests a refund","Only when"],["• 5. Provided that the account is active","Provided"],
+    ["Clause 4.1.2. On the last business day","On the last business day"],["01.1) ＥＸＣＬＵＤＥＳ weekends","ＥＸＣＬＵＤＥＳ"]
+  ];
+  for(const [heading,word] of entries){
+    expect(startsCondition(heading),heading).toBe(true);
+    for(const separator of ["\n\n"," ","\r\n"]){
+      const text="When Gold expires, remove all Gold benefits."+separator+heading+". Keep lifetime access. What happens to Workshop when Gold ends?";
+      const parsed=parseRule({domain:"membership",text});
+      expect(parsed.supported,heading).toBe(false);
+      expect(parsed.issues,heading).toHaveLength(1);
+      const quote=parsed.conditionQuotes?.[0];
+      expect(quote,heading).toBeDefined();
+      expect(parsed.issues[0].slice(quote!.at,quote!.end)).toEqual(heading);
+      expect(parsed.issues[0]).toContain(word);
+      expect(parsed.clauses.map(c=>c.kind)).toEqual(["expiry","promise","question"]);
+      expect(parsed.question).toBeUndefined();
+    }
+  }
+  const several=example+" Section 2.1 Exceptions. 2.2. Unless refunded. 3.1 Excludes weekends.";
+  expect(parseRule({domain:"membership",text:several}).issues).toHaveLength(3);
+});
+
+test("a line break in the section label keeps the condition attached",()=>{
+  for(const note of ["Section 2.3\nExcludes weekends","2.4.\nSubject to a payment","B.\nUnless a refund is pending",
+    "Section\n2.1 Exceptions","## 2.3\r\n**Excludes weekends**","Clause 5.\nOn the first weekday"]){
+    expect(startsCondition(note),note).toBe(true);
+    const result=parseRule({domain:"membership",text:example+"\n\n"+note+".\nKeep lifetime access."});
+    expect(result.supported,note).toBe(false);
+    expect(result.issues,note).toHaveLength(1);
+    expect(result.issues[0]).toContain(note);
+    expect(result.clauses.at(-1)?.kind).toBe("promise");
+  }
+});
+
+test("a section number cannot be used to skip a conflicting or unknown instruction",()=>{
+  for(const rest of ["2.3 Remove only Gold grants.","Section 2.4 Silently keep access.","3) Except on weekends.",
+    "01.1.2 When another plan expires, remove everything.","5. Unknown.","B. Always grant bonuses.",
+    "1. Unless refunded. 2. Keep everything.","Gold grants: Workshop 2.3. Lifetime grants: Workshop."]){
+    const parsed=parseRule({domain:"membership",text:example+" "+rest});
+    expect(parsed.supported,rest).toBe(false);
+    expect(parsed.mappings).toBeUndefined();
+    expect(parsed.needsList).toBeUndefined();
+  }
+  const plain=parseRule({domain:"membership",text:"Lifetime grants: Studio 21. Gold grants: Studio 21, Photo Lab. "+example});
+  expect(plain.supported).toBe(true);
+  expect(plain.conditionQuotes).toBeUndefined();
+});
+
+test.each([
+  ["## 2.3 Excludes weekends","line 3","3","3"],
+  ["## 2.3\nExcludes weekends","lines 3–4","4","3–4"]
+])("a numbered exception stays one warning with its full reference on %s",async(heading,range,line,lines)=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(4000);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const policy="Lifetime grants: Workshop. Gold grants: Workshop, Chat. "+example+"\n\n"+heading+".";
+    await page.goto(pair.url);
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill(policy);
+    await button("Choose paragraphs").click();
+    await page.locator(".paragraphs input").first().check();
+    await see(button("Use selected text")).toBeDisabled();
+    await see(page.getByRole("dialog").getByRole("alert")).toContainText(range,{timeout:1000});
+    await button("Review line "+line).click();
+    await see(page.locator(".paragraphs mark")).toHaveText("Excludes");
+    await page.locator(".paragraphs input").last().check();
+    await button("Use selected text").click();
+    await button("Review rule").click();
+    const warning=page.getByRole("alert");
+    await see(warning).toContainText(heading,{timeout:1500});
+    await see(warning.locator("p")).toHaveCount(1);
+    await see(warning.locator("mark")).toHaveText("Excludes");
+    await see(button("Confirm and replay")).toBeDisabled();
+    await see(page.locator(".selected-rule")).toContainText("Lines 1, "+lines);
+    await button("Revise proposal").click();
+    await see(page.getByLabel("Proposed rule")).toHaveValue(policy);
+  }finally{await browser.close();await pair.stop()}
+});

@@ -1,4 +1,4 @@
-import { possibleCondition } from "../server/shared/conditions.ts";
+import { conditionHeadingLength, possibleCondition } from "../server/shared/conditions.ts";
 
 // Keep the entire source in the dialog. Only the requested paragraphs and
 // their line numbers can pass the boundary into the rule editor.
@@ -52,11 +52,8 @@ export function excerptQuestion(focus?:string) {
 export function startsCondition(text:string) {
   const heading=text.normalize("NFKC").replace(/^[\s*#_>+~•-]+/u,"");
   // Check "30 days" before stripping what could be a section number.
-  if(possibleCondition.exec(heading)?.index===0) return true;
-  const body=heading
-    .replace(/^(?:(?:section|clause)\s+)?(?:\d+(?:\.\d+)*(?:[.)]\s*|\s+)|[a-z][.)]\s*)/iu,"")
-    .replace(/^[*_]+/u,"");
-  return /^but\b/i.test(body) || possibleCondition.exec(body)?.index===0;
+  return possibleCondition.exec(heading)?.index===0 || /^but\b/i.test(heading) ||
+    conditionHeadingLength(heading)>0;
 }
 
 // Map each normalized character back to its full source grapheme. A

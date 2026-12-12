@@ -146,7 +146,9 @@ export function PolicyText({draft="",close,use}:{
         {proposal.length>1200 && <p role="alert">{attach
           ? "The question and selected text exceed 1,200 characters. Shorten the question or selection without dropping conditions."
           : "Select up to 1,200 characters. Keep all applicable exceptions."}</p>}
-        {continuation && <p role="alert">Include the condition that follows your selection on line {continuation.start}.</p>}
+        {continuation && <p role="alert">{continuation.start===continuation.end
+          ? "Include the condition that follows your selection on line "+continuation.start+"."
+          : "Include the full condition on lines "+lineRange(continuation)+"."}</p>}
         {(!!omitted || !!pages) && !!chosen.length && <label className="ack">
           <input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>
           <span>{pages ? "I’ve compared this text with the PDF and included every relevant condition."
