@@ -1,3 +1,5 @@
+import { saveFeedback } from "./feedback.ts";
+
 export interface Environment {
   version: string;
   privateDir: string;
@@ -6,6 +8,7 @@ export interface Environment {
 
 export async function handle(request: Request, env: Environment): Promise<Response> {
   const { pathname } = new URL(request.url);
+  if (request.method === "POST" && pathname === "/api/feedback") return saveFeedback(request, env);
   if (request.method === "GET" && pathname === "/api/health") {
     return Response.json({ ok: true, version: env.version });
   }

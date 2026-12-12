@@ -33,8 +33,12 @@ export function Dialog({ title, children, close }: { title: string; children: Re
   const id = useId();
   useEffect(() => {
     const el = modal.current!;
+    const trigger = document.activeElement;
     el.showModal();
-    return () => el.close();
+    return () => {
+      el.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, []);
   return <dialog ref={modal} aria-labelledby={id} onCancel={close} onClick={event => {
     if (event.target === modal.current) close();

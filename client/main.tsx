@@ -1,13 +1,41 @@
+import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { PreviewVersion } from "./Controls.tsx";
-import "./style.css";
+import { Icon, Mark, PreviewVersion } from "./Controls.tsx";
+import { Feedback } from "./Feedback.tsx";
+import { examples, type Scenario } from "./examples.ts";
+import { Gallery, ScenarioView } from "./Scenario.tsx";
 import "./controls.css";
+import "./style.css";
 
 function App() {
-  return <main>
-    <h1>Asterisk<span>*</span></h1>
-    <p>Find the hidden condition that changes a decision.</p>
-    <footer><PreviewVersion /></footer>
-  </main>;
+  const [id, setId] = useState<Scenario>("membership");
+  const [gallery, showGallery] = useState(false);
+  const [drafts, setDrafts] = useState<Partial<Record<Scenario, string>>>({});
+  const main = useRef<HTMLElement>(null);
+  function navigate(next?: Scenario) {
+    if (next) setId(next);
+    showGallery(!next);
+    main.current?.focus();
+    window.scrollTo(0, 0);
+  }
+  const edit = (s: string) => setDrafts(old => ({ ...old, [id]: s }));
+  return <>
+    <a className="skip" href="#review">Skip to example</a>
+    <header className="masthead">
+      <div className="wrap">
+        <div className="brand"><Mark size={29} />Asterisk</div>
+        <nav>
+          <button onClick={() => navigate(gallery ? id : undefined)}><Icon name={gallery ? "back" : "grid"}/>{gallery ? "Back" : "Examples"}</button>
+          <Feedback scenario={gallery ? "gallery" : id} />
+          <PreviewVersion />
+        </nav>
+      </div>
+    </header>
+    <main className="wrap" tabIndex={-1} ref={main} id="review">
+      {gallery ? <Gallery choose={navigate} /> : <ScenarioView key={id} id={id} draft={drafts[id] ?? examples[id].rule}
+        edit={edit} reset={() => edit(examples[id].rule)} />}
+    </main>
+    <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>
+  </>;
 }
 createRoot(document.getElementById("root")!).render(<App />);
