@@ -10,9 +10,18 @@ test("keyboard gallery, reversible draft, evidence and feedback persist with the
   const browser = await openBrowser();
   try {
     const page = await browser.newPage();
+    // Probe first-load keyboard readiness before React can schedule later work.
+    await page.addInitScript(()=>{
+      document.addEventListener("DOMContentLoaded",()=>{
+        const first=document.querySelector<HTMLAnchorElement>("a[href='#review']");
+        document.documentElement.dataset.keyboardReady=String(!!first && !!document.querySelector("nav button"));
+      },{once:true});
+    });
     await page.goto(pair.url);
     const examples = page.getByRole("button", { name: "Examples", exact: true });
+    await see(page.locator("html")).toHaveAttribute("data-keyboard-ready","true",{timeout:1000});
     await page.keyboard.press("Tab");
+    await see(page.getByRole("link",{name:"Skip to example"})).toBeFocused();
     await page.keyboard.press("Tab");
     await see(examples).toBeFocused();
     await page.keyboard.press("Enter");

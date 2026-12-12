@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { Icon, Mark, PreviewVersion } from "./Controls.tsx";
 import { Feedback } from "./Feedback.tsx";
 import { examples, type Scenario } from "./examples.ts";
@@ -41,4 +42,7 @@ function App() {
     <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>
   </>;
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Publish the skip link and navigation before the browser's first Tab.
+// Subsequent renders use React's normal scheduling.
+const root = createRoot(document.getElementById("root")!);
+flushSync(() => root.render(<App />));
