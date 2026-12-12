@@ -2,6 +2,7 @@ import { saveFeedback } from "./feedback.ts";
 import { verification } from "./proof.ts";
 import { analyzeMembership, repair } from "./membership.ts";
 import { parseRule } from "./language.ts";
+import { whopRoute } from "./whop.ts";
 
 export interface Environment {
   version: string;
@@ -11,6 +12,9 @@ export interface Environment {
 
 export async function handle(request: Request, env: Environment): Promise<Response> {
   const { pathname } = new URL(request.url);
+  if (request.method === "GET" && ["/api/whop/products", "/api/whop/sandbox/memberships"].includes(pathname)) {
+    return whopRoute(new URL(request.url));
+  }
   if (request.method === "POST" && pathname === "/api/parse") {
     return Response.json(parseRule(await request.json().catch(() => null)));
   }
