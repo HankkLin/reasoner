@@ -1,0 +1,5 @@
+body { background: #f7f5ef; color: #212722; margin: 0; font: 18px system-ui, sans-serif; }
+main { padding: 12vh 9vw; }
+h1 { font-size: clamp(48px, 10vw, 138px); letter-spacing: -.075em; margin: 0; }
+h1 span { color: #c43612; }
+footer { margin-top: 3rem; font: 14px monospace; }
