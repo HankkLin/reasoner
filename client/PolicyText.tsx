@@ -33,7 +33,10 @@ export function PolicyText({draft="",close,use}:{
 
   const [text,setText]=useState("");
   const [parts,setParts]=useState<Paragraph[]>([]);
-  const [selected,setSelected]=useState<number[]>([]);
+  // Undefined means this source has not been reviewed. An empty array
+  // means the reader deliberately left all paragraphs unselected.
+  const [choices,setChoices]=useState<number[]>();
+  const selected=choices ?? [];
   const [accepted,setAccepted]=useState(false);
   const [focus,setFocus]=useState("");
   const [error,setError]=useState("");
@@ -66,6 +69,7 @@ export function PolicyText({draft="",close,use}:{
     active.current?.abort();
     active.current=undefined;
     setRecovery(undefined);
+    setChoices(undefined);
     setPages(previous=>replace || !previous ? undefined : []);
     setFocus("");
     setAccepted(false);
@@ -117,7 +121,7 @@ export function PolicyText({draft="",close,use}:{
 
   function select(indices:number[]) {
     setAccepted(false);
-    setSelected(indices);
+    setChoices(indices);
   }
 
   function find() {
@@ -125,7 +129,7 @@ export function PolicyText({draft="",close,use}:{
       const list=paragraphs(text);
       changed.current=true;
       setParts(list);
-      select(list.length===1?[0]:[]);
+      select(choices ?? (list.length===1?[0]:[]));
       setError("");
     } catch(failure) { setError((failure as Error).message); }
   }
@@ -133,7 +137,10 @@ export function PolicyText({draft="",close,use}:{
   const chosen=parts.filter((_,i)=>selected.includes(i));
   const attach=typeof question==="object" && keep;
   const include=typeof question==="object" && <label className="keep-question">
-    <input type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)}/>
+    <input type="checkbox" checked={keep} onChange={e=>{
+      setAccepted(false);
+      setKeep(e.target.checked);
+    }}/>
     <span><strong>Keep my question</strong>{draft.trim()}</span>
   </label>;
   const excerpt=chosen.map(p=>p.text).join("\n\n");

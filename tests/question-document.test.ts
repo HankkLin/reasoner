@@ -20,6 +20,99 @@ const tools=(page:Page)=>{
     apply:button("Use selected text"),confirm:button("Confirm and replay")};
 };
 
+test("returning to the same policy remembers paragraph choices but always needs a fresh acknowledgment",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const {click,field,editor,keep,apply}=tools(page);
+    const errors=trackErrors(page),posts:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")posts.push(r.postData()??"")});
+    await page.goto(pair.url);
+    await editor.fill(ask);
+    await click("Use a document");
+    const text=[privateText,...policy,"Keep lifetime access.","A second private note."].join("\n\n");
+    const source=field("Policy text"),checks=page.locator(".paragraphs input"),ack=page.locator(".ack input");
+    await source.fill(text);
+    await click("Choose paragraphs");
+    for(const i of [4,1,3,2])await checks.nth(i).check();
+    await ack.check();
+    await see(apply).toBeEnabled();
+    await click("Edit text");
+    await see(source).toHaveValue(text);
+    await click("Choose paragraphs");
+    await see(keep).toBeChecked();
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(4,{timeout:1200});
+    await see(checks.first()).not.toBeChecked();
+    await see(checks.last()).not.toBeChecked();
+    await see(ack).not.toBeChecked();
+    await see(apply).toBeDisabled();
+    await ack.check();
+    await click("Edit text");
+    await source.fill(text.replace("Keep lifetime access.","Unless a refund is pending."));
+    await click("Choose paragraphs");
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(0);
+    await see(apply).toBeDisabled();
+    await checks.nth(3).check();
+    await see(page.getByRole("alert")).toContainText("condition that follows");
+    await ack.check();
+    await see(apply).toBeDisabled();
+    expect(posts).toEqual([]);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("changing whether to include a question never carries over a different acknowledgment",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage();
+    const {click,editor,keep,apply}=tools(page);
+    await page.goto(pair.url);
+    await editor.fill(ask);
+    await click("Use a document");
+    await page.getByLabel("Policy file").setInputFiles({
+      name:"sample.pdf",mimeType:"application/pdf",buffer:policyPdf([[privateText,...policy]])
+    });
+    await click("Choose paragraphs");
+    const checks=page.locator(".paragraphs input"),ack=page.locator(".ack input");
+    for(const i of [2,3,1])await checks.nth(i).check();
+    await ack.check();
+    await keep.uncheck();
+    await see(ack).not.toBeChecked({timeout:1000});
+    await see(apply).toBeDisabled();
+    await see(page.locator(".ack")).toContainText("Only selected text");
+    await ack.check();
+    await keep.check();
+    await see(ack).not.toBeChecked();
+    await see(apply).toBeDisabled();
+    await see(page.locator(".ack")).toContainText("my question");
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(3);
+    await ack.check();
+    await apply.click();
+    await see(editor).toHaveValue(ask+"\n"+policy.join("\n\n"));
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("the reader can clear a one-paragraph selection without an automatic recheck on return",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage();
+    const {click,field,apply}=tools(page);
+    await page.goto(pair.url);
+    await click("Use a document");
+    await field("Policy text").fill(policy.join("\n"));
+    await click("Choose paragraphs");
+    await click("Clear selection");
+    await click("Edit text");
+    await click("Choose paragraphs");
+    await see(page.locator(".paragraphs input")).not.toBeChecked({timeout:1000});
+    await see(apply).toBeDisabled();
+    await click("Edit text");
+    await click("Try sample");
+    await click("Choose paragraphs");
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(0);
+  }finally{await browser.close();await pair.stop()}
+});
+
 test.each([1280,390])("a question and selected policy travel together through repair at %ipx",async width=>{
   const pair=await testPreview(),browser=await openBrowser();
   try{
