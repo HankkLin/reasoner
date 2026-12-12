@@ -10,7 +10,8 @@
 | M4 | Passed | Bounded history search and reversible repairs |
 | M5 | Passed | Interactive replay, grant evidence, repair and undo |
 | M6 | Passed | Offline parsing, editable interpretations and stale-result invalidation |
-| M7–M14 | Pending | Read Whop metadata with explicit source labels |
+| M7 | Passed | Read-only Whop metadata and offline recovery |
+| M8–M14 | Pending | Time the typed creator demo and disable Lean |
 
 ## M1
 
@@ -47,5 +48,11 @@ Agent reviewed the timeline and sampled moving connectors in both directions at 
 Tested `2b58685` with `npm run verify -- --through m06`. All 78 cumulative tests passed across 7 suites including clean proof, type, build and preview checks. Local grammar fixtures matched 30 membership paraphrases (including negation) and 8 numeric/date cases. All 20 intentionally unresolved inputs were blocked. Additional checks rejected bad types and unconfirmed or contradictory source text. Chrome confirmed a paraphrase, changed scope, invalidated previous results and blocked an ambiguous exception.
 
 Agent reviewed the confirmation layout at 1280×720. The parser recognizes a scoped grammar and requires human confirmation. These are authored fixtures, not a model or general accuracy evaluation. No paid calls. Next, separate public, authorized catalog and sandbox reads and exercise offline recovery.
+
+## M7
+
+Tested `9d99f78` with `npm run verify -- --through m07`. All 89 tests across 8 suites passed, with clean Lean, browser and production checks. The 11 Whop tests covered separate synthetic credentials and hosts, pagination, missing fields, cancellation, one-time purchases, no writes, timeouts, unauthorized and rate-limited responses, recovery and browser-confirmed mapping changes.
+
+Separate `npm run verify:public` on that clean revision returned HTTP 200 with API version `2026-12-09-3` at 2026-12-12 04:47 UTC. Chrome matched 4 products and 6 experience labels in 3.55 seconds. Adapter SHA-256 starts `84e41016eb09`, picker `72b59fbec986`. Aggregate evidence is local. Authenticated catalog and sandbox reads remain unverified because no credentials were configured. No participant feedback. Next, time a fresh creator journey and remove the binary in an isolated preview.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
