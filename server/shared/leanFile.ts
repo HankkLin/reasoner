@@ -23,6 +23,11 @@ export function application({input:p,answer:a}:Receipt) {
     "#eval (Asterisk.inspect confirmed).core",
     "#eval (Asterisk.inspect confirmed).examples"
   ];
+  if(a.verdict==="undetermined"||a.verdict==="conditional"){
+    lines.push("","-- Which additional observations would settle this question?",
+      "#eval (Asterisk.inspect confirmed).forYes",
+      "#eval (Asterisk.inspect confirmed).forNo");
+  }
   if(a.steps.length) {
     const known=new Map<number,string>();
     const variables=Array.from({length:p.facts+p.outcomes},(_,i)=>"p"+(i+1));

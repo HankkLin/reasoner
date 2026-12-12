@@ -35,6 +35,31 @@ function summary(m:PolicyModel,{answer:a}:Receipt) {
   }
 }
 
+function Dependencies({model,steps,index,jump}:{model:PolicyModel;steps:number[];index:number;jump:(i:number)=>void}){
+  const conditions=model.rules[steps[index]-1].when;
+  if(!conditions.length)return null;
+  return <div data-dependencies="">
+    {conditions.map(n=>{
+      const earlier=steps.slice(0,index).findIndex(id=>model.rules[id-1].then===n);
+      return earlier<0?<div key={n}>Starting fact · {statement(model,n)}</div>:
+        <button key={n} onClick={()=>jump(earlier)}>Step {earlier+1} · {statement(model,n)}</button>;
+    })}
+  </div>;
+}
+
+function Observations({model,answer:a}:{model:PolicyModel;answer:Report}){
+  if(!a.forYes.length&&!a.forNo.length)return null;
+  return <section className="pa-panel" data-observations="">
+    <h2>What would settle this?</h2>
+    <p>Lean found the following conditions. Each one, by itself, settles the question in all matching outcomes that follow the rules.</p>
+    {[a.forYes,a.forNo].map((conditions,i)=>conditions.length>0&&<div key={i}>
+      <strong>{i===0?"Yes":"No"}, if any one of these is true</strong>
+      <ul>{conditions.map(n=><li key={n}>{statement(model,n)}</li>)}</ul>
+    </div>)}
+    <p>Check whether any of these conditions holds in your case.</p>
+  </section>;
+}
+
 type Frame={label:string; title:string; description:string; ids:number[];values?:number[]};
 function frames(m:PolicyModel,{answer:a,input}:Receipt):Frame[] {
   if(a.verdict==="conflict")return a.examples.map(w=>{
@@ -120,7 +145,9 @@ export function LogicReplay({model,receipt}:{model:PolicyModel;receipt:Receipt})
         </div>
         <article aria-live="polite">
           <h3>{frame.title}</h3>
-          <p>{frame.description}</p>
+          {a.steps.length&&model.rules[a.steps[index]-1].when.length?
+            <Dependencies model={model} steps={a.steps} index={index} jump={i=>select(i,true)}/>:
+            <p>{frame.description}</p>}
           {frame.values&&<Conditions model={model} values={frame.values}/>}
           {frame.ids.map(id=><div className="pa-evidence" key={id}>
             <div><Mark size={17}/> Rule {id} · Page {model.rules[id-1].page}</div>
@@ -133,6 +160,7 @@ export function LogicReplay({model,receipt}:{model:PolicyModel;receipt:Receipt})
         <button className="primary" disabled={index===items.length-1} onClick={()=>select(index+1)}>Next step<Icon name="next"/></button>
       </div>}
     </section>}
+    <Observations model={model} answer={a}/>
     <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} rules</summary>
       <p>These findings cover the confirmed rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>
       {model.rules.map((r,i)=><article key={i}><b>{r.kind==="scope"?"Scope":"Rule"} {i+1} · Page {r.page}</b>

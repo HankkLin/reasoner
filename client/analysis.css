@@ -38,6 +38,10 @@
 .pa-replay article{padding:20px;background:var(--paper);border-radius:12px}
 .pa-replay h3{font:28px/1.08 var(--serif);letter-spacing:-.03em;margin-bottom:10px}
 .pa-replay p{font-size:15px;color:#51564e}
+.pa-replay [data-dependencies]{margin:8px 0 14px;display:grid;gap:6px;font-size:15px}
+.pa-replay [data-dependencies] button{border:1px solid var(--line);background:var(--panel);color:var(--green);font-size:15px;min-height:40px}
+.pa [data-observations] ul{margin:6px 0 10px;padding-left:24px}
+.pa [data-observations] h2{font-size:26px}
 .pa-evidence>div{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--accent)}
 .pa blockquote{margin:8px 0 0;padding-left:12px;border-left:2px solid #d09e87;font:18px/1.42 var(--serif)}
 .pa-scope article{padding-block:16px;border-top:1px solid var(--line)}

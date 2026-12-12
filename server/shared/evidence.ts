@@ -2,14 +2,15 @@ import type { CheckerInput, PolicyModel } from "./policy.ts";
 import { checkerInput,policyModel } from "./policy.ts";
 import { z } from "zod";
 
-export const logicSource="9f0468d94689f369199d57224d0f4bca9e10fc5e2e243be36898c8265ab87da3";
-export const logicText="b737dfe0e591016ef6d49a5fae7ddb1ceb7ce37edaa9d617bbbda32f330d61c6";
-export const theorems=["choicesCover","compliantIff","conflictSound","clearSound","answerSound","stepSound"] as const;
+export const logicSource="b7e4ec028a655acca909ffa838cc0019409c523fda0cf8a53299aed89c78a1db";
+export const logicText="0d3f98f34dc20cdffe98fc8ec2b8efd08f8e170ae0141e335d8bead55e423b7d";
+export const theorems=["choicesCover","compliantIff","conflictSound","clearSound","answerSound","stepSound","sufficientSound"] as const;
 const nat=z.number().int().nonnegative();
 export const report=z.strictObject({
   verdict:z.enum(["impossible","conflict","clear","yes","no","undetermined","conditional"]),
   reachable:nat.max(256),blocked:z.array(nat).max(256),choices:nat.max(8192),
-  examples:z.array(nat).max(20), core:z.array(nat).max(20),steps:z.array(nat).max(20)
+  examples:z.array(nat).max(20), core:z.array(nat).max(20),steps:z.array(nat).max(20),
+  forYes:z.array(z.number().int()).max(26),forNo:z.array(z.number().int()).max(26)
 });
 export type Report=z.infer<typeof report>;
 export type Receipt={answer:Report;source:string;modelId:string;input:CheckerInput;logic:string};
@@ -47,6 +48,7 @@ export function matchesReport(p:CheckerInput,a:Report) {
     return rules.every(r=>pool.some(w=>rules.every(k=>r===k || allows(w,k))));
   };
   const empty=!a.core.length&&!a.steps.length;
+  if(a.verdict!=="conditional"&&a.verdict!=="undetermined"&&(a.forYes.length||a.forNo.length))return false;
   if(!valid.length) return a.verdict==="impossible"&&empty&&!a.choices&&!a.examples.length;
   if(blocked.length) {
     const pool=groups[blocked[0]].available;
@@ -69,6 +71,20 @@ export function matchesReport(p:CheckerInput,a:Report) {
   }
   const [yes,no]=a.examples;
   if(!empty||a.examples.length!==2||!holds(yes,p.ask)||holds(no,p.ask))return false;
+  const observed=new Map<number,Set<boolean>>();
+  for(const w of good){
+    for(let i=1;i<=p.facts+p.outcomes;i++){
+      if(i===Math.abs(p.ask))continue;
+      const literal=holds(w,i)?i:-i;
+      if(!observed.has(literal))observed.set(literal,new Set());
+      observed.get(literal)!.add(holds(w,p.ask));
+    }
+  }
+  const sufficient=(answer:boolean)=>Array.from(observed.entries())
+    .filter(([,values])=>values.size===1&&values.has(answer))
+    .map(([literal])=>literal).sort((a,b)=>Math.abs(a)-Math.abs(b)||b-a);
+  if(JSON.stringify(a.forYes)!==JSON.stringify(sufficient(true))||
+    JSON.stringify(a.forNo)!==JSON.stringify(sufficient(false)))return false;
   if(a.verdict==="undetermined") return yes%mask===no%mask;
   return a.verdict==="conditional" && valid.every(g=>g.good.every(w=>holds(w,p.ask)===holds(g.good[0],p.ask)));
 }

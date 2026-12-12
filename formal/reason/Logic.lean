@@ -131,6 +131,29 @@ def chain (rules : List Rule) (goal : Int) (known : List Int) (ids : List Nat) :
       | none => []
       | some r => chain rules goal (r.then :: known) (r.id :: ids) fuel
 
+-- In an unresolved case, which single additional observations would settle
+-- the question? Require a witness so that an impossible observation is
+-- never suggested. These are conditional statements about compliant worlds.
+def sufficient (ws : List Nat) (premise goal : Int) : Bool :=
+  ws.any (fun w => holds w premise) &&
+    ws.all (fun w => !holds w premise || holds w goal)
+
+theorem sufficientSound (ws : List Nat) (premise goal : Int)
+    (h : sufficient ws premise goal = true) :
+    (∃ w ∈ ws, holds w premise = true) ∧
+    ∀ w ∈ ws, holds w premise = true → holds w goal = true := by
+  obtain ⟨witness, all⟩ := Bool.and_eq_true_iff.mp h
+  refine ⟨List.any_eq_true.mp witness, ?_⟩
+  intro w hw hp
+  have ok := List.all_eq_true.mp all w hw
+  simpa [hp] using ok
+
+def observations (p : Policy) (ws : List Nat) (goal : Int) : List Int :=
+  let literals := (List.range (p.facts + p.outcomes)).flatMap (fun i =>
+    let lit := Int.ofNat (i + 1)
+    [lit, -lit])
+  literals.filter (fun lit => lit.natAbs != p.ask.natAbs && sufficient ws lit goal)
+
 structure Report where
   verdict : String
   reachable : Nat
@@ -139,21 +162,23 @@ structure Report where
   examples : List Nat
   core : List Nat
   steps : List Nat
+  forYes : List Int
+  forNo : List Int
   deriving Lean.ToJson
 
 def inspect (p : Policy) : Report := Id.run do
   let active := contexts p
   let n := active.length
-  if active.isEmpty then return ⟨"impossible", 0, [], 0, [], [], []⟩
+  if active.isEmpty then return ⟨"impossible", 0, [], 0, [], [], [], [], []⟩
   let conflicts := blocked p
   if let c :: _ := conflicts then
     let available := choices p c
     let core := minimize (p.rules.filter (fun r => !r.scope)) available
     let examples := if available.length ≤ 12 then available else
       core.filterMap (fun r => available.find? (respects (core.filter (fun s => s.id != r.id))))
-    return ⟨"conflict", n, conflicts, available.length, examples, core.map Rule.id, []⟩
+    return ⟨"conflict", n, conflicts, available.length, examples, core.map Rule.id, [], [], []⟩
   let good := solutions p
-  if p.ask == 0 then return ⟨"clear", n, [], good.length, good.take 1, [], []⟩
+  if p.ask == 0 then return ⟨"clear", n, [], good.length, good.take 1, [], [], [], []⟩
   let yes := supports p p.ask
   if yes || supports p (-p.ask) then
     let goal := if yes then p.ask else -p.ask
@@ -161,17 +186,19 @@ def inspect (p : Policy) : Report := Id.run do
       p.given.all (holds w) && !holds w goal)
     let core := minimize p.rules contrary
     let steps := chain core goal p.given [] core.length
-    return ⟨if yes then "yes" else "no", n, [], good.length, good.take 1, core.map Rule.id, steps⟩
+    return ⟨if yes then "yes" else "no", n, [], good.length, good.take 1, core.map Rule.id, steps, [], []⟩
+  let forYes := observations p good p.ask
+  let forNo := observations p good (-p.ask)
   -- Same circumstances but two outcomes means an underdetermined answer.
   -- Otherwise there is a condition distinguishing yes from no.
   for c in active do
     let options := allGood p c
     if let some y := options.find? (fun w => holds w p.ask) then
       if let some z := options.find? (fun w => !holds w p.ask) then
-        return ⟨"undetermined", n, [], good.length, [y,z], [], []⟩
+        return ⟨"undetermined", n, [], good.length, [y,z], [], [], forYes, forNo⟩
   let y := good.find? (fun w => holds w p.ask)
   let z := good.find? (fun w => !holds w p.ask)
-  return ⟨"conditional", n, [], good.length, y.toList ++ z.toList, [], []⟩
+  return ⟨"conditional", n, [], good.length, y.toList ++ z.toList, [], [], forYes, forNo⟩
 
 end Asterisk
 #print axioms Asterisk.choicesCover
@@ -180,3 +207,4 @@ end Asterisk
 #print axioms Asterisk.clearSound
 #print axioms Asterisk.answerSound
 #print axioms Asterisk.stepSound
+#print axioms Asterisk.sufficientSound
