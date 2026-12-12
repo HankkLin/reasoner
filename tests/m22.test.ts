@@ -10,7 +10,6 @@ import {indexPassages} from "../server/passages.ts";
 import {selection} from "../server/shared/translation.ts";
 import {listen} from "../scripts/http.ts";
 import {startPreview} from "../scripts/preview.ts";
-
 test("the document preview opens the selected analysis page without replacing stable",async()=>{
   const app=await startPreview("unactivated","unused",0,0,()=>"test-analysis");
   try{
@@ -100,6 +99,37 @@ test("an invented scope restriction cannot produce the opposite of a documented 
     expect(calls).toBe(2);
     expect((await res.json()).receipt).toBeUndefined();
   }finally{await pair.stop()}
+});
+
+test("a long agreement keeps a distant qualifier and restricts the second reading to actual evidence",async()=>{
+  const pair=await testPreview();
+  try{
+    const calls:string[]=[];
+    const page={page:1,text:"Membership terms apply. "+"There is a lobby at the entrance. ".repeat(3500)+pages[0].text};
+    const analyze=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+      const data=JSON.parse(String(init.body)),name=data.text.format.name;
+      calls.push(name);
+      if(name==="passage_selection"){
+        expect(data.model).toBe("gpt-6-luna");
+        expect(JSON.parse(data.input).lines[3502]).toBe(pages[0].text);
+        return provider({lines:[1,3502]});
+      }
+      if(name==="policy_reading"){
+        const lines=JSON.parse(data.input).pages[0].lines;
+        expect(data.model).toBe("gpt-6.2-sol");
+        expect(lines[1]).toBe("Membership terms apply.");
+        expect(lines[700]).toBeUndefined();
+        expect(lines[3502]).toBe(pages[0].text);
+        return provider({...translation,rules:[{...translation.rules[0],quote:"3502"}]});
+      }
+      return provider(prose);
+    }});
+    const result=await analyze(new Request("http://localhost/",{method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({pages:[page],question,consent:"analyze"})}),join(pair.root,"builds",pair.version));
+    expect(calls).toEqual(["passage_selection","policy_reading","explanation"]);
+    expect(result.status).toBe(200);
+    expect((await result.json()).model.rules[0].quote).toBe(pages[0].text);
+  }finally{await pair.stop();}
 });
 
 test("only output exhaustion permits another attempt, with a cheaper bounded reader",async()=>{

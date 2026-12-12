@@ -10,6 +10,8 @@ The [document plan](PLAN.md#work-order-and-cutoff) governs the next preview. Kee
 
 Use a fresh browser session with a real file. Only the file, optional question and Analyze action may be provided. No preselected passages, prewritten rules, named scenarios, fake provider responses, manual approvals or hidden answer keys. Verify two complete journeys on distinct documents.
 
+For documents above the direct translation threshold, include the automatic passage search in the recorded calls and cost. Test a distant exception. Check that every reference still identifies an original passage, including across page boundaries. A search result alone cannot establish an answer. Permit at most one structural or truncated-output retry within the per-analysis cost limit. Keep an incomplete run in the denominator.
+
 - **Scan.** Leave the question blank. Require a real first response, a matching native Lean result and a real second response explaining it. Check the cited passages, whether the situation can happen and whether the requirements conflict in that same situation. Include a consistent policy as a control.
 - **Question.** Type an ordinary question. Independently compare the user's question with the formal claim, including actor, time, event, polarity, permissions and exceptions. Check the displayed answer against the source, the claim and the Lean evidence. Ask a follow-up without re-uploading.
 - **Usability.** Inspect the first answer on desktop and phone. The answer, key reason and source references must be accessible without opening an editor. Step through the reasoning, open cited passages and inspect the collapsed technical view. Keep the original manual and offline workflows as separate regression checks.

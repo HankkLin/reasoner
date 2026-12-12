@@ -1,4 +1,5 @@
 import {indexPassages} from "./passages.ts";
+import {focus} from "./focus.ts";
 import {parseEnv} from "node:util";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
@@ -104,7 +105,11 @@ export function createTranslator({key,send,repair=false}:{key:()=>Promise<string
         return problem(422,unverified);
       }
     }
-    try{return await translate(false);}catch(e){
+    try{
+      const status=await focus(source,send,token,deadline);
+      if(status)return problem(status===429?429:502,"The document could not be read by the analysis service.");
+      return await translate(false);
+    }catch(e){
       if(e instanceof Error&&["AbortError","TimeoutError"].includes(e.name))
         return problem(504,"The translation timed out. Your document is still here.");
       return problem(502,"The translation service is unavailable. The source is still here. Try local review.");
