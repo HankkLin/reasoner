@@ -1,0 +1,50 @@
+import {expect,test} from "vitest";
+import {expect as see} from "@playwright/test";
+import {openBrowser,testPreview} from "./support.ts";
+import {trackErrors} from "./journey.ts";
+
+test("scan and question with six native Lean runs, reversible changes and a downloadable proof",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const p=await browser.newPage();
+    p.setDefaultTimeout(4800);
+    const errors=trackErrors(p);
+    const click=(name:string)=>p.getByRole("button",{name,exact:true}).click();
+    const verdict=p.locator("[data-logic-verdict]");
+    let checks=0;
+    p.on("request",r=>{if(r.url().endsWith("/api/reason"))checks++});
+    await p.goto(pair.url);
+    await click("Analyze a document");
+    await click("School privacy");
+    expect(checks).toBe(0);
+    await click("Confirm and scan");
+    await see(verdict).toHaveText("Conflict");
+    await see(p.locator("[data-logic-list] button")).toHaveCount(3);
+    await click("Next step");
+    await see(p.locator("[data-logic-quote]")).toContainText("Every notice");
+    await click("Try the exception");
+    await see(verdict).toHaveText("No conflict found");
+    await click("Undo change");
+    await see(verdict).toHaveText("Conflict");
+    await click("New analysis");
+    await click("Pro to Plus");
+    await click("Confirm and check");
+    await see(verdict).toHaveText("Yes");
+    await see(p.locator("[data-logic-list] button")).toHaveCount(5);
+    await p.locator("[data-logic-list] button").first().press("End");
+    await see(p.locator("[data-logic-quote]")).toContainText("Every user");
+    await p.getByText("View Lean code",{exact:false}).first().click();
+    await see(p.locator("pre")).toContainText("derivedAnswer");
+    const file=p.waitForEvent("download");
+    await click("Download Lean file");
+    expect((await file).suggestedFilename()).toMatch(/\.lean$/);
+    await click("Remove §5");
+    await see(verdict).toHaveText("Not determined");
+    await see(p.locator("pre")).toBeHidden();
+    await see(p.locator("pre")).not.toContainText("derivedAnswer");
+    await click("Undo change");
+    await see(verdict).toHaveText("Yes");
+    expect(checks).toBe(6);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},90000);

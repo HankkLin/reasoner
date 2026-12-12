@@ -8,6 +8,13 @@
 .masthead .wrap { min-height: 78px; }
 .brand { gap: 8px; font: bold 29px/1 "Segoe UI", sans-serif; letter-spacing: -.06em; }
 nav { gap: 4px; }
+.masthead button.open-analysis { background:#e3eee5; color:var(--green); gap:0; }
+.masthead button.open-analysis .optional { margin-left:4px; }
+.masthead button.open-analysis:hover { background:#d4e7d9; }
+@media(max-width:540px) {
+  .masthead .wrap:has(.open-analysis) { flex-wrap:wrap; padding-block:8px; gap:4px; }
+  .masthead .wrap:has(.open-analysis) nav { flex-wrap:wrap; }
+}
 nav .version { margin-left: 12px; border-left-color: var(--line); border-radius: 0; padding-left: 22px; }
 main { padding-block: clamp(30px, 6vh, 68px); flex: 1; }
 main:focus { outline: none; }
