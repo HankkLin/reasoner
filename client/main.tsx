@@ -5,6 +5,7 @@ import { Dialog, DialogTrigger, Icon, Mark, PreviewVersion, revision } from "./C
 import { portable } from "./api.ts";
 import type { Excerpt } from "./document.ts";
 import { Drafts } from "./Drafts.tsx";
+import {ReviewTransfer,type Transfer} from "./ReviewTransfer.ts";
 import { Feedback } from "./Feedback.tsx";
 import { examples, type Scenario } from "./examples.ts";
 import { practiceFromHash } from "./practice.ts";
@@ -49,22 +50,24 @@ function FileInfo() {
 function App() {
   const [analyzing,setAnalyzing]=useState(analysisLink);
   const [visited,setVisited]=useState(analysisLink);
+  const [entry,setEntry]=useState<{id:number;source?:Transfer;link:string}>(()=>({id:0,link:location.hash}));
   const [practice,setPractice]=useState(()=>practiceFromHash(window.location.hash));
   const [id, setId] = useState<Scenario>(practice?.domain ?? "membership");
   const [gallery, showGallery] = useState(false);
   const [drafts, setDrafts] = useState<Partial<Record<Scenario, { text:string; excerpt?:Excerpt }>>>(()=>
     practice?.domain==="membership" ? {membership:{text:practice.text}} : {});
   const main = useRef<HTMLElement>(null);
-  function analyze(){
+  function analyze(source?:Transfer,link?:string){
+    if(source||link)setEntry(prev=>({id:prev.id+1,source,link:link??"#analyze"}));
     setVisited(true);
     setAnalyzing(true);
     showGallery(false);
-    history.replaceState(null,"","#analyze");
+    history.replaceState(null,"",link??"#analyze");
     main.current?.focus();
     window.scrollTo(0,0);
   }
   useEffect(()=>{
-    const open=()=>{ if(analysisLink()) analyze(); };
+    const open=()=>{ if(analysisLink()) analyze(undefined,location.hash); };
     window.addEventListener("hashchange",open);
     return ()=>window.removeEventListener("hashchange",open);
   },[]);
@@ -89,7 +92,7 @@ function App() {
         <nav>
           <button onClick={() => navigate(gallery ? id : undefined)}><Icon name={gallery ? "back" : "grid"}/>{gallery ? "Back" : "Examples"}</button>
           {portable ? <FileInfo /> : <>
-            {!analyzing && <button className="open-analysis" onClick={analyze} aria-label="Analyze a document">
+            {!analyzing && <button className="open-analysis" onClick={()=>analyze()} aria-label="Analyze a document">
               Analyze<span className="optional"> a document</span></button>}
             {!analyzing && <Feedback scenario={gallery ? "gallery" : id} />}
             <PreviewVersion />
@@ -99,14 +102,19 @@ function App() {
     </header>
     <main className="wrap" tabIndex={-1} ref={main} id="review">
       {!portable && visited && <div hidden={!analyzing}>
-        <Suspense fallback={<p role="status">Opening document review…</p>}><Analyze /></Suspense>
+        <Suspense fallback={<p role="status">Opening document review…</p>}>
+          <Analyze key={entry.id} link={entry.link} sourceAtOpen={entry.source}
+            consumed={()=>setEntry(prev=>prev.id===entry.id?{...prev,source:undefined}:prev)}/>
+        </Suspense>
       </div>}
       {practice===null && <p className="practice-alert" role="status">This practice case is unavailable. The standard membership example is open.</p>}
       {gallery && <Gallery choose={navigate} editedRule={!!drafts.membership &&
         (!!drafts.membership.excerpt || drafts.membership.text!==examples.membership.rule)} />}
       <div hidden={gallery || analyzing}>
-        <ScenarioView key={id} id={id} practice={practice ?? undefined} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
-          edit={edit} reset={() => edit(examples[id].rule)} />
+        <ReviewTransfer.Provider value={portable?null:{visited,open:analyze}}>
+          <ScenarioView key={id} id={id} practice={practice ?? undefined} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
+            edit={edit} reset={() => edit(examples[id].rule)} />
+        </ReviewTransfer.Provider>
       </div>
     </main>
     <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>

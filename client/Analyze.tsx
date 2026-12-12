@@ -6,6 +6,7 @@ import {LogicReplay,ClauseText,Conditions} from "./LogicReplay.tsx";
 import {ReadingDesk} from "./ReadingDesk.tsx";
 import {PolicyEditor} from "./PolicyEditor.tsx";
 import {emptySource} from "./policySource.ts";
+import type {Transfer} from "./ReviewTransfer.ts";
 import {matchesReceipt,type Receipt} from "../server/shared/evidence.ts";
 import {statement,type PolicyModel} from "../server/shared/policy.ts";
 import "./analysis.css";
@@ -25,12 +26,14 @@ function Samples({choose}:{choose:(c:PolicyCase)=>void}){
   </div>;
 }
 
-export default function Analyze(){
-  const [session,setSession]=useState<PolicyCase|undefined>(()=>location.hash==="#analyze/plan"?policyExamples.plan:
-    location.hash==="#analyze/school"?policyExamples.school:undefined);
+export default function Analyze({link,sourceAtOpen,consumed}:{link:string;sourceAtOpen?:Transfer;consumed:()=>void}){
+  const [session,setSession]=useState<PolicyCase|undefined>(()=>link==="#analyze/plan"?policyExamples.plan:
+    link==="#analyze/school"?policyExamples.school:undefined);
   const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean}>();
   const [busy,setBusy]=useState(false);
-  const [source,updateSource]=useState(emptySource);
+  const [source,updateSource]=useState(()=>sourceAtOpen?
+    {...emptySource(),question:sourceAtOpen.question,pages:[{page:1,text:sourceAtOpen.text}]}:emptySource());
+  useEffect(()=>{if(sourceAtOpen)consumed();},[]);
   const [editing,edit]=useState(false);
   const [error,setError]=useState("");
   const current=useRef<AbortController|undefined>(undefined);
@@ -75,7 +78,7 @@ export default function Analyze(){
     </div>
     {!session||!m?<><h1>What do the rules allow?</h1>
       <p className="lead">Look for a conflict or ask a specific question. Follow each conclusion back to the words that support it.</p>
-      <ReadingDesk source={source} update={updateSource} review={next=>open(next,next.origin==="Manual")}/>
+      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} update={updateSource} review={next=>open(next,next.origin==="Manual")}/>
       <Samples choose={open}/>
       <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p>
     </>:<>

@@ -1,5 +1,6 @@
 import type { Interpretation } from "../server/language.ts";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ReviewTransfer } from "./ReviewTransfer.ts";
 import { benefitLabel, validBenefit } from "../server/shared/benefits.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { paragraphs, startsCondition, readPolicy, lineRange, excerptQuestion, type Paragraph, type Excerpt } from "./document.ts";
@@ -42,6 +43,8 @@ export function PolicyText({draft="",close,use}:{
   const [error,setError]=useState("");
   const [reading,setReading]=useState(false);
   const file=useRef<HTMLInputElement>(null);
+  const transfer=useContext(ReviewTransfer);
+  const pdf=useRef<File|undefined>(undefined);
   const editor=useRef<HTMLTextAreaElement>(null);
   const restored=useRef(false);
   const notice=useRef<HTMLDivElement>(null);
@@ -66,6 +69,7 @@ export function PolicyText({draft="",close,use}:{
   },[error]);
 
   function edit(value:string,replace=false){
+    pdf.current=undefined;
     active.current?.abort();
     active.current=undefined;
     setRecovery(undefined);
@@ -101,6 +105,7 @@ export function PolicyText({draft="",close,use}:{
     // The reader must explicitly restore it and choose paragraphs again.
     const prior=text.trim() ? {text,pages,focus} : recovery;
     edit("",true);
+    if(transfer && /\.pdf$/i.test(input.name) && input.size<=12*1024*1024)pdf.current=input;
     setRecovery(prior);
     setReading(true);
     const request=new AbortController();
@@ -136,6 +141,14 @@ export function PolicyText({draft="",close,use}:{
 
   const chosen=parts.filter((_,i)=>selected.includes(i));
   const attach=typeof question==="object" && keep;
+  const general=transfer && !reading && <div className="other-document">
+    <span>{pdf.current?"Check the page order and ask about any policy.":"Working with a different kind of policy?"}
+      {transfer.visited&&" This replaces the previous document analysis."}</span>
+    <button onClick={()=>{
+      transfer.open({file:pdf.current,text:pdf.current?"":text,question:attach?draft.trim():""});
+      close();
+    }}>{pdf.current?"Review this PDF in document analysis":text.trim()?"Review this text in document analysis":"Open document analysis"}<Icon name="arrow"/></button>
+  </div>;
   const include=typeof question==="object" && <label className="keep-question">
     <input type="checkbox" checked={keep} onChange={e=>{
       setAccepted(false);
@@ -172,7 +185,9 @@ export function PolicyText({draft="",close,use}:{
         {error && <div ref={notice} className="import-error">
           <p role="alert">{error}{recovery && " You can restore the previous text while this window is open."}</p>
           {recovery && <button className="secondary" onClick={restore}>Restore previous text</button>}
+          {general}
         </div>}
+        {!error&&!include&&general}
         <label>Policy text<textarea ref={editor} rows={include ? 5 : 6} value={text} autoComplete="off" spellCheck={false}
           placeholder="Separate paragraphs with a blank line." onChange={e=>edit(e.currentTarget.value)}/></label>
         {pages && <p className="pdf-note" role="status">{pages.length ?
@@ -181,6 +196,7 @@ export function PolicyText({draft="",close,use}:{
         {question==="error" && <p role="alert">The question couldn’t be read. Close this window and add the rule below your question in the editor.</p>}
         <button className="primary" disabled={reading || question==="loading" || question==="error" || !text.trim()} onClick={find}>
           {reading || question==="loading" ? "Reading…" : "Choose paragraphs"}<Icon name="arrow"/></button>
+        {!error&&include&&general}
       </> : <>
         <h3 ref={step} tabIndex={-1}>Select the rule and all conditions for one plan</h3>
         <Passages parts={parts} selected={selected} pages={pages} select={select} length={proposal.length}

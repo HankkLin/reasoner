@@ -4,6 +4,36 @@ import {openBrowser,testPreview} from "./support.ts";
 import {policyPdf} from "./pdf-cases.ts";
 import {trackErrors} from "./journey.ts";
 
+test("move a rejected PDF from the plan dialog into general review locally without picking the file twice",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const p=await browser.newPage({viewport:{width:390,height:844}});
+    const errors=trackErrors(p),sent:string[]=[];
+    p.on("request",r=>{if(r.method()!=="GET")sent.push(r.url())});
+    p.setDefaultTimeout(3500);
+    await p.goto(pair.url);
+    const click=(name:string)=>p.getByRole("button",{name,exact:true}).click();
+    await click("Use a document");
+    await p.getByLabel("Policy file",{exact:true}).setInputFiles({name:"company.pdf",mimeType:"application/pdf",
+      buffer:policyPdf([[{text:"Consent required.",x:40,y:700},{text:"Unless exempt.",x:380,y:700}],["Appeals allowed."]])});
+    await see(p.getByRole("alert")).toContainText("layout");
+    await click("Review this PDF in document analysis");
+    await see(p.getByRole("dialog")).toHaveCount(0);
+    await see(p.getByLabel("Document text")).toHaveValue(/Consent required\.[\s\S]*Unless exempt\./);
+    await see(p.getByLabel(/checked.*reading order/i)).not.toBeChecked();
+    await click("Next page");
+    await see(p.getByLabel("Document text")).toHaveValue("Appeals allowed.");
+    await click("Clear");
+    await click("Examples");await click("Back");
+    await click("Use a document");
+    await p.getByLabel("Policy text",{exact:true}).fill("Every term starts on a Friday.");
+    await click("Review this text in document analysis");
+    await see(p.getByLabel("Document text")).toHaveValue("Every term starts on a Friday.");
+    expect(sent).toEqual([]);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},90000);
+
 test("uncertain reading order or a scan leaves other pages intact, with review and correction on device",async()=>{
   const pair=await testPreview(),browser=await openBrowser();
   try{

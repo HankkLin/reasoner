@@ -4,9 +4,9 @@ import {emptySource,localDraft,openSource,selectedPages,type Source} from "./pol
 import {Dialog,DialogTrigger,Icon} from "./Controls.tsx";
 import {modelName,selection,readProposal} from "../server/shared/translation.ts";
 
-type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase)=>void};
+type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase)=>void;transferredFile?:File};
 
-export function ReadingDesk({source:s,update,review}:Props) {
+export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
   const [index,go]=useState(0);
   const [error,fail]=useState("");
   const [loading,reading]=useState(false);
@@ -14,7 +14,10 @@ export function ReadingDesk({source:s,update,review}:Props) {
   const [consent,show]=useState(false);
   const input=useRef<HTMLInputElement>(null);
   const request=useRef<AbortController|undefined>(undefined);
-  useEffect(()=>()=>request.current?.abort(),[]);
+  useEffect(()=>{
+    if(transferredFile)void read(transferredFile);
+    return ()=>request.current?.abort();
+  },[]);
   const current=s.pages[index]??s.pages[0],pdf=s.file==="pdf";
   const picked=selectedPages(s),all=picked.length===s.pages.length;
   const empty=picked.filter(p=>!p.text.trim());
