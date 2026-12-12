@@ -4,6 +4,8 @@ The first complete experience is a Whop creator reviewing a proposed revocation 
 
 ## Delivery sequence
 
+During a full run each row is a checkpoint in continuous work. Use the matching [self-test](VALIDATION.md) before moving on. Build the repeatable test command in M1. Add tests alongside each feature instead of deferring them to M12. A demo script, a static mock or a passing happy path alone cannot complete a feature.
+
 | Tag | Deliverable | Exit condition |
 | --- | --- | --- |
 | m00 | Public documentation | Remote branches and baseline tag verified |
@@ -13,12 +15,12 @@ The first complete experience is a Whop creator reviewing a proposed revocation 
 | m04 | Counterexample search | Faulty and corrected policies diverge on a reproducible history |
 | m05 | Membership replay | Step through purchase, cancellation and expiration, then reverse a change |
 | m06 | Local language parser | Extract, edit and confirm rules. Flag unsupported clauses |
-| m07 | Whop adapters | Read authorized catalog, isolate sandbox memberships and handle outages |
+| m07 | Whop adapters | Verify public catalog reads, test isolation and outages, record authenticated coverage separately |
 | m08 | Flagship workflow | Complete the creator demonstration in 90 seconds |
 | m09 | Graduation solver | Show earliest feasible completion or a blocking dependency |
 | m10 | Playable gallery | Each secondary example supports a change and recalculation |
 | m11 | Visual polish | Responsive layout and accessible evidence controls pass review |
-| m12 | Validation | Record automated results and actual feedback separately |
+| m12 | Validation | Complete independent regression and usability review. Record human feedback separately when available |
 | m13 | Resilience | Ten consecutive rehearsals succeed |
 | m14 | Release candidate | Reproducible build, setup instructions and demo script verified |
 
@@ -39,6 +41,8 @@ Represent grants for one user as pairs of membership and benefit IDs. Remove onl
 Prove in Lean that another surviving grant preserves the benefit after revocation, and that revoking the same membership twice has the same effect as once. Use the proved implementation in a fixed local executable accepting bounded JSON with a timeout. Never execute user-supplied code. Bind proof status to the exact policy version. The theorem covers the modeled operation only.
 
 Import authorized product and experience metadata through a read-only server adapter. Ask the creator to confirm benefit mappings. Use isolated sandbox or labeled synthetic histories. Show source and freshness. Never send production membership changes or expose raw account responses.
+
+Default to public GET /api/v1/products with Api-Version-Date set to 2026-12-09-3. Keep authenticated catalog and sandbox reads separately testable. Missing keys must not stop public and offline work. When credentials are absent, exercise the adapters against synthetic HTTP responses and report live private reads as unverified. User confirmation inside the product is exercised by the browser test.
 
 ## Other scenarios
 

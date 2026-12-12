@@ -4,6 +4,31 @@ At every feature checkpoint test changed behavior. For milestone promotion run a
 
 ## Automated scenarios
 
+### Continuous acceptance checks
+
+M1 must add a single documented command, `npm run verify -- --through m01`, extending through `m14`. It must run all required checks up to the requested milestone, fail on missing suites, unexpected skips or failures, and report individual outcomes. Reject unknown targets. Test that a deliberately failing assertion causes a nonzero exit, then restore it. Use isolated local test ports and synthetic accounts. Keep screenshots, traces and raw logs private. Never reset the user's preview to run tests.
+
+Each row adds to the preceding checks. Record the tested commit, command, counts, observed result and remaining limitations in PROGRESS.md. Separate manual visual inspection by the agent, optional participant feedback, and live service coverage from automated results.
+
+| Gate | Agent-run test and required observation |
+| --- | --- |
+| m01 | Launch two independent frontend/API pairs. Confirm matching version IDs, stop the test development pair and verify stable still responds. |
+| m02 | Navigate by keyboard, edit and reset a scenario, save local feedback and verify its revision. Switch one test tab to a new build while another stays pinned, then roll back. |
+| m03 | Clean-build Lean, check the two theorems and executable against the cases below. In an isolated copy, show the wrong revocation implementation fails the shared-access property. |
+| m04 | Discover and replay a failing history. Change IDs and benefits and rediscover it. Remove overlap and confirm the false alarm disappears. Compare small histories with an independent evaluator. |
+| m05 | Step forward and backward in the browser. Renewal cancellation leaves access intact. Expiry removes only exclusive grants after repair. Undo restores the original failure. |
+| m06 | Run the language suite below. Confirm a paraphrase, edit one material clause and verify stale results disappear. Ambiguity must block verification. |
+| m07 | Verify a live public product response and render returned fields. Exercise offline, paginated, unauthorized and delayed responses with fixtures. Assert no production writes or cross-environment keys. Report outages as outstanding live checks. |
+| m08 | Time the complete typed-input, confirmation, failure, repair and proof journey in a fresh browser. Finish within 90 seconds. Disable Lean and confirm Verified disappears. |
+| m09 | Reproduce a missed May 2027 deadline with a fall 2027 prerequisite and spring-only successor. Expect spring 2028, then spring 2027 when the prerequisite is already complete. Verify generated cases against brute force. |
+| m10 | For every gallery entry, test the original conflict, a resolving edit and a different unseen input. Assert the calculated facts and reverse the edit. Reject hardcoded examples. |
+| m11 | Inspect screenshots at all four viewport sizes below and review the timeline in motion. Check keyboard focus, reduced motion, overflow, legibility and the evidence tied to each step. |
+| m12 | Run the cumulative suite from a fresh state. Try unfamiliar inputs without preset buttons. Log defects, add regression tests, repair and rerun. Never fabricate participant feedback. |
+| m13 | Run ten consecutive full browser journeys including offline and recovery cases. Count console errors, failed assertions and timings. Restart the streak after a failure. |
+| m14 | Rebuild from a clean copy of the candidate with locked dependencies. Repeat regression, proof, preview rollback and offline demo checks. Verify the release script, published commit, tag and stable preview revision before declaring completion. |
+
+Keep live network checks separate from deterministic tests. Retain evidence of a successful public read for the same adapter version and recheck on adapter changes. A simulated response cannot establish live access. At M14 run local checks first, then promote and verify the remote and preview as post-publication checks.
+
 - Memberships — Lifetime alone, Pro alone, both together, renewal disabled, either purchase removed, both removed, duplicate event, unrelated membership and unknown state. Compare small exhaustive histories with an independent reference implementation.
 - Lean — Clean build, both theorems, inspect dependencies with #print axioms, reject unfinished proofs and custom axioms. Confirm a faulty policy fails the property. Compare executable results to reference cases. Exercise timeout and version mismatch.
 - Language — At least 30 cases covering paraphrases, negation, dates, quantities and ambiguity. Target 90% supported extraction. Block unresolved material clauses and invalidate stale results.
@@ -15,6 +40,6 @@ At every feature checkpoint test changed behavior. For milestone promotion run a
 
 Target local analysis under 500 ms, Lean evaluation under two seconds and recovery from external failure within five seconds. Complete ten consecutive rehearsals without critical errors, broken interactions or production writes.
 
-Invite one creator, two students and one technical reviewer to test without coaching. Record whether at least three understand the premise within 15 seconds and repair the sample failure within 90 seconds. Ask both students to explain the graduation blocker and the creator for one real example. Record observed outcomes only, without identifying information.
+Optional human validation uses one creator, two students and one technical reviewer when available. Do not contact participants without authorization or wait for responses to continue engineering. Record whether at least three understand the premise within 15 seconds and repair the sample failure within 90 seconds. Ask both students to explain the graduation blocker and the creator for one real example. Record observed outcomes only, without identifying information.
 
 The flagship replay must preserve independently purchased courses and remove Pro-only benefits. Show the proof boundary, switch to graduation and explain the proposed creator subscription. Keep a verified offline build for the final rehearsal.
