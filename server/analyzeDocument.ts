@@ -27,7 +27,7 @@ function facts(m:PolicyModel,w:number){
 export function explanationInput(question:string,m:PolicyModel,r:Receipt){
   const a=r.answer;
   return {question,claim:m.ask?statement(m,m.ask):null,terms:[...m.facts,...m.outcomes].map((text,i)=>[i+1,text]),
-    signedIds:"Negative numbers mean false.",given:m.given,
+    signedIds:"Negative numbers mean false.",given:m.given,measures:m.measures,
     rules:m.rules.map(({when,then,kind,quote},i)=>({id:i+1,when,then,kind,quote})),
     verdict:a.verdict,core:a.core,steps:a.steps,reachable:a.reachable,
     examples:a.examples.slice(0,6).map(w=>facts(m,w)),forYes:a.forYes,forNo:a.forNo};

@@ -8,6 +8,7 @@ import type {PolicyModel,Clause} from "../server/shared/policy.ts";
 import {checkPolicy} from "../server/reason.ts";
 import {certify} from "../server/certify.ts";
 import {certificate} from "../server/shared/certificate.ts";
+import {readProposal} from "../server/shared/translation.ts";
 import {inputs,rows,select,type Case} from "../scripts/independent.ts";
 
 test("independent evaluation omits labels, identifiers and categories, and never repeats a passage",()=>{
@@ -16,6 +17,50 @@ test("independent evaluation omits labels, identifiers and categories, and never
   expect(rows('0;"one; two";"three""four"\r\n1;"a\nb";end')).toEqual([["0","one; two",'three"four'],["1","a\nb","end"]]);
   expect(()=>select([row,row],1,1,1)).toThrow("Insufficient distinct");
 });
+
+const makeThresholds=(hi=18,value:number|null=null)=>{
+  const a="Customers aged 16 or over must be admitted.";
+  const b="Customers under "+hi+" must be refused admission.";
+  const input={pages:[{page:1,text:a+" "+b}],question:value===null?"":"I am "+value+". Will I be admitted?"};
+  const draft={facts:[{id:"adult",label:"Age is at least 16"},{id:"limit",label:"Age is at least "+hi}],
+    outcomes:[{id:"admit",label:"Admit the customer"}],
+    rules:[{kind:"rule",when:["adult"],then:"admit",page:1,quote:a},
+      {kind:"rule",when:["!limit"],then:"!admit",page:1,quote:b}],
+    given:[],ask:input.question?"admit":"",assumptions:[],unresolved:[],
+    measures:[{label:"Age in whole years",value,cuts:[{id:"adult",minimum:16},{id:"limit",minimum:hi}]}]};
+  return {input,draft};
+};
+
+test("age thresholds are ordered by arithmetic and checked for every whole value",async()=>{
+  const pair=await testPreview();
+  try{
+    const run=async(hi:number,value:number|null=null)=>{
+      const {input,draft}=makeThresholds(hi,value);
+      const model=readProposal(input,draft).model;
+      const native=await checkPolicy(model,join(pair.root,"builds",pair.version));
+      const result=await certify(native!);
+      expect(result?.proof?.names).toContain("everyValue1");
+      expect(await matchesReceipt(model,result!)).toBe(true);
+      expect(leanFile(result!)).toContain("by omega");
+      return result!;
+    };
+    const overlapping=await run(18);
+    expect(overlapping.answer.verdict).toBe("conflict");
+    expect(overlapping.proof!.names).toContain("conflictThroughoutRange");
+    const nonOverlapping=await run(14);
+    expect(nonOverlapping.answer.verdict).toBe("clear");
+    expect(nonOverlapping.proof!.names).toContain("compliantAtEveryValue");
+    expect((await run(18,19)).answer.verdict).toBe("yes");
+    expect((await run(18,15)).answer.verdict).toBe("no");
+    expect((await run(14,15)).answer.verdict).toBe("undetermined");
+    const {input,draft}=makeThresholds(18,19);
+    draft.measures[0].value=11;
+    expect(()=>readProposal(input,draft)).toThrow();
+    draft.measures[0].value=19;
+    draft.measures[0].cuts[0].minimum=99;
+    expect(()=>readProposal(input,draft)).toThrow();
+  }finally{await pair.stop();}
+},60000);
 
 const r=(when:number[],then:number,scope=false):Clause=>({kind:scope?"scope":"rule",page:1,quote:"untrusted #eval IO.println 42",when,then});
 const base:PolicyModel={facts:["Starting fact","Another fact"],outcomes:["Action","Consequence"],

@@ -32,6 +32,9 @@ test("one explicit, text-only translation with no tools or model-supplied verdic
     expect(forwarded.question).toBe(selected.question);
     expect(Object.values(forwarded.pages[0].lines)).toEqual(["A pass is required to enter.","Visitors without a pass must stay outside."]);
     expect(payload.text.format.schema.properties.verdict).toBeUndefined();
+    const cuts=payload.text.format.schema.properties.measures.items.properties.cuts.items;
+    expect(Object.keys(cuts.properties)).toEqual(cuts.required);
+    expect(cuts.properties.minimum.type).toBe("integer");
     const refs=new RegExp(payload.text.format.schema.properties.rules.items.properties.quote.pattern);
     expect(refs.test("1-3")).toBe(true);
     expect(refs.test("1. Text stitched from two places")).toBe(false);

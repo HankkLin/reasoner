@@ -94,6 +94,14 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     <div className="pa-between"><h2>What Lean proved</h2>
       <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
     <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {model.measures?.map((m,i)=><div className="pa-scale" key={i}>
+      <strong>Measure {i+1} · {m.label}</strong>
+      <div>{[0,...m.cuts.map(c=>c.minimum)].map((minimum,j)=>{
+        const upper=m.cuts[j]?.minimum;
+        const inRange=m.value!==null&&m.value>=minimum&&(!upper||m.value<upper);
+        return <span key={minimum} className={inRange?"pa-selected":""}>{upper?upper===minimum+1?minimum:minimum+"–"+(upper-1):minimum+"+"}{inRange?" · your case":""}</span>;
+      })}</div>
+    </div>)}
     {proof.statements.map((s,i)=><details key={s.name} data-proof={s.name}>
       <summary>{i+1}. {s.title}</summary>
       {s.goal!==undefined&&<p><strong>{statement(model,s.goal)}</strong></p>}

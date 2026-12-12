@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {limits,policyModel} from "./policy.ts";
+import {limits,policyModel,whole,type PolicyModel,type Clause} from "./policy.ts";
 
 export const payloadLimit=8*1024*1024;
 const literalName=z.string().regex(/^!?[A-Za-z][A-Za-z0-9_]{0,39}$/);
@@ -16,6 +16,8 @@ export const proposalSchema=z.strictObject({
   })).max(limits.rules),
   given:z.array(literalName).max(limits.symbols),
   ask:z.string().max(41),
+  measures:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),value:whole.nullable(),
+    cuts:z.array(z.strictObject({id:z.string(),minimum:whole.positive()})).min(1).max(8)})).max(4).optional(),
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
 export const selection=z.strictObject({
@@ -46,14 +48,41 @@ export function readProposal(input:Selection,value:unknown) {
   };
   if(!input.question&&(p.ask||p.given.length)) throw Error("A scan cannot assume the case to find.");
   if(!p.ask&&p.given.length)throw Error("Unscoped assumptions");
-  const rules=p.rules.map(r=>{
+  const rules:Clause[]=p.rules.map(r=>{
     const page=input.pages.find(s=>s.page===r.page);
     const quote=page&&quoteIn(page.text,r.quote);
     if(!quote)throw Error("Missing source quote");
     return {page:r.page,quote,kind:r.kind,when:r.when.map(number),then:number(r.then)};
   });
-  const model=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
-    given:p.given.map(number),ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved});
+  const given=p.given.map(number);
+  const numbersIn=(text:string)=>new Set((text.replace(/(\d),(?=\d{3}\b)/g,"$1").match(/\d+(?:\.\d+)?/g)??[]).map(Number));
+  const measures=p.measures?.map(({label,value,cuts})=>{
+    if(value!==null&&!numbersIn(input.question).has(value))throw Error("Missing user measurement");
+    const ordered=cuts.map(({id,minimum})=>{
+      const lit=number(id);
+      if(lit<1||lit>p.facts.length)throw Error("Measurement must be an external condition");
+      const source=rules.find(r=>{
+        if(r.kind!=="rule"||!r.when.some(n=>Math.abs(n)===lit))return false;
+        const digits=numbersIn(r.quote);
+        return digits.has(minimum)||digits.has(minimum-1);
+      });
+      if(!source)throw Error("Threshold lacks a cited bound");
+      const sign=value!==null&&value>=minimum?lit:-lit;
+      if(value!==null&&!given.includes(sign))given.push(sign);
+      return {id:lit,minimum,source};
+    }).sort((a,b)=>a.minimum-b.minimum);
+    for(let i=1;i<ordered.length;i++){
+      const cut=ordered[i],prev=ordered[i-1];
+      if(cut.minimum===prev.minimum)throw Error("Duplicate cutoff");
+      // Only an order relation derived here can constrain two thresholds.
+      if(p.rules.some(r=>r.kind==="scope"&&r.when.some(n=>ordered.some(t=>Math.abs(number(n))===t.id))&&
+        ordered.some(t=>Math.abs(number(r.then))===t.id)))throw Error("Duplicate or conflicting measurement scope");
+      rules.push({page:cut.source.page,quote:cut.source.quote,kind:"scope",when:[cut.id],then:prev.id});
+    }
+    return {label,value,cuts:ordered.map(({id,minimum})=>({id,minimum}))};
+  });
+  const model:PolicyModel=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
+    given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,...(measures?.length?{measures}:{})});
   const uncited=input.pages.filter(page=>!rules.some(r=>page.page===r.page)).map(p=>p.page);
   return {model,assumptions:p.assumptions,uncited};
 }

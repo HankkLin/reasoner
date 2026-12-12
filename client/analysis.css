@@ -103,6 +103,12 @@
   .pa-vocab{grid-template-columns:minmax(0,1fr)}
 }
 
+.pa-hypothesis input[type=number]{font:inherit;color:inherit;background:white;max-width:12em;border:1px solid #888e82;border-radius:8px;padding:9px}
+.pa-scale{margin:16px 0;font-size:15px}
+.pa-scale>div{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+.pa-scale span{flex:auto;text-align:center;padding:8px;background:#f3f1e9;border-radius:6px}
+.pa-scale .pa-selected{background:#16523e;color:#fff}
+
 .pa-proved>p{color:var(--muted);font-size:15px}
 .pa-proved h2{font-size:26px}
 .pa-proved details{border-top:1px solid var(--line);padding:13px 0}

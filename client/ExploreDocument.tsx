@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from "react";
-import type {Clause,PolicyModel} from "../server/shared/policy.ts";
+import {setQuantity,type Clause,type PolicyModel} from "../server/shared/policy.ts";
 import {Dialog,Icon} from "./Controls.tsx";
 
 type Pages={page:number;text:string}[];
@@ -29,21 +29,31 @@ export function SourceLink({pages,rule}:{pages?:Pages;rule:Clause}){
 }
 
 export function ChangeFacts({model,original,busy,apply}:{model:PolicyModel;original:PolicyModel;busy:boolean;apply:(m:PolicyModel)=>void}){
-  const [given,choose]=useState(model.given);
+  const [draft,change]=useState(model);
+  const {given}=draft;
+  const measured=new Set(draft.measures?.flatMap(m=>m.cuts.map(c=>c.id)));
   if(!model.facts.length)return null;
   const ordered=(ids:number[])=>[...ids].sort((a,b)=>Math.abs(a)-Math.abs(b));
-  const unchanged=ordered(given).join()===ordered(model.given).join();
+  const unchanged=ordered(given).join()===ordered(model.given).join()&&JSON.stringify(draft.measures)===JSON.stringify(model.measures);
   return <details className="pa-panel pa-hypothesis">
     <summary>What if? <span>Try a different situation</span></summary>
     <p>Change a condition and check the same rules again. Your original answer stays available. This runs locally at no extra cost.</p>
+    {draft.measures?.map((m,i)=><label key={m.label}>{m.label}
+      <input type="number" inputMode="numeric" min={0} max={1000000000} step={1} placeholder="Unspecified"
+        disabled={busy} value={m.value??""} onChange={event=>{
+          const raw=event.target.value,n=Number(raw);
+          if(raw===""||Number.isSafeInteger(n)&&n>=0&&n<=1e9)change(setQuantity(draft,i,raw===""?null:n));
+        }}/>
+    </label>)}
     {model.facts.map((label,index)=>{
       const i=index+1;
+      if(measured.has(i))return null;
       const value=given.includes(i)?"yes":given.includes(-i)?"no":"open";
       return <label key={i}>{label}
         <select aria-label={label} value={value} disabled={busy} onChange={event=>{
           const next=given.filter(x=>Math.abs(x)!==i),value=event.target.value;
           if(value!=="open")next.push(value==="yes"?i:-i);
-          choose(ordered(next));
+          change({...draft,given:ordered(next)});
         }}>
           <option value="open">Unspecified</option>
           <option value="yes">Yes</option>
@@ -51,7 +61,7 @@ export function ChangeFacts({model,original,busy,apply}:{model:PolicyModel;origi
         </select>
       </label>;
     })}
-    <button className="primary" disabled={busy||unchanged} onClick={()=>apply({...original,given})}>
+    <button className="primary" disabled={busy||unchanged} onClick={()=>apply({...original,given,measures:draft.measures})}>
       Check this change<Icon name="arrow"/></button>
   </details>;
 }

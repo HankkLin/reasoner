@@ -42,7 +42,7 @@ function choices(p:CheckerInput){
 
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
-export function certificate({input:p,answer:a}:Pick<Receipt,"input"|"answer">){
+export function certificate({input:p,answer:a,numeric}:Pick<Receipt,"input"|"answer"|"numeric">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
   const facts=nums(p.facts),all=nums(p.facts+p.outcomes),outcomes=all.slice(p.facts);
@@ -115,6 +115,61 @@ export function certificate({input:p,answer:a}:Pick<Receipt,"input"|"answer">){
         }
       }
       break;
+    }
+  }
+  if(numeric?.length){
+    const predicates=new Map<number,string>();
+    for(const [index,m] of numeric.entries()){
+      const name="x"+(index+1);
+      for(const c of m.cuts)predicates.set(c.id,quote(c.minimum+" ≤ "+name));
+      const boundaries=m.cuts.map(c=>c.minimum);
+      const intervals=boundaries.map((hi,i)=>i===0?name+" < "+hi:
+        quote(boundaries[i-1]+" ≤ "+name+" ∧ "+name+" < "+hi));
+      intervals.push(boundaries.at(-1)+" ≤ "+name);
+      add("everyValue"+(index+1),"The intervals cover every whole-number value for measure "+(index+1),
+        [" ("+name+" : Nat) :","    "+intervals.join(" ∨ ")+" := by omega"],[]);
+    }
+    // Specialize the proposition theorem to actual arithmetic comparisons.
+    // Each numerical premise and each monotonicity link must follow by omega.
+    const specialized=a.verdict==="clear"?"allCasesCovered":a.verdict==="conflict"?"incompatibleDuties":
+      a.verdict==="yes"||a.verdict==="no"?"derivedAnswer":"";
+    const target=statements.find(s=>s.name===specialized);
+    if(target){
+      const vars=a.verdict==="clear"?facts:all;
+      const names=numeric.map((_,i)=>"x"+(i+1));
+      const symbol=(lit:number)=>(lit<0?"¬ ":"")+(predicates.get(Math.abs(lit))??literal(Math.abs(lit)));
+      const term=(r:Rule)=>[...r.when,r.then].map(symbol).join(" → ");
+      const bounds:string[]=[];
+      const band:string[]=[];
+      for(const [i,m] of numeric.entries()){
+        const x=names[i];
+        const low=Math.max(0,...m.cuts.filter(c=>target.values.includes(c.id)).map(c=>c.minimum));
+        const high=Math.min(Infinity,...m.cuts.filter(c=>target.values.includes(-c.id)).map(c=>c.minimum));
+        if(low>=high)throw Error("Empty interval");
+        if(low)bounds.push("    (lower"+i+" : "+low+" ≤ "+x+")");
+        if(isFinite(high))bounds.push("    (upper"+i+" : "+x+" < "+high+")");
+        band.push("measure "+(i+1)+" "+(isFinite(high)?low+"–"+(high-1):low+" or above"));
+      }
+      const binders=vars.filter(i=>!predicates.has(i));
+      const signature=[" ("+names.join(" ")+" : Nat)"+args(binders),...bounds];
+      const values=vars.map(symbol);
+      for(const [i,v] of target.values.entries()){
+        if(predicates.has(Math.abs(v)))values.push("(by omega)");
+        else{signature.push("    (given"+i+" : "+symbol(v)+")");values.push("given"+i);}
+      }
+      for(const id of (a.verdict==="clear"?scope.map(r=>r.id):target.rules)){
+        const r=p.rules[id-1];
+        if(r.scope&&r.then>0&&predicates.has(r.then)&&r.when.length===1&&predicates.has(r.when[0]))
+          values.push("(by intro h; omega)");
+        else{signature.push("    (rule"+id+" : "+term(r)+")");values.push("rule"+id);}
+      }
+      const goal=a.verdict==="clear"?"∃ "+outcomes.map(literal).join(" ")+" : Prop, "+conjunction(duties.map(term)):
+        target.goal?symbol(target.goal):"False";
+      const label=a.verdict==="clear"?"compliantAtEveryValue":a.verdict==="conflict"?"conflictThroughoutRange":"answerThroughoutRange";
+      const title=a.verdict==="clear"?"A compliant outcome exists":a.verdict==="conflict"?"The conflict holds":"The answer holds";
+      add(label,title+" throughout the range for "+band.join(", "),
+        [...signature,"    : "+goal+" := by","  exact "+specialized+" "+values.join(" ")],
+        p.rules,target.values,target.goal);
     }
   }
   lines.push("","end DocumentProof","");
