@@ -1,5 +1,7 @@
+import type { PracticeCase } from "./practice.ts";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Interpretation } from "../server/language.ts";
+import { examples } from "./examples.ts";
 import { Dialog, DialogTrigger } from "./Controls.tsx";
 import { post } from "./api.ts";
 import { guidance, reviewValues, wording, type Input } from "./sentences.ts";
@@ -7,8 +9,8 @@ import "./sentence.css";
 
 type Preview=Exclude<ReturnType<typeof reviewValues>,string>;
 
-function ReadValues({plan,close,apply}:{plan:Input;close:()=>void;apply:(input:Input)=>void}) {
-  const [text,write]=useState(()=>wording(plan));
+function ReadValues({plan,practice,close,apply}:{plan:Input;practice?:PracticeCase;close:()=>void;apply:(input:Input)=>void}) {
+  const [text,write]=useState(()=>practice?.text ?? wording(plan));
   const [reading,setReading]=useState(false);
   const [preview,show]=useState<Preview>();
   const [issue,warn]=useState("");
@@ -60,7 +62,9 @@ function ReadValues({plan,close,apply}:{plan:Input;close:()=>void;apply:(input:I
   }
   return <Dialog title="Use a sentence" close={close}>
     <div className="sentence">
-      <p id={help}>Edit the example below. {guidance[plan.domain]}</p>
+      <p id={help}>{practice
+        ? <strong data-practice>Practice {practice.number} · {examples[plan.domain].name}</strong>
+        : "Edit the example below."} {guidance[plan.domain]}</p>
       <label>Your wording<textarea ref={field} rows={3} value={text} aria-describedby={help} aria-invalid={tooLong}
         spellCheck={false} autoComplete="off" onChange={e=>edit(e.target.value)}/></label>
       {problem && <p ref={note} tabIndex={-1} role="alert">{problem}</p>}
@@ -71,6 +75,7 @@ function ReadValues({plan,close,apply}:{plan:Input;close:()=>void;apply:(input:I
           <dd>{before!==value ? <><span>From {before}</span> <strong>to {value}</strong></> : value}</dd>
         </div>)}</dl>
       </> : !problem && <p className="caption" role="status">{reading ? "Reading this example…" :
+        practice ? "Review before applying. Cancel opens the original example." :
         "The local checker reads this format only. Nothing changes until you confirm."}</p>}
       <div className="actions">
         {preview
@@ -82,10 +87,23 @@ function ReadValues({plan,close,apply}:{plan:Input;close:()=>void;apply:(input:I
   </Dialog>;
 }
 
-export function Sentence({plan,disabled,apply}:{plan:Input;disabled?:boolean;apply:(next:Input)=>void}) {
+export function Sentence({plan,disabled,practice,apply}:{
+  plan:Input;disabled?:boolean;practice?:PracticeCase & {finish:()=>void};apply:(next:Input)=>void
+}) {
   const [open,toggle]=useState(false);
+  const opener=useRef<HTMLButtonElement>(null);
+  function dismiss() {
+    toggle(false);
+    practice?.finish();
+    // The first dialog opened from a link has no previous button to return to.
+    if(practice) requestAnimationFrame(()=>opener.current?.focus());
+  }
   return <>
-    <DialogTrigger className="sentence-button" disabled={disabled} onClick={()=>toggle(true)}>Use a sentence</DialogTrigger>
-    {open && <ReadValues plan={plan} close={()=>toggle(false)} apply={next=>{toggle(false);apply(next)}}/>}
+    <DialogTrigger ref={opener} className="sentence-button" disabled={disabled} onClick={()=>toggle(true)}>Use a sentence</DialogTrigger>
+    {(open || practice) && <ReadValues plan={plan} practice={practice} close={dismiss} apply={next=>{
+      toggle(false);
+      practice?.finish();
+      apply(next);
+    }}/>}
   </>;
 }

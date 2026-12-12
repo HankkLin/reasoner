@@ -1,3 +1,4 @@
+import type { PracticeCase } from "./practice.ts";
 import { useId, useState, type FormEvent } from "react";
 import type { DegreePlan, DegreeResult, Requirement } from "../server/graduation.ts";
 import { Dialog, DialogTrigger, Icon, Mark, Interrupted } from "./Controls.tsx";
@@ -103,8 +104,8 @@ function Schedule({ result, plan, compare }: { result: DegreeResult; plan: Degre
   </section>;
 }
 
-export function Graduation() {
-  const {current, result, error, update, reset, canUndo, undo, retry, answerRef} = useScenario<DegreePlan, DegreeResult>(initial);
+export function Graduation({practice}:{practice?:PracticeCase}) {
+  const {current, result, error, update, reset, canUndo, undo, retry, answerRef, prompt} = useScenario<DegreePlan, DegreeResult>(initial,practice);
   const [editing, setEditing] = useState<string>();
   const [comparing, setComparing] = useState(false);
   const { rules, facts } = current;
@@ -113,10 +114,10 @@ export function Graduation() {
     <div className="stage-heading planner-heading">
       <div>
         <span className="eyebrow"><span className="number">02</span>Graduation · Local example</span>
-        <h1>Can I graduate by {deadline(rules.target)}?</h1>
+        <h1>{prompt ? "When can I graduate?" : `Can I graduate by ${deadline(rules.target)}?`}</h1>
       </div>
       <div className="actions">
-        <Sentence plan={current} apply={next=>{
+        <Sentence plan={current} practice={prompt} apply={next=>{
           if(next.domain!=="graduation") return;
           update(next);
           requestAnimationFrame(()=>answerRef.current?.focus());
@@ -125,7 +126,7 @@ export function Graduation() {
         <button className="secondary" onClick={reset}><Icon name="reset" size={16}/>Reset</button>
       </div>
     </div>
-    <div className="planner">
+    <div className="planner" hidden={!!prompt}>
       <section className="workspace planning">
         <div className="plan-controls">
           <label>Target term<select value={rules.target} onChange={e =>

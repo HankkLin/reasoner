@@ -70,6 +70,12 @@ Keep the question and selection within 1,200 characters, including every relevan
 
 These additions are on develop. The m14 release and its pitch work with the original short rule.
 
+### Open a practice case on develop
+
+Open a new tab with `#practice-01` at the end of the develop preview address, or open `Asterisk.html#practice-01` in the offline copy. This loads the Workshop proposal above. Try `#practice-03` for a refund exception, `#practice-08` to change a graduation target or `#practice-12` to split a bill.
+
+Cases 01 to 20 supply editable examples. Asterisk reads only the case number when the page loads. Edits stay in this tab and reloading starts the case again. Check the draft and choose **Review rule** or **Review values**. Confirm the details yourself. Closing a sentence without applying it leaves the original example in place.
+
 ### Compare graduation dates on develop
 
 For a conflicting plan choose **Compare schedules**. Each row tests a different course as already completed or a higher course limit, until all remaining courses fit within the limit. The planner reruns its exact search for each row. The option selected first is a hypothetical change, with no access to student records. Choose **Try in plan** to see the schedule, or close the dialog to leave the draft untouched. **Undo** restores the prior inputs. If availability is missing, supply it before comparing dates.

@@ -1,3 +1,4 @@
+import type { PracticeCase } from "./practice.ts";
 import { useState } from "react";
 import { useDraft, useEditedExamples } from "./Drafts.tsx";
 import { Artwork } from "./Artwork.tsx";
@@ -30,8 +31,8 @@ export function Gallery({ choose, editedRule }: { choose: (id: Scenario) => void
   </>;
 }
 
-export function ScenarioView({ id, draft, edit, reset, excerpt }: {
-  id: Scenario; draft: string; excerpt?:Excerpt; edit: (s: string, source?:Excerpt) => void; reset: () => void
+export function ScenarioView({ id, draft, edit, reset, excerpt, practice }: {
+  id: Scenario; practice?:PracticeCase; draft: string; excerpt?:Excerpt; edit: (s: string, source?:Excerpt) => void; reset: () => void
 }) {
   const current = examples[id];
   const [show, setShow] = useState<"why" | "guide" | "document">();
@@ -39,8 +40,8 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   const [mapping, save] = useDraft("membership","purchases");
   const [previous,backup]=useState<{text:string;source?:Excerpt;mapping?:MappingDraft}>();
   const tooLong=draft.length>1200;
-  if (id === "graduation") return <Graduation/>;
-  if (id !== "membership") return <CaseReview id={id}/>;
+  if (id === "graduation") return <Graduation practice={practice}/>;
+  if (id !== "membership") return <CaseReview id={id} practice={practice}/>;
   const custom=!!excerpt || draft!==current.rule;
   const replacing=!!(excerpt || mapping || (custom && draft.trim()));
 
@@ -72,7 +73,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   return <>
     <div className="topic">
       <span className="eyebrow"><span className="number">0{ids.indexOf(id) + 1}</span>{current.name}</span>
-      <span>{current.source} · Local example</span>
+      <span>{current.source} · {practice ? <strong data-practice>Practice {practice.number}</strong> : "Local example"}</span>
     </div>
     <section className="intro">
       <div>

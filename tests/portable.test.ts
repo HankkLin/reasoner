@@ -58,7 +58,7 @@ test("one movable HTML file carries its notices, exact version and script policy
   expect(Buffer.byteLength(html)).toBeLessThan(6*1024*1024);
 });
 
-async function withoutServer(width:number, run:(page:Page, workers:string[])=>Promise<void>) {
+async function withoutServer(width:number, run:(page:Page, workers:string[])=>Promise<void>,fragment="") {
   const browser=await openBrowser();
   try {
     const page=await browser.newPage({
@@ -77,7 +77,7 @@ async function withoutServer(width:number, run:(page:Page, workers:string[])=>Pr
     await run(page,workers);
     expect(requests).toEqual([]);
     expect(errors).toEqual([]);
-    expect(page.url()).toBe(url);
+    expect(page.url()).toBe(url+fragment);
   } finally {await browser.close();}
 }
 
@@ -194,4 +194,23 @@ test("the offline copy recalculates and reverses all six other examples",async()
       await see(verdict).toHaveText("Conflict");
     }
   });
+});
+
+test("a fresh offline practice link opens only its editable draft and keeps confirmation explicit",async()=>{
+  await withoutServer(390,async page=>{
+    await page.goto(url+"#practice-18");
+    const field=page.getByRole("textbox",{name:"Your wording"});
+    await see(field).toHaveValue(/2027-02-29/,{timeout:1400});
+    await button(page,"Review values").click();
+    await see(page.getByRole("alert")).toContainText("Use real dates");
+    await see(button(page,"Use these values")).toHaveCount(0);
+    await field.fill("Purchased 2028-02-29. Delivered 2028-03-03. Allow refunds within 14 days of delivery.");
+    await button(page,"Review values").click();
+    await button(page,"Use these values").click();
+    await see(page.locator("[data-verdict]")).toHaveText("Possible");
+    await see(page.locator("[data-result]")).toHaveText("Deadlines match");
+    await button(page,"Undo").click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await see(page.locator("[data-practice]")).toHaveCount(0);
+  },"#practice-18");
 });

@@ -12,7 +12,7 @@ export async function runGates(target:string, root:string, id:string) {
   const extensions = [
     "inputs", "document", "question-document", "partial", "follow", "receipts", "comparison", "combinations", "interpretation", "feedback",
     "preview", "questions", "creator", "requirements", "answers", "alternatives", "sentences", "wording",
-    "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds", "portable"
+    "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds", "portable", "practice"
   ];
   const suites = ["environment", ...Array.from({ length: n }, (_, i) => "m" + String(i + 1).padStart(2, "0")),
     ...(n === 14 ? extensions : [])]

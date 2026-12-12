@@ -1,3 +1,4 @@
+import type { PracticeCase } from "./practice.ts";
 import { useState, type FormEvent } from "react";
 import type { GalleryResult, Illustration } from "../server/gallery.ts";
 import { Dialog, DialogTrigger, Icon, Mark, Interrupted } from "./Controls.tsx";
@@ -116,8 +117,8 @@ function Outcome({result, change}:{result:GalleryResult; change:(input:Illustrat
   </section>;
 }
 
-export function CaseReview({id}:{id:Id}) {
-  const {current,result,error,update,reset,undo,canUndo,retry,answerRef:output} = useScenario<Illustration,GalleryResult>(initial[id]);
+export function CaseReview({id,practice}:{id:Id;practice?:PracticeCase}) {
+  const {current,result,error,update,reset,undo,canUndo,retry,answerRef:output,prompt} = useScenario<Illustration,GalleryResult>(initial[id],practice);
   const [draft, store] = useDraft(id,"fields");
   const dirty=!!draft;
   function remember(e:FormEvent<HTMLFormElement>) {
@@ -146,12 +147,12 @@ export function CaseReview({id}:{id:Id}) {
         <h1>{examples[id].title}</h1>
       </div>
       <div className="actions">
-        <Sentence plan={current} disabled={dirty} apply={next=>{if(next.domain===id)change(next)}}/>
+        <Sentence plan={current} practice={prompt} disabled={dirty} apply={next=>{if(next.domain===id)change(next)}}/>
         <button disabled={!dirty && !canUndo} onClick={()=>apply(dirty ? ()=>{} : undo)}>Undo</button>
         <button className="secondary" onClick={()=>apply(reset)}><Icon name="reset" size={16}/>Reset</button>
       </div>
     </div>
-    <div className="planner case-grid">
+    <div className="planner case-grid" hidden={!!prompt}>
       <form className="workspace facts" key={generation} onChange={remember} onSubmit={submit}>
         <p>{condition[id]}</p>
         <div className="case-fields"><Fields plan={current} draft={draft}/></div>

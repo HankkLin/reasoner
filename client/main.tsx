@@ -7,6 +7,7 @@ import type { Excerpt } from "./document.ts";
 import { Drafts } from "./Drafts.tsx";
 import { Feedback } from "./Feedback.tsx";
 import { examples, type Scenario } from "./examples.ts";
+import { practiceFromHash } from "./practice.ts";
 import { Gallery, ScenarioView } from "./Scenario.tsx";
 import "./controls.css";
 import "./style.css";
@@ -40,17 +41,23 @@ function FileInfo() {
 }
 
 function App() {
-  const [id, setId] = useState<Scenario>("membership");
+  const [practice,setPractice]=useState(()=>practiceFromHash(window.location.hash));
+  const [id, setId] = useState<Scenario>(practice?.domain ?? "membership");
   const [gallery, showGallery] = useState(false);
-  const [drafts, setDrafts] = useState<Partial<Record<Scenario, { text:string; excerpt?:Excerpt }>>>({});
+  const [drafts, setDrafts] = useState<Partial<Record<Scenario, { text:string; excerpt?:Excerpt }>>>(()=>
+    practice?.domain==="membership" ? {membership:{text:practice.text}} : {});
   const main = useRef<HTMLElement>(null);
   function navigate(next?: Scenario) {
+    setPractice(undefined);
     if (next) setId(next);
     showGallery(!next);
     main.current?.focus();
     window.scrollTo(0, 0);
   }
-  const edit = (text: string, excerpt?:Excerpt) => setDrafts(old => ({ ...old, [id]: {text,excerpt} }));
+  function edit(text:string,excerpt?:Excerpt) {
+    setPractice(undefined);
+    setDrafts(old => ({ ...old, [id]: {text,excerpt} }));
+  }
   return <Drafts>
     <a className="skip" href="#review" tabIndex={0}>Skip to example</a>
     <header className="masthead">
@@ -66,10 +73,11 @@ function App() {
       </div>
     </header>
     <main className="wrap" tabIndex={-1} ref={main} id="review">
+      {practice===null && <p className="practice-alert" role="status">This practice case is unavailable. The standard membership example is open.</p>}
       {gallery && <Gallery choose={navigate} editedRule={!!drafts.membership &&
         (!!drafts.membership.excerpt || drafts.membership.text!==examples.membership.rule)} />}
       <div hidden={gallery}>
-        <ScenarioView key={id} id={id} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
+        <ScenarioView key={id} id={id} practice={practice ?? undefined} draft={drafts[id]?.text ?? examples[id].rule} excerpt={drafts[id]?.excerpt}
           edit={edit} reset={() => edit(examples[id].rule)} />
       </div>
     </main>
