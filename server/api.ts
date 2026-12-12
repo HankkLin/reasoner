@@ -4,6 +4,7 @@ import { analyzeMembership, repair } from "./membership.ts";
 import { parseRule } from "./language.ts";
 import { whopRoute } from "./whop.ts";
 import { analyzeDegree } from "./graduation.ts";
+import { analyzeGallery } from "./gallery.ts";
 
 export interface Environment {
   version: string;
@@ -22,6 +23,8 @@ export async function handle(request: Request, env: Environment): Promise<Respon
   if (request.method === "POST" && (pathname === "/api/analyze" || pathname === "/api/repair")) {
     const data = await request.json().catch(() => null);
     if (pathname === "/api/analyze" && data?.domain === "graduation") return Response.json(analyzeDegree(data));
+    if (pathname === "/api/analyze" && ["string","bilt","peri","netlify","vert"].includes(data?.domain))
+      return Response.json(analyzeGallery(data));
     const result = pathname === "/api/repair" ? await repair(data, env.releaseDir)
       : await analyzeMembership(data, env.releaseDir);
     return Response.json(result);
