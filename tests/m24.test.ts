@@ -42,6 +42,11 @@ test("a condition that settles a decision is distinct from an approval requireme
       await see(p.locator("[data-logic-verdict]")).toHaveText(complete?"It depends":"Not determined");
       await see(p.locator(".pa-citations blockquote")).toHaveText(quote);
       await see(p.getByRole("button",{name:"Ask another question"})).toBeInViewport();
+      await p.locator(".reader-logic > summary").click();
+      const reasoning=p.locator("[data-reasoning-chain]");
+      await see(reasoning).toContainText(complete?/with.*approval.*without/is:/cannot.*settle|does not establish|both outcomes/i);
+      await see(reasoning.locator('[data-kind="gap"]')).toHaveCount(complete?0:1);
+      if(!complete)await see(reasoning).toContainText(/approval is required.*does not guarantee/i);
       await click("Ask another question");
     }
   }finally{await browser.close();await pair.stop();}
@@ -93,6 +98,16 @@ test("one page accepts a question before upload, with a single verdict and a rev
       if(width===390)await see(p.locator(".pa-citations blockquote")).toBeHidden();
       else await see(p.locator(".pa-citations blockquote")).toBeVisible();
       await scan(p,"answer and source");await layout(p,"answer and source");
+      const logic=p.locator(".reader-logic > summary");
+      const chain=p.locator("[data-reasoning-chain]");
+      await see(chain).toBeHidden();
+      await logic.press("Enter");
+      await see(chain).toBeVisible();
+      await see(chain).not.toContainText(/Not true:|Step 1 of 1|Logic replay/);
+      await see(chain).toContainText(/four nights/i);
+      await see(chain).toContainText(/three consecutive nights|3 nights/i);
+      await see(p.locator(".pa-proved")).toBeHidden();
+      await layout(p,"expanded chain");await scan(p,"expanded chain");
       await button("Ask another question").click();
       await see(q).toBeFocused();await see(q).toHaveValue("");
       await see(p.locator("[data-pages]")).toContainText("guest-rules.txt");
@@ -162,7 +177,7 @@ test("topic switching, proof downloads, source context and cached rescans stay a
     await see(sourceLink).toBeFocused();
     const code=p.locator(".pa-technical");
     await see(code).not.toHaveAttribute("open","");
-    await code.locator("summary").click();
+    await code.locator(":scope > summary").click();
     await see(code).toContainText("Technical details");
     const download=p.waitForEvent("download");
     await button("Download Lean file").click();
@@ -255,6 +270,8 @@ test("a hypothetical single-choice limit stays separate from the actual verdict,
     await see(p.locator("[data-joint-choice]")).toContainText("hypothetical");
     await see(p.locator(".pa-citations blockquote")).toHaveCount(2);
     await p.locator(".reader-logic > summary").click();
+    await see(p.locator("[data-proof=ifExclusive1And2]")).toBeHidden();
+    await p.locator(".pa-technical > summary").click();
     await see(p.locator("[data-proof=ifExclusive1And2]")).toBeVisible();
     await scan(p,"hypothetical limit");await layout(p,"hypothetical limit");
   }finally{await browser.close();await pair.stop();}

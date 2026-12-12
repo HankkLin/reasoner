@@ -156,7 +156,6 @@ main#review.reader-shell, .reader-footer {
 .reader-details > details[open] > summary::after { transform:rotate(225deg); margin-top:4px }
 .reader-details > details > summary:hover { color:var(--accent) }
 .reader .reader-details > details > summary span { margin:0; font-size:13px; color:var(--muted) }
-.reader-details .pa-replay { grid-template-columns:minmax(0,1fr) }
 .reader-details .pa-count { color:var(--muted); margin-top:0 }
 .reader-details :is(.pa-review article, .pa-panel) { min-width:0 }
 .reader-details .pa-panel { padding:14px; border-radius:10px }

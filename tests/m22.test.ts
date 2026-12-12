@@ -54,9 +54,15 @@ test("offline display control uses a native receipt for deduplicated evidence, w
     await see(p.getByText(/Partial reading/)).toBeVisible();
     await see(p.locator("[data-explanation]")).toHaveCount(0);
     await see(p.locator(".pa-citations blockquote")).toContainText(quoted);
+    const reasoning=p.locator(".reader-logic");
+    await see(reasoning.locator("[data-changed]").first()).toBeVisible();
+    await see(reasoning.locator("[data-kind=gap]")).toContainText(/both outcomes/i);
     expect(local).toEqual(["hypothetical"]);
     await button("Restore original answer").first().click();
     await see(verdict).toHaveText("No");
+    await see(reasoning.locator("[data-changed], [data-kind=gap]")).toHaveCount(0);
+    await see(reasoning.locator("[data-reasoning-chain]")).toBeVisible();
+    expect(analyses).toBe(1);
     await scan(p,"answer with local tools");await layout(p,"answer with local tools");
     await button("Back").click();
     await button("Analyze").click();
@@ -477,3 +483,68 @@ test("a what-happens question gets every forced consequence and keeps optional o
     expect(await matchesReceipt(data.model,data.receipt)).toBe(true);
   }finally{await pair.stop();}
 },30000);
+
+test("deduction citations select the exact passage and return mobile focus to their own step",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const change="§8. Changing plans ends Pro and keeps registration active.";
+    const benefit="§11. If Pro ends and registration stays active, Chat remains available.";
+    const text=[change,benefit,change].join("\n\n");
+    const rule=(when:number[],then:number,quote:string)=>({kind:"rule" as const,when,then,page:1,quote});
+    const model={facts:["I change plans"],outcomes:["Pro ends","Registration stays active","Chat remains available"],
+      rules:[rule([1],2,change),rule([1],3,change),rule([2,3],4,benefit)],given:[1],ask:4,unresolved:[]};
+    const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+    expect(receipt?.answer.verdict).toBe("yes");
+    const p=await browser.newPage({viewport:{width:1280,height:840},reducedMotion:"reduce"});
+    p.setDefaultTimeout(3000);
+    let requests=0;
+    await p.route("**/api/analyze-document",route=>{
+      requests++;
+      return route.fulfill({json:{model,receipt,explanation:{text:"Chat remains available after the change.",sources:[3,1,2]},
+        assumptions:[],uncited:[],usage:[]}});
+    });
+    await p.goto(pair.url+"/#analyze");
+    const button=(name:string)=>p.getByRole("button",{name,exact:true});
+    await button("Paste text").click();
+    await p.getByLabel("Document text").fill(text);
+    await p.getByLabel("Your question").fill("Do I keep Chat if I change plans?");
+    await button("Analyze").click();
+    await p.locator(".reader-logic > summary").click();
+    const panel=p.locator(".pa-citations");
+    const source=panel.locator("blockquote:visible");
+    const citation=(section:number)=>p.getByRole("button",{name:"View source · §"+section+" · Page 1",exact:true}).first();
+    await see(panel.locator("blockquote")).toHaveCount(2);
+    await see(source).toHaveText(benefit);
+    await see(panel).toHaveCSS("position","sticky");
+    await citation(8).press("Enter");
+    await see(source).toHaveText(change);
+    await see(source).toBeInViewport();
+    await see(p.getByRole("dialog")).toHaveCount(0);
+    await button("Next passage").click();
+    await see(source).toHaveText(benefit);
+    await p.setViewportSize({width:1280,height:380});
+    await see(panel).not.toHaveCSS("position","sticky");
+    for(const width of [768,390,320]){
+      await p.setViewportSize({width,height:780});
+      await citation(8).click();
+      if(width>760)await see(source).toHaveText(change);
+      else {
+        const sheet=p.getByRole("dialog");
+        await see(sheet.locator("mark")).toHaveText(change);
+        await see(sheet).toContainText("more than once");
+        await see(sheet).not.toContainText(benefit);
+        if(width===320)await scan(p,"source sheet on a small screen");
+        await p.keyboard.press("Escape");
+        await see(citation(8)).toBeFocused();
+        await see(citation(8)).toBeInViewport();
+        await citation(11).press("Enter");
+        await see(sheet.locator("mark")).toHaveText(benefit);
+        await sheet.getByRole("button",{name:"Back",exact:true}).click();
+        await see(citation(11)).toBeFocused();
+      }
+      await layout(p,"reader citations at "+width);
+    }
+    await scan(p,"expanded reasoning");
+    expect(requests).toBe(1);
+  }finally{await browser.close();await pair.stop();}
+},60000);

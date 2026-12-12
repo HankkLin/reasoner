@@ -1,0 +1,64 @@
+.reasoning {
+  --rail: 26px;
+  --indent: 42px;
+  line-height: 1.5;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.reason-chain { list-style: none; margin: 10px 0 0; padding: 0 }
+.reason-chain > li {
+  position: relative;
+  padding: 0 0 22px var(--indent);
+  min-height: var(--rail);
+}
+.reason-chain > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--rail)/2);
+  top: calc(var(--rail) + 4px);
+  bottom: 4px;
+  border-left: 1px solid #c9cbc2;
+}
+.reason-chain > li[data-kind=gap]::before { border: 0 }
+.reason-marker {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--rail);
+  height: var(--rail);
+  border: 1px solid #b4b8ac;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+}
+.reason-chain [data-kind=conclusion] { padding-bottom: 12px }
+.reason-chain [data-kind=conclusion] .reason-marker { border: 0; color: var(--accent) }
+.reason-chain [data-changed] .reason-marker { border-color: var(--accent); color: var(--accent) }
+.reason-changed { margin-left: 10px; font-size: 13px; font-weight: 600; color: var(--accent) }
+.reason-chain strong, .reasoning [data-observations] strong { font-size: 17px; letter-spacing: -.02em; font-weight: 600 }
+.pa .reasoning p { margin: 5px 0 0 }
+.reason-chain p { color: #464a42 }
+.reason-chain [data-kind=conclusion] p { color: var(--ink) }
+.reason-cites { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px }
+.reader-details .reason-cites { justify-content: end }
+.reason-origin, .reason-checked { display: flex; align-items: center; gap: 5px; font-size: 14px; margin-top: 6px; color: var(--muted) }
+.reason-checked { color: var(--green) }
+.reason-comparison { display: grid; width: fit-content; gap: 4px; margin-top: 6px; font-variant-numeric: tabular-nums }
+.reason-comparison span:last-child { border-top: 1px solid var(--line); margin-top: 3px; padding-top: 7px; font-weight: 600 }
+.reasoning table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; margin: 10px 0; font-size: 15px }
+.reasoning th, .reasoning td { padding: 10px 0; border-bottom: 1px solid var(--line); vertical-align: baseline }
+.reasoning th:first-child { width: 58%; padding-right: 12px }
+.reasoning tbody th { font-weight: 400 }
+.reasoning td .step-citation { vertical-align: middle }
+.reasoning [data-observations] { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 16px }
+@media(max-width: 480px){
+  .reasoning { --rail: 23px; --indent: 34px }
+  .reasoning th:first-child { width: 55% }
+  .reasoning table { font-size: 14px }
+}
+@media(forced-colors:active){
+  .reason-chain > li::before, .reason-marker { border-color: CanvasText }
+}

@@ -108,7 +108,9 @@ test("upload an unfamiliar text file, review the relationships, then ask and che
     expect(sent).toHaveLength(0);
     await click("Confirm and check");
     await see(p.locator("[data-logic-verdict]")).toHaveText("Yes");
-    await see(p.locator("[data-logic-list] button")).toHaveCount(2);
+    const chain=p.locator("[data-reasoning-chain]");
+    await see(chain).toContainText(/permit.*exhibit.*badge/is);
+    await see(chain.locator("[data-step-citation]")).toHaveCount(2);
     await click("Edit rules");
     await see(p.locator("[data-logic-verdict]")).toHaveCount(0);
     await p.getByRole("button",{name:"Delete rule 2"}).click();

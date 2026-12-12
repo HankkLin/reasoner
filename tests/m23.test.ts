@@ -382,3 +382,56 @@ test("an action can happen voluntarily but a requirement conflicts with a prohib
     expect(conflict.answer.core).toEqual([1,2]);
   }finally{await pair.stop()}
 },30000);
+
+test("the reasoning chain compares a stay only to a matching, cited night limit",async()=>{
+  const {quantityReasoning}=await import("../client/quantityReasoning.ts");
+  const {setQuantity}=await import("../server/shared/policy.ts");
+  const pair=await testPreview();
+  try{
+    async function explain(model:PolicyModel){
+      const receipt=await checkPolicy(model,join(pair.root,"builds",pair.version));
+      expect(receipt).toBeTruthy();
+      return quantityReasoning(model,receipt!);
+    }
+    const maple="No guest may stay more than three consecutive nights, even with written approval.";
+    const plain:PolicyModel={facts:["Your guest would stay four nights."],outcomes:["This stay is allowed"],
+      rules:[{kind:"rule",page:1,quote:maple,when:[1],then:-2}],given:[1],ask:2,unresolved:[]};
+    const four=await explain(plain);
+    expect(four?.steps.map(s=>s.kind)).toEqual(["fact","rule","exception","comparison"]);
+    expect(four?.steps[2].body).toMatch(/written approval/i);
+    expect(four?.steps.slice(1).map(s=>s.ids)).toEqual([[1],[1],[1]]);
+    expect(four?.steps.at(-1)?.calculation).toEqual(["4 nights requested","3 nights at most","1 night over the limit"]);
+    expect(four?.conclusion).toContain("even with written approval");
+    const measured:PolicyModel={...plain,facts:["At least four consecutive nights"],
+      measures:[{label:"Consecutive nights",value:4,cuts:[{id:1,minimum:4}]}]};
+    expect(await explain(measured)).toEqual(four);
+    expect(await explain(setQuantity(measured,0,3))).toBeUndefined();
+    expect(await explain({...measured,facts:["Fewer than four consecutive nights"]})).toBeUndefined();
+    expect(await explain({...measured,facts:["At least four days"]})).toBeUndefined();
+
+    const weekly:PolicyModel={...plain,
+      facts:["The proposed guest stay includes at least three nights in one policy week"],
+      outcomes:["The guest may stay the proposed four consecutive nights in the same week"],
+      measures:[{label:"Proposed overnight stay length within one Sunday-through-Saturday week (nights)",
+        value:4,cuts:[{id:1,minimum:3}]}],
+      rules:[{...plain.rules[0],page:15,
+        quote:"Overnight guests may stay a maximum of two nights per week (Sunday through Saturday)."}]};
+    const week=await explain(weekly);
+    expect(week?.steps[1].body).toMatch(/Sunday through Saturday/);
+    expect(week?.steps.at(-1)?.calculation).toEqual(["4 nights requested","2 nights at most","2 nights over the limit"]);
+    expect(week?.steps.some(s=>s.kind==="exception")).toBe(false);
+    for(const count of [1,2])expect(await explain(setQuantity(weekly,0,count))).toBeUndefined();
+    expect((await explain(setQuantity(measured,0,6)))?.steps.at(-1)?.calculation?.[2]).toBe("3 nights over the limit");
+    expect(await explain({...weekly,outcomes:["The guest may stay the proposed two consecutive nights in the same week"]})).toBeUndefined();
+
+    for(const quote of [
+      maple.replace("nights","days"),maple.replace("even with","unless there is"),
+      "Guests may stay at least three consecutive nights.",
+      "Guests may stay up to two nights per week unless approved."
+    ])expect(await explain({...plain,rules:[{...plain.rules[0],quote}]})).toBeUndefined();
+    expect(await explain({...weekly,measures:[{label:"Consecutive nights",value:4,cuts:[{id:1,minimum:3}]}]})).toBeUndefined();
+    expect(await explain({...weekly,measures:[{...weekly.measures![0],cuts:[{id:1,minimum:4}]}]})).toBeUndefined();
+    expect(await explain({...plain,ask:-2})).toBeUndefined();
+    expect(await explain({...plain,facts:["Your stay is at least four nights."]})).toBeUndefined();
+  }finally{await pair.stop();}
+},30000);

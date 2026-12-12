@@ -3,6 +3,7 @@ import {setQuantity,type Clause,type PolicyModel} from "../server/shared/policy.
 import {Dialog,DialogTrigger,Icon} from "./Controls.tsx";
 
 type Pages={page:number;text:string}[];
+type Citation={pages?:Pages;rule:Pick<Clause,"page"|"quote">};
 function Passage({text,quote}:{text:string;quote:string}){
   const highlight=useRef<HTMLElement>(null);
   useEffect(()=>{
@@ -10,21 +11,29 @@ function Passage({text,quote}:{text:string;quote:string}){
     return ()=>cancelAnimationFrame(ticket);
   },[]);
   const offset=text.indexOf(quote);
-  return <div className="pa-original" tabIndex={0} aria-label="Page text">
-    {text.slice(0,offset)}<mark ref={highlight}>{quote}</mark>{text.slice(offset+quote.length)}
+  return <div className="pa-original" tabIndex={0} role="region" aria-label="Page text">
+    {text.slice(0,offset)}<mark data-logic-quote="" ref={highlight}>{quote}</mark>{text.slice(offset+quote.length)}
   </div>;
 }
-export function SourceLink({pages,rule}:{pages?:Pages;rule:Pick<Clause,"page"|"quote">}){
+export function SourceDialog({pages,rule,close}:Citation & {close:()=>void}){
+  const text=pages?.find(p=>p.page===rule.page)?.text??"";
+  const at=text.indexOf(rule.quote);
+  const repeated=at>=0&&text.indexOf(rule.quote,at+1)>=0;
+  return <Dialog back title={"Page "+rule.page+" · Source text"} close={close}>
+    <p>{at<0?"Only the quoted passage is available.":
+      repeated?"This passage appears more than once on the page. Only the quoted words are shown.":
+      "The highlighted words support this step. Surrounding text is included for context."}</p>
+    <Passage text={at<0||repeated?rule.quote:text} quote={rule.quote}/>
+  </Dialog>;
+}
+export function SourceLink({pages,rule}:Citation){
   const [show,toggle]=useState(false);
   const text=pages?.find(p=>p.page===rule.page)?.text;
   if(!text?.includes(rule.quote))return null;
   return <>
     <DialogTrigger className="pa-see" onClick={()=>toggle(true)}
       aria-label={"View in document · Page "+rule.page}>View in document <Icon name="arrow" size={15}/></DialogTrigger>
-    {show&&<Dialog back title={"Page "+rule.page+" · Source text"} close={()=>toggle(false)}>
-      <p>The highlighted words support this step. Surrounding text is included for context.</p>
-      <Passage text={text} quote={rule.quote}/>
-    </Dialog>}
+    {show&&<SourceDialog pages={pages} rule={rule} close={()=>toggle(false)}/>}
   </>;
 }
 

@@ -48,7 +48,8 @@ function Samples({choose}:{choose:(c:PolicyCase)=>void}){
 export default function Analyze({link,sourceAtOpen,consumed}:{link:string;sourceAtOpen?:Transfer;consumed:()=>void}){
   const [session,setSession]=useState<PolicyCase|undefined>(()=>link==="#analyze/plan"?policyExamples.plan:
     link==="#analyze/school"?policyExamples.school:undefined);
-  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer;reused?:boolean}>();
+  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer;reused?:boolean;
+    original?:{model:PolicyModel;receipt:Receipt};restored?:boolean}>();
   const [cache]=useState(()=>new Map<string,DocumentAnswer>());
   const [scan,setScan]=useState<DocumentAnswer>();
   const [busy,setBusy]=useState(false);
@@ -129,7 +130,8 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
       const receipt:Receipt=await response.json();
       if((answer&&!receipt.proof)||!await matchesReceipt(model,receipt))throw Error();
       if(controller.signal.aborted)return;
-      setResult({receipt,model,changed,answer});reveal();
+      const original=changed&&result?(result.original??{model:result.model,receipt:result.receipt}):undefined;
+      setResult({receipt,model,changed,answer,original});reveal();
     }catch{
       if(!controller.signal.aborted)setError("The local Lean check did not finish. No new result was applied. Check that the local server is running and retry.");
     }finally{
@@ -185,11 +187,11 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
         {!!scan?.unchecked?.length&&<div className="pa-warning">Could not verify a separate result for {scan.unchecked.join(", ")}.</div>}
         {result.changed&&result.answer?<div className="reader-changed pa-between" role="status">
           <span>Hypothetical case · The original rules are unchanged.</span>
-          <button className="secondary" disabled={busy} onClick={()=>{setError("");setResult({receipt:result.answer!.receipt,model:m,changed:false,answer:result.answer});reveal();}}>Restore original answer</button>
+          <button className="secondary" disabled={busy} onClick={()=>{setError("");setResult({receipt:result.answer!.receipt,model:m,changed:false,restored:true,answer:result.answer});reveal();}}>Restore original answer</button>
         </div>:result.changed&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
         {result.reused&&<p role="status" className="caption">Reopened from this tab · No additional charge</p>}
-        <LogicReplay key={result.receipt.modelId} model={result.model} receipt={result.receipt} note={session.note} pages={session.pages}
-          reader={result.answer?{answer:result.answer,question:session.question,name:fileLabel,changed:result.changed,
+        <LogicReplay key={result.receipt.modelId} original={result.original} model={result.model} receipt={result.receipt} note={session.note} pages={session.pages}
+          reader={result.answer?{answer:result.answer,question:session.question,name:fileLabel,changed:result.changed,restored:result.restored,
             source,askAnother,changeFacts:result.answer.explanation&&<ChangeFacts model={result.model} original={m}
               busy={busy} apply={next=>check(next,true,result.answer)}/>,
             review:<details className="reader-review"><summary>Review the interpretation</summary>

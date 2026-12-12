@@ -1,11 +1,12 @@
-import { useState, useRef, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { PolicyModel, Clause } from "../server/shared/policy.ts";
 import { statement, literalName, edge } from "../server/shared/policy.ts";
-import { holds, allows, type Receipt, type Report } from "../server/shared/evidence.ts";
+import { holds, type Receipt } from "../server/shared/evidence.ts";
 import { application, leanFile } from "../server/shared/leanFile.ts";
-import { Icon, Mark } from "./Controls.tsx";
-import {SourceLink} from "./ExploreDocument.tsx";
-import {SourcePassages} from "./SourcePassages.tsx";
+import { Icon } from "./Controls.tsx";
+import {ReasoningChain} from "./ReasoningChain.tsx";
+import {phrase} from "./reasoning.ts";
+import {SourcePassages,usePassageSelection} from "./SourcePassages.tsx";
 import type {Source} from "./policySource.ts";
 import {certificate} from "../server/shared/certificate.ts";
 
@@ -22,71 +23,15 @@ export function ClauseText({r,model}:{r:Clause;model:PolicyModel}) {
 function facts(model:PolicyModel,w:number) {
   return model.facts.map((_,i)=>holds(w,i+1)?i+1:-(i+1));
 }
-function outcomeName(model:PolicyModel,w:number) {
-  return model.outcomes.filter((_,i)=>holds(w,model.facts.length+i+1)).join(" + ")||"None of these outcomes";
-}
 function summary(m:PolicyModel,{answer:a}:Receipt) {
   switch(a.verdict){
     case "conflict":return "In this situation, every available choice breaks a rule.";
-    case "yes":case "no":return statement(m,a.verdict==="yes"?m.ask:-m.ask)+". This holds in every compliant outcome under these assumptions.";
+    case "yes":case "no":return phrase(m,a.verdict==="yes"?m.ask:-m.ask)+". This holds in every compliant outcome under these assumptions.";
     case "conditional":return "The answer changes with the circumstances. Compare one case on each side.";
     case "undetermined":return "The same starting facts allow both answers. The rules don’t settle whether “"+literalName(m,m.ask)+"” is true.";
     case "impossible":return "The starting assumptions and the limits on possible choices cannot hold together. Review the scope.";
     case "clear":return "At least one choice satisfies the rules in every situation checked. This applies only to the scope below.";
   }
-}
-
-function Dependencies({model,steps,index,jump}:{model:PolicyModel;steps:number[];index:number;jump:(i:number)=>void}){
-  const conditions=model.rules[steps[index]-1].when;
-  if(!conditions.length)return null;
-  return <div data-dependencies="">
-    {conditions.map(n=>{
-      const earlier=steps.slice(0,index).findIndex(id=>model.rules[id-1].then===n);
-      return earlier<0?<div key={n}>Starting fact · {statement(model,n)}</div>:
-        <button key={n} onClick={()=>jump(earlier)}>Step {earlier+1} · {statement(model,n)}</button>;
-    })}
-  </div>;
-}
-
-function Observations({model,answer:a,externalOnly}:{model:PolicyModel;answer:Report;externalOnly:boolean}){
-  const options=[a.forYes,a.forNo].map(ns=>ns.filter(n=>!externalOnly||Math.abs(n)<=model.facts.length));
-  if(!options.some(group=>group.length))return null;
-  return <section className="pa-panel" data-observations="">
-    <h2>What would settle this?</h2>
-    <p>Lean found the following conditions. Each one, by itself, settles the question in all matching outcomes that follow the rules.</p>
-    {options.map((conditions,i)=>conditions.length>0&&<div key={i}>
-      <strong>{i===0?"Yes":"No"}, if any one of these is true</strong>
-      <ul>{conditions.map(n=><li key={n}>{statement(model,n)}</li>)}</ul>
-    </div>)}
-  </section>;
-}
-
-type Frame={label:string; title:string; description:string; ids:number[];values?:number[]};
-function frames(m:PolicyModel,{answer:a,input}:Receipt,document=false):Frame[] {
-  if(a.verdict==="conflict")return a.examples.map(w=>{
-    const ids=a.core.filter(i=>!allows(w,input.rules[i-1]));
-    const r=m.rules[ids[0]-1];
-    return {label:outcomeName(m,w),title:"Breaks "+ids.map(i=>"rule "+i).join(" and "),
-      description:"This choice fails the requirement “"+statement(m,r.then)+"”.",ids};
-  });
-  if(a.verdict==="undetermined"||a.verdict==="conditional")return a.examples.map((w,i)=>{
-    const values=[...m.facts,...m.outcomes].map((_,j)=>holds(w,j+1)?j+1:-(j+1));
-    return {label:i===0?"Case A · Yes":"Case B · No",title:statement(m,i===0?m.ask:-m.ask),
-      description:"All modeled rules hold in this example.",ids:[],values};
-  });
-  if(document&&a.verdict==="clear")return m.rules.flatMap((rule,i)=>rule.kind==="scope"?[]:[{
-    label:statement(m,rule.then),title:"Rule "+(i+1),
-    description:rule.when.length?"When the following conditions hold, the rule applies.":"The rule applies without a further condition.",
-    values:rule.when,ids:[i+1]}]);
-  if(a.verdict==="clear")return [{label:"A compliant choice",title:outcomeName(m,a.examples[0]),
-    description:"One example from the checked situations.",values:facts(m,a.examples[0]),ids:[]}];
-  const trace=a.steps.length>0;
-  return (trace?a.steps:a.core).map(i=>{
-    const r=m.rules[i-1];
-    return {label:trace?statement(m,r.then):"Rule "+i,title:trace?statement(m,r.then):"Why this rule matters",
-      description:trace?(r.when.length?"Follows from "+r.when.map(n=>"“"+statement(m,n)+"”").join(" and ")+".":"This rule applies unconditionally."):
-      "Omitting this rule from the supporting set would admit a different outcome.",ids:[i]};
-  });
 }
 
 function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
@@ -150,7 +95,7 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     </details>)}
   </section>;
 }
-function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
+function Technical({receipt,model,children}:{receipt:Receipt;model:PolicyModel;children:ReactNode}) {
   const [full,setFull]=useState(false);
   function download(){
     const a=document.createElement("a");
@@ -163,7 +108,7 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
   return <details className="pa-technical pa-panel">
     <summary><Icon name="code"/>View Lean code <span>Advanced</span></summary>
     <p className="pa-warning"><strong>Technical details.</strong> This view uses formal logic and Lean syntax.
-      You can follow the entire explanation in the replay without reading code.</p>
+      You can follow the entire explanation in the reasoning section without reading code.</p>
     <p>Lean 4.36.0 · Local checker <code>{receipt.source.slice(0,12)}</code> · Model <code>{receipt.modelId.slice(0,12)}</code></p>
     {receipt.proof&&<p>The theorem block for this document was checked by Lean. Proof fingerprint <code>{receipt.proof.sha256.slice(0,16)}</code>.</p>}
     <p>The compiled checker evaluated the numbered input below. The download includes the checked general theorems and the input to replay.
@@ -174,6 +119,7 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
       <button className="secondary" onClick={download}>Download Lean file</button>
     </div>
     <pre tabIndex={0} aria-label="Lean source"><code>{full?leanFile(receipt):application(receipt)}</code></pre>
+    <div className="pa-stack">{children}</div>
   </details>;
 }
 
@@ -182,6 +128,7 @@ type Reader = {
   question:string;
   name:string;
   changed:boolean;
+  restored?:boolean;
   source:Source;
   askAnother:()=>void;
   changeFacts:ReactNode;
@@ -204,35 +151,33 @@ function ReaderAnswer({headline,reason,live}:{headline:string;reason:string;live
   </div>;
 }
 
-export function LogicReplay({model,receipt,reader,note,pages}:{model:PolicyModel;receipt:Receipt;reader?:Reader;note?:string;pages?:{page:number;text:string}[]}) {
-  const [index,setIndex]=useState(0);
-  const refs=useRef<(HTMLButtonElement|null)[]>([]);
+export function LogicReplay({model,receipt,reader,note,pages,original}:{
+  model:PolicyModel;receipt:Receipt;reader?:Reader;note?:string;pages?:{page:number;text:string}[];
+  original?:{model:PolicyModel;receipt:Receipt};
+}) {
   const {answer:a}=receipt;
-  const items=frames(model,receipt,!!pages);
-  const frame=items[index];
   const conflict=a.verdict==="conflict";
   const automatic=reader?.answer;
   const incomplete=automatic&&!automatic.explanation;
   const explanation=reader?.changed?null:automatic?.explanation;
-  const cited=[...(explanation?.sources??[]),...a.core];
+  const cited=[...(explanation?.sources??[]),...a.core,...a.steps];
+  const selection=usePassageSelection(model,cited);
   const headline=incomplete?"Check incomplete":automatic?.task==="explain"&&a.verdict==="clear"?"What the rules say":
     automatic&&a.verdict==="clear"?"No conflict in the rules checked":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
   const assumesBoth=automatic?.task==="scan"&&!incomplete&&model.rules.filter(r=>r.kind==="rule").length===2&&
     receipt.proof?.names.some(name=>name.startsWith("ifExclusive"));
   const more=conflict&&receipt.proof?receipt.proof.names.filter(n=>/^additionalConflict\d+$/.test(n)).length:0;
-  function select(i:number,focus=false){
-    if(i<0||i>=items.length)return;
-    setIndex(i);
-    if(focus)refs.current[i]?.focus();
-  }
+  const reasoning=<ReasoningChain model={model} receipt={receipt} pages={pages} selection={selection}
+    original={original} panel={!!reader} incomplete={!!incomplete}/>;
   const details=<>
     {context.length>0&&<Conditions model={model} values={context}/>}
     <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
       {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
         a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
   </>;
-  const reasoning=<>
+  const technical=<Technical receipt={receipt} model={model}>
+    {details}
     {model.ranges?.map(({label,cuts},i)=><div className="pa-panel" key={"range"+i} data-thresholds="">
       <h2>{label}</h2>
       <p>{conflict?"These thresholds apply to the same quantity.":"The thresholds differ. The same value can meet one threshold and miss another."}</p>
@@ -242,51 +187,20 @@ export function LogicReplay({model,receipt,reader,note,pages}:{model:PolicyModel
       </div>)}
       <p className="caption">These examples compare the numerical cutoffs. The cited rules show when each applies.</p>
     </div>)}
-    {frame && <section className="pa-panel" aria-label="Logic replay">
-      <div className="pa-between"><h2>Logic replay</h2>
-        <span className="eyebrow">{conflict?"Choice":"Step"} {index+1} of {items.length}</span></div>
-      {conflict&&a.choices>items.length&&<p>Showing {items.length} representative choices out of {a.choices} checked.</p>}
-      <div className="pa-replay">
-        <div data-logic-list role="group" aria-label="Replay steps">
-          {items.map((f,i)=><button key={i} ref={el=>{refs.current[i]=el;}} aria-current={i===index?"step":undefined}
-            onClick={()=>select(i)} onKeyDown={e=>{
-              const next=({ArrowLeft:i-1,ArrowUp:i-1,ArrowDown:i+1,ArrowRight:i+1,Home:0,End:items.length-1} as Record<string,number>)[e.key];
-              if(typeof next==="number"){e.preventDefault();select(next,true);}
-            }}><span>{i+1}</span>{f.label}</button>)}
-        </div>
-        <article aria-live="polite">
-          <h3>{frame.title}</h3>
-          {a.steps.length&&model.rules[a.steps[index]-1].when.length?
-            <Dependencies model={model} steps={a.steps} index={index} jump={i=>select(i,true)}/>:
-            <p>{frame.description}</p>}
-          {frame.values&&<Conditions model={model} values={frame.values}/>}
-          {frame.ids.map(id=><div className="pa-evidence" key={id}>
-            <div><Mark size={17}/> Rule {id} · Page {model.rules[id-1].page}</div>
-            <blockquote data-logic-quote>{model.rules[id-1].quote}</blockquote>
-            <SourceLink rule={model.rules[id-1]} pages={pages}/>
-          </div>)}
-        </article>
-      </div>
-      {items.length>1 && <div className="pa-between pa-controls">
-        <button disabled={!index} onClick={()=>select(index-1)}><Icon name="back"/>Previous step</button>
-        <button className="primary" disabled={index===items.length-1} onClick={()=>select(index+1)}>Next step<Icon name="next"/></button>
-      </div>}
-    </section>}
-    <Observations model={model} answer={a} externalOnly={!!receipt.proof}/>
     <ProvenClaims receipt={receipt} model={model}/>
-    <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} rules</summary>
+    <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} {model.rules.length===1?"rule":"rules"}</summary>
       <p>These findings cover the modeled rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>
       {model.rules.map((r,i)=><article key={i}><b>{r.kind==="scope"?"Scope":"Rule"} {i+1} · Page {r.page}</b>
         <p><ClauseText r={r} model={model}/></p><blockquote>{r.quote}</blockquote></article>)}
     </details>
-  </>;
+  </Technical>;
   if(!reader)return <>
     <div className="pa-verdict" data-kind={a.verdict}>
       <div className="pa-answer"><span data-logic-verdict="">{headline}</span><p>{summary(model,receipt)}</p></div>
-      {details}
     </div>
+    <h2>How Asterisk reached this answer</h2>
     {reasoning}
-    <Technical receipt={receipt} model={model}/>
+    {technical}
   </>;
 
   const skipped=reader.source.pages.length-(pages?.length??0);
@@ -316,14 +230,14 @@ export function LogicReplay({model,receipt,reader,note,pages}:{model:PolicyModel
       </span></p>
       <button className="primary" onClick={reader.askAnother}>Ask another question<Icon name="arrow"/></button>
     </div>
-    <SourcePassages model={model} pages={pages} cited={cited} name={reader.name} note={note}/>
+    <SourcePassages model={model} pages={pages} selection={selection} name={reader.name} note={note}/>
     <div className="reader-details">
-      <details className="reader-logic">
+      <details className="reader-logic" open={reader.changed||reader.restored||undefined}>
         <summary><Icon name="steps"/>How Asterisk reached this answer</summary>
-        <div className="pa-stack">{details}{reasoning}{reader.review}</div>
+        <div className="pa-stack">{reasoning}{reader.review}</div>
       </details>
       {reader.changeFacts}
-      <Technical receipt={receipt} model={model}/>
+      {technical}
     </div>
   </div>;
 }
