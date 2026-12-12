@@ -1,11 +1,24 @@
-import type { MembershipResult } from "../server/membership.ts";
+import { useLayoutEffect, useRef, useState } from "react";
+import { CombinationReview } from "./CombinationReview.tsx";
+import type { Membership, MembershipResult } from "../server/membership.ts";
 import { Dialog, revision } from "./Controls.tsx";
 import { compareExpiry, summary } from "./comparison.ts";
 import "./comparison.css";
 
-export function Comparison({original, repaired, close}:{
-  original:MembershipResult; repaired:MembershipResult; close:()=>void;
+export function Comparison({scenario, original, repaired, close}:{
+  scenario:Membership; original:MembershipResult; repaired:MembershipResult; close:()=>void;
 }) {
+  const [more,setMore]=useState(false);
+  const box=useRef<HTMLDivElement>(null);
+  const switchMode=useRef(false);
+  function change(value:boolean){switchMode.current=true;setMore(value);}
+  useLayoutEffect(()=>{
+    if(!switchMode.current) return;
+    switchMode.current=false;
+    box.current?.closest("dialog")?.scrollTo(0,0);
+    const key=more?".guide":".try-extra";
+    box.current?.querySelector<HTMLButtonElement>(key)?.focus({preventScroll:true});
+  },[more]);
   const rows=compareExpiry(original,repaired);
   const restored=rows.filter(r=>r.original==="Lost" && r.repaired==="Kept").length;
   function save(){
@@ -18,8 +31,9 @@ export function Comparison({original, repaired, close}:{
     download.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  return <Dialog title="Compare rules" close={close}>
-    <div className="comparison">
+  return <Dialog title={more?"Try more purchases":"Compare rules"} close={close}>
+    <div className="comparison" ref={box}>
+      {more?<CombinationReview scenario={scenario} back={()=>change(false)}/>:<>
       <p>Same purchases, same expiry. The repair protects <strong>{restored===1?"one benefit":restored+" benefits"}</strong> by removing only the expired plan’s grants.</p>
       <table>
         <caption className="visually-hidden">Benefits after expiry under each rule</caption>
@@ -36,10 +50,12 @@ export function Comparison({original, repaired, close}:{
       <p className="caption">{repaired.proof
         ?"Lean checked the repaired removal operation for one user. The rule text, grants and billing are outside that proof."
         :"The matching proof was unavailable. This comparison covers only the replay."}</p>
+      <button className="secondary try-extra" onClick={()=>change(true)}>Try more purchases</button>
       <div className="summary-download">
         <span>Local text file with benefit numbers. Names and rule text are omitted.</span>
         <button className="secondary" onClick={save}>Download summary</button>
       </div>
+      </>}
     </div>
   </Dialog>;
 }

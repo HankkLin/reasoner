@@ -1,6 +1,7 @@
 import { saveFeedback } from "./feedback.ts";
 import { verification } from "./proof.ts";
 import { analyzeMembership, repair } from "./membership.ts";
+import { analyzeCombinations } from "./combinations.ts";
 import { parseRule } from "./language.ts";
 import { whopRoute } from "./whop.ts";
 import { analyzeDegree } from "./graduation.ts";
@@ -16,6 +17,9 @@ export async function handle(request: Request, env: Environment): Promise<Respon
   const { pathname } = new URL(request.url);
   if (request.method === "GET" && ["/api/whop/products", "/api/whop/sandbox/memberships"].includes(pathname)) {
     return whopRoute(new URL(request.url));
+  }
+  if (request.method === "POST" && pathname === "/api/combinations") {
+    return Response.json(analyzeCombinations(await request.json().catch(()=>null)));
   }
   if (request.method === "POST" && pathname === "/api/parse") {
     return Response.json(parseRule(await request.json().catch(() => null)));

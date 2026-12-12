@@ -4,6 +4,7 @@ import type { Excerpt } from "./document.ts";
 import { matchesRepair } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { CombinationReview } from "./CombinationReview.tsx";
 import { Comparison } from "./Comparison.tsx";
 import { sameHistory } from "./comparison.ts";
 import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
@@ -12,7 +13,7 @@ type Review = { scenario: Membership; result: MembershipResult };
 export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
   const [review, setReview] = useState<Review>(initial);
   const [index, select] = useState(0);
-  const [modal, setModal] = useState<"proof" | "evidence" | "compare" | null>(null);
+  const [modal, setModal] = useState<"proof" | "evidence" | "compare" | "more" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const moveFocus = useRef(false);
@@ -92,6 +93,8 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
       }}>Next step<Icon name="next"/></button>
         : <div className="actions">
           {changed && <button className="secondary compare-toggle" aria-haspopup="dialog" disabled={busy} onClick={()=>setModal("compare")}>Compare rules</button>}
+          {!changed && verdict!=="Conflict" && <button className="secondary" aria-haspopup="dialog" disabled={busy}
+            onClick={()=>setModal("more")}>Try more purchases</button>}
           {proof && <button className="secondary" aria-haspopup="dialog" disabled={busy} onClick={() => setModal("proof")}>View proof</button>}
           {(changed || verdict === "Conflict") && <button ref={primary} className="primary" aria-disabled={busy} onClick={changePolicy}>
             {busy ? "Checking…" : changed ? "Undo repair" : "Repair rule"}<Icon name={changed ? "reset" : "arrow"}/>
@@ -101,8 +104,11 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
     <p className="caption scope">{!final ? "Synthetic purchases · Select an event, then use the arrow keys to step through the history." :
       verdict === "Conflict" ? "Repair changes one action. Remove only the grants from " + event.id + ", then check the same purchases again." :
       proof ? "Lean checked the removal operation for one user. Billing and account data are outside the proof." : result.evidence}</p>
-    {modal === "compare" && <Comparison original={initial.result} repaired={result} close={()=>setModal(null)}/>}
-    {modal && modal !== "compare" && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
+    {modal === "compare" && <Comparison scenario={initial.scenario} original={initial.result} repaired={result} close={()=>setModal(null)}/>}
+    {modal === "more" && <Dialog title="Try more purchases" close={()=>setModal(null)}>
+      <div className="comparison"><CombinationReview scenario={scenario} standalone back={()=>setModal(null)}/></div>
+    </Dialog>}
+    {(modal === "proof" || modal === "evidence") && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
       {modal === "proof" && proof ? <>
         <p>{result.evidence}</p>
         <div className="proof-receipt">
