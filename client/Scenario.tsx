@@ -3,6 +3,7 @@ import { Artwork } from "./Artwork.tsx";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { MembershipReview } from "./Membership.tsx";
+import { Graduation } from "./Graduation.tsx";
 
 export function Gallery({ choose }: { choose: (id: Scenario) => void }) {
   return <>
@@ -25,6 +26,7 @@ export function ScenarioView({ id, draft, edit, reset }: {
   const current = examples[id];
   const [show, setShow] = useState(false);
   const [review, setReview] = useState(false);
+  if (id === "graduation") return <Graduation/>;
   if (review && id === "membership") return <MembershipReview draft={draft} back={() => {
     setReview(false);
     requestAnimationFrame(() => document.getElementById("proposed")?.focus());

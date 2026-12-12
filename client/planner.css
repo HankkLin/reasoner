@@ -1,0 +1,40 @@
+input[type=checkbox] { width: 19px; height: 19px; padding: 0; accent-color: var(--green); margin: 0; flex-shrink: 0; }
+.tick { display: flex; gap: 10px; align-items: center; min-height: 34px; cursor: pointer; overflow-wrap: anywhere; }
+.planner { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; align-items: start; }
+.plan-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.plan-controls select, .course-form input:not([type=checkbox]) { margin-top: 6px; }
+.planning .strip { margin-top: 26px; }
+.planning h2 { margin: 0; font-size: 27px; }
+.course-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-block-start: 1px solid var(--line); }
+.course-row .tick { font-size: 17px; }
+.course-row small { display: block; margin-left: 29px; }
+.course-row button { color: var(--green); }
+.planning p.caption { margin: 12px 0 0; }
+.course-form { margin-top: 16px; display: grid; gap: 14px; }
+.course-form fieldset { border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.course-form legend { font-weight: 600; font-size: 15px; }
+.slots { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.decision { overflow-wrap: anywhere; }
+.decision-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 14px; }
+.decision h2 { font-size: clamp(34px,4.5vw,58px); letter-spacing: -.055em; margin: 0 0 12px; }
+.Possible [data-verdict] { background: var(--green); }
+.decision.Possible { background: #f2f8f2; border-color: #b6cdbc; }
+.schedule { display: grid; margin: 22px 0 16px; padding: 0; list-style: none; }
+.schedule li { display: grid; position: relative; grid-template-columns: 40% 1fr; align-items: start; gap: 12px; padding: 8px 0 8px 26px; }
+.schedule li::before { content: ""; background: #5d7365; border: 3px solid var(--panel); width: 10px; height: 10px; border-radius: 100%; position: absolute; top: 12px; left: 0; z-index: 1; }
+.schedule li:not(:last-child)::after { content: ""; position: absolute; top: 20px; left: 7px; background: #bdc3ba; width: 2px; height: 100%; }
+.schedule .deadline::before { background: var(--accent); }
+.schedule small { font: 12px/1.5 var(--mono); display: block; color: var(--accent); text-transform: uppercase; }
+@media(max-width:900px){
+  .planner { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .planner-heading { flex-wrap: wrap; }
+  .plan-controls { gap: 10px; }
+  .planner-heading .actions { margin-left: auto; }
+}
+@media(max-width:460px){
+  .plan-controls select { padding: 9px 4px; }
+  .course-row small { margin-left: 0; }
+  .course-form .actions { flex-wrap: wrap; }
+  .slots .tick { font-size: 14px; gap: 6px; }
+  .planner .strip { flex-wrap: wrap; }
+}

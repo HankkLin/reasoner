@@ -1,3 +1,5 @@
+import { expect as see } from "@playwright/test";
+import { openBrowser, testPreview } from "./support.ts";
 import { expect, test } from "vitest";
 import { analyzeDegree, validateSchedule } from "../server/graduation.ts";
 import { bruteForce, course, plan } from "./degree-cases.ts";
@@ -79,4 +81,50 @@ test("maximum size stays within the local budget, oversized or unsorted input st
   expect(analyzeDegree(plan([...all,course("overflow",[0])])).verdict).toBe("Unknown");
   input.facts.terms.reverse();
   expect(analyzeDegree(input).verdict).toBe("Unknown");
+});
+
+test("playable graduation plan recalculates completion, missing facts and a different requirement", async () => {
+  const pair = await testPreview();
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultTimeout(4500);
+    const click = (name:string) => page.getByRole("button",{name,exact:true}).click();
+    await page.goto(pair.url);
+    await click("Examples");
+    await page.getByRole("button",{name:/Graduation plan/}).click();
+    const end = page.locator("[data-earliest]");
+    const verdict = page.locator("[data-verdict]");
+    await see(end).toHaveText("Spring 2028");
+    await see(verdict).toHaveText("Conflict");
+    await see(page.locator("[data-blocker]")).toContainText("Fall 2027");
+    await page.getByRole("checkbox",{name:"Foundations complete"}).check();
+    await see(end).toHaveText("Spring 2027");
+    await see(verdict).toHaveText("Possible");
+    await click("Undo");
+    await see(end).toHaveText("Spring 2028");
+    await page.getByLabel("Target term").selectOption("2");
+    await see(verdict).toHaveText("Possible");
+    await click("Reset");
+    await click("Edit Foundations");
+    await page.getByLabel("Availability known").uncheck();
+    await click("Save course");
+    await see(verdict).toHaveText("Unknown");
+    await see(end).toHaveCount(0);
+    await click("Reset");
+    await click("Add course");
+    await page.getByLabel("Course name").fill("Fieldwork");
+    await page.getByLabel("Offered Fall 2028").check();
+    await page.getByLabel("Requires Capstone").check();
+    await click("Save course");
+    await see(end).toHaveText("Fall 2028");
+    await click("Why this date");
+    await see(page.getByRole("dialog")).toContainText("separate prerequisite");
+    await page.keyboard.press("Escape");
+    await click("Edit Fieldwork");
+    await click("Remove course");
+    await see(end).toHaveText("Spring 2028");
+    await click("Undo");
+    await see(end).toHaveText("Fall 2028");
+  } finally { await browser.close(); await pair.stop(); }
 });
