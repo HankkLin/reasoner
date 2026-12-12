@@ -14,7 +14,13 @@ function benefits(text: string) {
     new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
 }
 
-export function MembershipReview({ draft, back }: { draft: string; back: () => void }) {
+export type MappingDraft = {
+  target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
+};
+
+export function MembershipReview({ draft, saved, back }: {
+  draft: string; saved?: MappingDraft; back: (mapping?: MappingDraft) => void
+}) {
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
   const [parsed, setParsed] = useState<Interpretation>();
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
@@ -37,11 +43,20 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
       if (!live) return;
       setParsed(data);
       if (data.values.expiry) setExpiry(data.values.expiry);
+      if (saved && saved.target === data.values.target) {
+        setLifetime(saved.lifetime);
+        setRecurring(saved.recurring);
+        setOneSource(saved.oneSource);
+        setSubSource(saved.subSource);
+      }
     }).catch(() => { if (live) setError("Couldn’t read your proposal. Go back and try again."); });
     return () => { live = false; };
-  }, [draft]);
+  }, [draft,saved]);
 
   const target = parsed?.values.target;
+  function editRule() {
+    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource} : undefined);
+  }
   const oneTime = benefits(lifetime);
   const subscription = benefits(recurring);
   const inconsistent = oneTime && subscription && !consistentLabels([...oneTime,...subscription]);
@@ -78,7 +93,7 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
         <span className="eyebrow"><span className="number">01</span>Membership access</span>
         <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : "Confirm the rule"}</h1>
       </div>
-      <button className="secondary" onClick={back}><Icon name="back" size={16}/>Edit rule</button>
+      <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>Edit rule</button>
     </div>
     {review ? <Replay {...review} /> : <section className="workspace confirm">
       <span className="eyebrow">Your proposal</span>
@@ -87,7 +102,7 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
       {parsed && !parsed.supported && <div role="alert" className="issues">
         <h2>One more detail</h2>
         {parsed.issues.map((s, i) => <p key={i}>{s}</p>)}
-        <button className="secondary" onClick={back}>Revise proposal<Icon name="arrow"/></button>
+        <button className="secondary" onClick={editRule}>Revise proposal<Icon name="arrow"/></button>
       </div>}
       {parsed?.supported && target && <fieldset disabled={busy} className="confirm-grid">
         <div><h2>What happens</h2>
@@ -103,6 +118,9 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
           <div className="mapping-head"><h2>Benefits by purchase</h2>
             <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>
           </div>
+          {saved && <p className="notice" role="status">{saved.target === target
+            ? "Check your previous benefits before confirming this rule."
+            : "The plan changed. Review the sample benefits for this example."}</p>}
           <label>Lifetime grants<input value={lifetime} maxLength={1200} onChange={e => {
             setLifetime(e.target.value); setOneSource(undefined);
           }}/></label>

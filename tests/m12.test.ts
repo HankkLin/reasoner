@@ -84,3 +84,64 @@ test("typed Unicode benefits survive confirmation, the check and repair without 
     await see(page.locator("[data-summary]")).toContainText("Office hours ends");
   });
 });
+
+test("editing a proposal keeps same-plan inputs for confirmation but discards the old decision",async()=>{
+  await session(async(page,click)=>{
+    const field = (name:string)=>page.getByRole("textbox",{name,exact:true});
+    const check = async (name:string,value:string)=>see(field(name)).toHaveValue(value,{timeout:1300});
+    await field("Proposed rule").fill("When Atlas expires, remove all Atlas benefits.");
+    await click("Review rule");
+    await field("Lifetime grants").fill("Bolt guide, Patterns");
+    await field("Atlas grants").fill("Patterns, Office hours");
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Atlas expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await click("Edit rule");
+    await field("Proposed rule").fill("After Atlas expires, revoke only the grants from Atlas.");
+    await click("Review rule");
+    await check("Lifetime grants","Bolt guide, Patterns");
+    await check("Atlas grants","Patterns, Office hours");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Atlas expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await see(page.locator("[data-summary]")).toContainText("Bolt guide");
+    await click("Edit rule");
+    await field("Proposed rule").fill("When Zircon expires, revoke all Zircon benefits.");
+    await click("Review rule");
+    await check("Zircon grants","Course, Chat");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await see(page.locator(".confirm")).toContainText("sample benefits");
+    await field("Zircon grants").fill("Training, Coaching");
+    await click("Edit rule");
+    await click("Reset");
+    await click("Review rule");
+    await check("Pro grants","Course, Chat");
+    await check("Lifetime grants","Course");
+  });
+});
+
+test("browsing examples and going back keeps an in-progress edit and a confirmed timeline in this tab",async()=>{
+  await session(async(page,click)=>{
+    const field = (name:string)=>page.getByRole("textbox",{name,exact:true});
+    await field("Proposed rule").fill("After Beacon ends, revoke its perks.");
+    await click("Review rule");
+    await field("Beacon grants").fill("Course, Lab");
+    await click("Examples");
+    await click("Back");
+    await see(field("Beacon grants")).toHaveValue("Course, Lab",{timeout:1200});
+    await click("Confirm and replay");
+    await click("Next step");
+    await click("Examples");
+    await click("Back");
+    await see(page.locator("[aria-current=step]")).toContainText("Buy Beacon");
+    await see(page.locator("[data-from]")).toHaveCount(2);
+    await click("Examples");
+    await page.getByRole("button",{name:/Shared payment/}).click();
+    await page.getByLabel("Bill total (USD)").fill("83.24");
+    await click("Examples");
+    await click("Back");
+    await see(page.getByLabel("Bill total (USD)")).toHaveValue("83.24");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+  });
+});

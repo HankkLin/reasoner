@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Artwork } from "./Artwork.tsx";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
-import { MembershipReview } from "./Membership.tsx";
+import { MembershipReview, type MappingDraft } from "./Membership.tsx";
 import { Graduation } from "./Graduation.tsx";
 import { CaseReview } from "./CaseReview.tsx";
 
@@ -29,9 +29,11 @@ export function ScenarioView({ id, draft, edit, reset }: {
   const current = examples[id];
   const [show, setShow] = useState<"why" | "guide">();
   const [review, setReview] = useState(false);
+  const [mapping, save] = useState<MappingDraft>();
   if (id === "graduation") return <Graduation/>;
   if (id !== "membership") return <CaseReview id={id}/>;
-  if (review) return <MembershipReview draft={draft} back={() => {
+  if (review) return <MembershipReview draft={draft} saved={mapping} back={updated => {
+    if (updated) save(updated);
     setReview(false);
     requestAnimationFrame(() => document.getElementById("proposed")?.focus());
   }} />;
@@ -52,7 +54,7 @@ export function ScenarioView({ id, draft, edit, reset }: {
       <div className="strip input-tools">
         <label htmlFor="proposed">Proposed rule</label>
         <button className="guide" aria-haspopup="dialog" onClick={()=>setShow("guide")}>What can I enter?</button>
-        <button onClick={reset}><Icon name="reset" size={16}/>Reset</button>
+        <button onClick={()=>{save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
       <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)}
         aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>

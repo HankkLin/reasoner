@@ -32,8 +32,11 @@ function App() {
       </div>
     </header>
     <main className="wrap" tabIndex={-1} ref={main} id="review">
-      {gallery ? <Gallery choose={navigate} /> : <ScenarioView key={id} id={id} draft={drafts[id] ?? examples[id].rule}
-        edit={edit} reset={() => edit(examples[id].rule)} />}
+      {gallery && <Gallery choose={navigate} />}
+      <div hidden={gallery}>
+        <ScenarioView key={id} id={id} draft={drafts[id] ?? examples[id].rule}
+          edit={edit} reset={() => edit(examples[id].rule)} />
+      </div>
     </main>
     <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>
   </>;
