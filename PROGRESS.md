@@ -16,7 +16,8 @@
 | M10 | Passed | Interactive local cases and independent changed inputs across the gallery |
 | M11 | Passed | Responsive gallery, guided input, keyboard replay and motion audit |
 | M12 | Passed | Independent input review, defect fixes and 5,000 generated gallery comparisons |
-| M13–M14 | Pending | Run ten uninterrupted complete rehearsals with external outage and recovery |
+| M13 | Passed | Ten consecutive full rehearsals including catalog recovery |
+| M14 | Pending | Reproduce the candidate with a clean locked install and verify release and preview |
 
 ## M1
 
@@ -89,5 +90,11 @@ Agent reviewed private screenshots at each required size and inspected moving an
 Tested `5d0c514` with `npm run verify -- --through m12`. All 135 checks across 13 suites passed in a fresh build with isolated ports, profiles, storage and proof artifacts. See the [review log](docs/REVIEW.md) for reproductions and fixes. New tests found missed Unicode overlap, unresolved placeholders interpreted as plan names, lost mappings and drafts, and narrow-screen wrapping. Chrome now retains same-plan facts while requiring confirmation on edits and resets them when switching plans. The generated examples matched independent arithmetic and calendar checks, with 3,197 conflicts resolved by the suggested changes and 1,803 already valid.
 
 Agent reviewed fresh typed Atlas and Beacon cases, 320px wrapping and the primary action at intermediate heights. No participant sessions were conducted. Authenticated reads remain unverified. Next, rehearse the full local demo ten times with measured recovery, console and assertion checks.
+
+## M13
+
+Tested `1496ff4` with `npm run verify -- --through m13`. All 136 checks across 14 suites passed, including ten consecutive fresh Chrome journeys at five viewport sizes. Each typed a proposal, encountered an upstream outage, recovered, confirmed mappings, replayed, repaired, inspected the proof and changed the graduation plan. Worst observed times were 13 ms for local analysis, 113 ms for a repair including Lean, 3,967 ms for outage recovery and 5,239 ms for a full automated journey. No console errors, failed assertions or upstream writes in this streak.
+
+The harness rejected a skipped outage. An earlier run stopped at rehearsal five after a 698 ms analysis. The 500 ms limit stayed in place. A new targeted streak and the cumulative run both passed from zero. Outages and recovery were simulated at the upstream boundary. This is automated timing with fast typing. No participant claims or authenticated reads. Next, repeat the cumulative gates and offline script from a fresh snapshot and check the exact publication.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
