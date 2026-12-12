@@ -1,5 +1,5 @@
-import type { CheckerInput, PolicyModel,NumericCase } from "./policy.ts";
-import { arithmetic,checkerInput,policyModel } from "./policy.ts";
+import type { CheckerInput, PolicyModel,NumericCase,Fields } from "./policy.ts";
+import { arithmetic,assignments,checkerInput,policyModel } from "./policy.ts";
 import { z } from "zod";
 import {certificate} from "./certificate.ts";
 
@@ -16,6 +16,7 @@ export const report=z.strictObject({
 export type Report=z.infer<typeof report>;
 export type Receipt={answer:Report;source:string;modelId:string;input:CheckerInput;logic:string;
   numeric?:NumericCase;
+  fields?:Fields;
   proof?:{names:string[];sha256:string}};
 
 export function holds(w:number,literal:number) {
@@ -104,6 +105,7 @@ export async function matchesReceipt(model:PolicyModel,receipt:Receipt) {
     if(receipt.modelId!==fingerprint||receipt.source!==logicSource||await hashText(receipt.logic)!==logicText||
       JSON.stringify(checked)!==JSON.stringify(receipt.input)||!matchesReport(checked,report.parse(receipt.answer)))return false;
     if(JSON.stringify(arithmetic(model))!==JSON.stringify(receipt.numeric))return false;
+    if(JSON.stringify(assignments(model))!==JSON.stringify(receipt.fields))return false;
     if(!receipt.proof)return true;
     const {code,statements}=certificate(receipt);
     return receipt.proof.sha256===await hashText(code)&&

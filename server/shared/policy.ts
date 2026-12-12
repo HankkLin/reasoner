@@ -25,6 +25,11 @@ const measure=z.strictObject({
   })).min(1).max(limits.facts)
 });
 export type Measure=z.infer<typeof measure>;
+const field=z.strictObject({label,options:z.array(z.strictObject({
+  id:z.number().int().positive().max(limits.symbols),value:whole
+})).min(2).max(4)});
+export type Fields=z.infer<typeof field>["options"][];
+export const assignments=(m:{fields?:z.infer<typeof field>[]}):Fields|undefined=>m.fields?.map(f=>f.options);
 export type NumericCase=Omit<Measure,"label">[];
 export function arithmetic(m:{measures?:Measure[]}):NumericCase|undefined{
   return m.measures?.map(({cuts,value})=>({cuts,value}));
@@ -43,6 +48,7 @@ export const policyModel = z.strictObject({
   given:z.array(literal).max(limits.symbols).refine(distinct, "Conflicting or repeated starting facts."),
   ask:index,
   measures:z.array(measure).min(1).max(4).optional(),
+  fields:z.array(field).min(1).max(3).optional(),
   unresolved:z.array(z.string().trim().min(1).max(400)).max(30)
 }).superRefine((value,ctx)=>{
   const names=[...value.facts,...value.outcomes].map(s=>s.replace(/\s+/g," ").normalize("NFKC").toLowerCase());
@@ -55,6 +61,16 @@ export const policyModel = z.strictObject({
   if(value.ask && value.given.some(n=>Math.abs(n)===Math.abs(value.ask)))
     issue("Remove the answer from the starting assumptions.");
   const seen=new Set<number>();
+  for(const f of value.fields??[]){
+    for(const [i,a] of f.options.entries()){
+      if(a.id<=value.facts.length||a.id>names.length||seen.has(a.id))issue("A field must refer to distinct outcomes.");
+      seen.add(a.id);
+      for(const b of f.options.slice(0,i)){
+        if(a.value===b.value||!value.rules.some(r=>r.kind==="scope"&&r.when.length===1&&r.when[0]===b.id&&r.then===-a.id))
+          issue("The field must hold a single value.");
+      }
+    }
+  }
   for(const m of value.measures??[]){
     for(const [i,cut] of m.cuts.entries()){
       if(cut.id>value.facts.length||seen.has(cut.id))issue("Measurements must use distinct input facts.");

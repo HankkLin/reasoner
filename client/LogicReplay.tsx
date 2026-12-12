@@ -94,6 +94,22 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     <div className="pa-between"><h2>What Lean proved</h2>
       <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
     <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {model.fields?.map((f,i)=><div className="pa-scale" key={"field"+i}>
+      <strong>{f.label} · one value at a time</strong>
+      <div>{f.options.map(v=><span key={v.id}>{v.value}</span>)}</div>
+    </div>)}
+    {proof.comparisons.map(({left,right,forward,backward})=>{
+      const a=model.rules[left-1],b=model.rules[right-1];
+      if(a.page===b.page&&a.quote===b.quote)return null;
+      const stronger=forward?left:right,weaker=forward?right:left;
+      return <div className="pa-difference" key={left+"-"+right}>
+        <strong>Rules {left} and {right} · {forward&&backward?"Equivalent here":forward||backward?"One is stricter":"Different requirements"}</strong>
+        <p>{forward&&backward?"Each rule implies the other under the checked conditions.":
+          forward||backward?"Meeting rule "+stronger+" also satisfies rule "+weaker+". The reverse can fail.":
+          "Both can be followed together. Either one on its own leaves something the other requires."}</p>
+        <ol>{[a,b].map((r,i)=><li key={i}><ClauseText model={model} r={r}/></li>)}</ol>
+      </div>;
+    })}
     {model.measures?.map((m,i)=><div className="pa-scale" key={i}>
       <strong>Measure {i+1} · {m.label}</strong>
       <div>{[0,...m.cuts.map(c=>c.minimum)].map((minimum,j)=>{

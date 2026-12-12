@@ -65,6 +65,46 @@ test("age thresholds are ordered by arithmetic and checked for every whole value
 const r=(when:number[],then:number,scope=false):Clause=>({kind:scope?"scope":"rule",page:1,quote:"untrusted #eval IO.println 42",when,then});
 const base:PolicyModel={facts:["Starting fact","Another fact"],outcomes:["Action","Consequence"],
   rules:[r([1],3),r([3],4)],given:[1],ask:4,unresolved:[]};
+
+test("overlapping duties can be compatible without being equivalent",async()=>{
+  const pair=await testPreview();
+  try{
+    const one=async(rules:Clause[])=>{
+      const model={...base,rules,given:[],ask:0};
+      const native=(await checkPolicy(model,join(pair.root,"builds",pair.version)))!;
+      const receipt=(await certify(native))!;
+      expect(receipt.answer.verdict).toBe("clear");
+      return receipt.proof!.names;
+    };
+    expect(await one([r([1],3),r([1],4)])).toEqual(expect.arrayContaining(["rule1AllowsWhat2Forbids","rule2AllowsWhat1Forbids"]));
+    expect(await one([r([1],3),r([1,2],3)])).toEqual(expect.arrayContaining(["rule1Implies2","rule2AllowsWhat1Forbids"]));
+    expect(await one([r([1],3),r([2],4)])).toEqual(["reachableCase","allCasesCovered"]);
+  }finally{await pair.stop();}
+},30000);
+
+test("a single field cannot have two exact values, while two independent fields can",async()=>{
+  const pair=await testPreview();
+  try{
+    const input={pages:[{page:1,text:"Enter 220 units. Enter 410 units."}],question:""};
+    const draft={facts:[],outcomes:[{id:"first",label:"220 units"},{id:"second",label:"410 units"}],
+      rules:["first","second"].map((then,i)=>({kind:"rule",when:[],then,page:1,quote:i?"Enter 410 units.":"Enter 220 units."})),
+      given:[],ask:"",assumptions:[],unresolved:[],fields:[{label:"Final entry in units",options:[{id:"first",value:220},{id:"second",value:410}]}]};
+    for(const same of [true,false]){
+      const {model}=readProposal(input,same?draft:{...draft,fields:[]});
+      const checked=(await checkPolicy(model,join(pair.root,"builds",pair.version)))!;
+      const proof=await certify(checked);
+      expect(proof?.answer.verdict).toBe(same?"conflict":"clear");
+      expect(await matchesReceipt(model,proof!)).toBe(true);
+      if(same){
+        expect(proof?.answer.core).toEqual([1,2]);
+        expect(proof?.proof?.names).toContain("noSingleValue");
+        expect(leanFile(proof!)).toContain("x1 = 410");
+      }
+    }
+    draft.fields[0].options[1].value=380;
+    expect(()=>readProposal(input,draft)).toThrow();
+  }finally{await pair.stop();}
+},30000);
 const cases:[string,Partial<PolicyModel>,string][]=[
   ["yes",{},"derivedAnswer"],
   ["no",{ask:-4},"derivedAnswer"],

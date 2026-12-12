@@ -18,6 +18,8 @@ export const proposalSchema=z.strictObject({
   ask:z.string().max(41),
   measures:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),value:whole.nullable(),
     cuts:z.array(z.strictObject({id:z.string(),minimum:whole.positive()})).min(1).max(8)})).max(4).optional(),
+  fields:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),
+    options:z.array(z.strictObject({id:z.string(),value:whole})).min(2).max(4)})).max(3).optional(),
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
 export const selection=z.strictObject({
@@ -81,8 +83,19 @@ export function readProposal(input:Selection,value:unknown) {
     }
     return {label,value,cuts:ordered.map(({id,minimum})=>({id,minimum}))};
   });
+  const fields=p.fields?.map(({label,options})=>{
+    const list=options.map(({id,value})=>({id:number(id),value}));
+    for(const [i,option] of list.entries()){
+      const source=rules.find(r=>r.kind==="rule"&&r.then===option.id&&numbersIn(r.quote).has(option.value));
+      if(!source||option.id<=p.facts.length)throw Error("Exact assignment lacks a cited value");
+      for(const other of list.slice(0,i))rules.push({
+        page:source.page,quote:source.quote,kind:"scope",when:[other.id],then:-option.id});
+    }
+    return {label,options:list};
+  });
   const model:PolicyModel=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
-    given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,...(measures?.length?{measures}:{})});
+    given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,
+    ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{})});
   const uncited=input.pages.filter(page=>!rules.some(r=>page.page===r.page)).map(p=>p.page);
   return {model,assumptions:p.assumptions,uncited};
 }

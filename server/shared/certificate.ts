@@ -42,11 +42,14 @@ function choices(p:CheckerInput){
 
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
-export function certificate({input:p,answer:a,numeric}:Pick<Receipt,"input"|"answer"|"numeric">){
+export function certificate({input:p,answer:a,numeric,fields}:Pick<Receipt,"input"|"answer"|"numeric"|"fields">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
+  const comparisons:{left:number;right:number;forward:boolean;backward:boolean}[]=[];
   const facts=nums(p.facts),all=nums(p.facts+p.outcomes),outcomes=all.slice(p.facts);
-  const scope=p.rules.filter(r=>r.scope),duties=p.rules.filter(r=>!r.scope);
+  const scope=p.rules.filter(r=>r.scope);
+  const inputScope=scope.filter(r=>[...r.when,r.then].every(n=>Math.abs(n)<=p.facts));
+  const duties=p.rules.filter(r=>!inputScope.includes(r));
   const core=p.rules.filter(r=>a.core.includes(r.id));
   const args=(vars:number[])=>vars.length?" ("+vars.map(literal).join(" ")+" : Prop)":"";
   const premises=(values:number[],rules:Rule[])=>[
@@ -91,13 +94,36 @@ export function certificate({input:p,answer:a,numeric}:Pick<Receipt,"input"|"ans
       }
       break;
     }
-    case "clear":
+    case "clear":{
       example("reachableCase","At least one starting situation is possible",a.examples[0],p.given,p.rules);
       add("allCasesCovered","Every allowed starting situation has a compliant outcome",
-        [args(facts),...premises(p.given,scope),"    : ∃ "+outcomes.map(literal).join(" ")+" : Prop,",
+        [args(facts),...premises(p.given,inputScope),"    : ∃ "+outcomes.map(literal).join(" ")+" : Prop,",
           "      "+conjunction(duties.map(implication))+" := by",
           "  refine ⟨"+choices(p).join(", ")+", ?_⟩","  grind (splits := 1024)"],p.rules,p.given);
+      // A common compliant choice does not imply that two rules say the
+      // same thing. Compare them in isolation, under the same input scope.
+      const primary=p.rules.filter(r=>!r.scope);
+      const signature=(r:Rule)=>[...r.when].sort((x,y)=>x-y).join();
+      const compare=(x:Rule,y:Rule)=>{
+        const conditions=[...p.given,...y.when],rules=[...scope,x];
+        for(let w=0;w<2**all.length;w++){
+          if(!conditions.every(n=>holds(w,n))||holds(w,y.then)||!rules.every(r=>allows(w,r)))continue;
+          example("rule"+x.id+"AllowsWhat"+y.id+"Forbids","A case that satisfies rule "+x.id+" but breaks rule "+y.id,
+            w,[...conditions,-y.then],rules);
+          return false;
+        }
+        universal("rule"+x.id+"Implies"+y.id,"Satisfying rule "+x.id+" also satisfies rule "+y.id,conditions,rules,y.then);
+        return true;
+      };
+      for(const [i,x] of primary.entries()){
+        for(const y of primary.slice(i+1)){
+          if(comparisons.length>=2)break;
+          if(x.then===y.then?signature(x)===signature(y):!x.when.length||signature(x)!==signature(y))continue;
+          comparisons.push({left:x.id,right:y.id,forward:compare(x,y),backward:compare(y,x)});
+        }
+      }
       break;
+    }
     case "yes":case "no":{
       const goal=a.verdict==="yes"?p.ask:-p.ask;
       example("possibleAnswer","The conclusion is possible under all the rules",a.examples[0],p.given,p.rules,goal);
@@ -157,7 +183,7 @@ export function certificate({input:p,answer:a,numeric}:Pick<Receipt,"input"|"ans
         if(predicates.has(Math.abs(v)))values.push("(by omega)");
         else{signature.push("    (given"+i+" : "+symbol(v)+")");values.push("given"+i);}
       }
-      for(const id of (a.verdict==="clear"?scope.map(r=>r.id):target.rules)){
+      for(const id of (a.verdict==="clear"?inputScope.map(r=>r.id):target.rules)){
         const r=p.rules[id-1];
         if(r.scope&&r.then>0&&predicates.has(r.then)&&r.when.length===1&&predicates.has(r.when[0]))
           values.push("(by intro h; omega)");
@@ -172,6 +198,36 @@ export function certificate({input:p,answer:a,numeric}:Pick<Receipt,"input"|"ans
         p.rules,target.values,target.goal);
     }
   }
+  if(fields?.length){
+    const mapping=new Map<number,string>();
+    for(const [i,options] of fields.entries()){
+      const x="x"+(i+1);
+      const exclusions:string[]=[];
+      for(const [j,{id,value}] of options.entries()){
+        mapping.set(id,quote(x+" = "+value));
+        for(const other of options.slice(0,j))
+          exclusions.push("¬ ("+x+" = "+value+" ∧ "+x+" = "+other.value+")");
+      }
+      add("distinctValues"+(i+1),"A single entry cannot hold two different values at once",
+        [" ("+x+" : Nat) : "+conjunction(exclusions)+" := by omega"],[]);
+    }
+    const target=statements.find(s=>s.name==="incompatibleDuties");
+    if(target&&core.some(r=>mapping.has(r.then))){
+      const symbol=(lit:number)=>(lit<0?"¬ ":"")+(mapping.get(Math.abs(lit))??literal(Math.abs(lit)));
+      const term=(r:Rule)=>[...r.when,r.then].map(symbol).join(" → ");
+      const signature=[" ("+fields.map((_,i)=>"x"+(i+1)).join(" ")+" : Nat)"+args(all.filter(i=>!mapping.has(i)))];
+      signature.push(...premises(target.values,[]));
+      const values=[...all.map(symbol),...target.values.map((_,i)=>"given"+(i+1))];
+      for(const id of target.rules){
+        const r=p.rules[id-1];
+        if(r.scope&&mapping.has(-r.then)&&r.when.length===1&&mapping.has(r.when[0]))
+          values.push("(by intro h; omega)");
+        else{signature.push("    (rule"+id+" : "+term(r)+")");values.push("rule"+id);}
+      }
+      add("noSingleValue","No single whole-number entry meets both requirements",
+        [...signature,"    : False := by","  exact incompatibleDuties "+values.join(" ")],core,target.values);
+    }
+  }
   lines.push("","end DocumentProof","");
-  return {code:lines.join("\n"),statements};
+  return {code:lines.join("\n"),statements,comparisons};
 }

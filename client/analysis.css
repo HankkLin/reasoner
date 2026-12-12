@@ -103,6 +103,10 @@
   .pa-vocab{grid-template-columns:minmax(0,1fr)}
 }
 
+.pa-difference{background:#f5f4eb;border-left:3px solid #918756;border-radius:6px;padding:14px 16px;margin:14px 0}
+.pa .pa-difference p,.pa-difference li{margin:8px 0 0;font-size:15px}
+.pa-difference ol{padding-left:20px;margin:0}
+
 .pa-hypothesis input[type=number]{font:inherit;color:inherit;background:white;max-width:12em;border:1px solid #888e82;border-radius:8px;padding:9px}
 .pa-scale{margin:16px 0;font-size:15px}
 .pa-scale>div{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
