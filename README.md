@@ -48,6 +48,23 @@ These additions are on develop. The m14 release and its pitch work with the orig
 
 For a conflicting plan choose **Compare schedules**. Each row tests a different course as already completed or a higher course limit, until all remaining courses fit within the limit. The planner reruns its exact search for each row. The option selected first is a hypothetical change, with no access to student records. Choose **Try in plan** to see the schedule, or close the dialog to leave the draft untouched. **Undo** restores the prior inputs. If availability is missing, supply it before comparing dates.
 
+### Test a sentence in another example
+
+Choose **Use a sentence** in Graduation plan or any of the five illustrations. Edit the starting wording, then choose **Review values**. Compare the current and proposed fields before you select **Use these values**. You can cancel without applying anything. Unsupported conditions stop at review. You can always change the fields directly.
+
+| Example | Wording to try |
+| --- | --- |
+| Graduation plan | Can I graduate by May 2028 with up to 3 courses per term? |
+| Internship eligibility | Graduate in June 2029. The internship accepts graduates from March 2029 through June 2029. |
+| Shared payment | Split $75.50 equally among two people with a $35 cap. |
+| Student placements | Place 12 students in 9 slots. |
+| Plan renewal | Keep a 15% discount on a $108 plan. The renewal rule keeps the discount. |
+| Refund window | Purchased 2028-02-29. Delivered 2028-03-04. Allow refunds within 21 days of purchase. |
+
+The planner accepts May or December in 2027, 2028 or 2029. A new deadline keeps the current courses. A refund proposal can omit both dates to keep them. The customer promise still starts at delivery. Each example checks a bounded question with its own assumptions.
+
+**Draft** marks examples you changed in this tab. Returning to a draft restores the form and recalculates saved inputs. The membership example asks you to confirm the purchase lists again. Changing the plan or replacing its written lists discards those overrides. Reset clears one example. Refreshing the page clears all drafts. This feature does not persist data to browser storage.
+
 ## Local setup
 
 Use Git, tar, Node.js 24 or newer with npm, Chrome, and Lean **4.36.0** with Lake. The repository pins the Lean toolchain in `lean-toolchain`. With Elan installed, run `lean --version` from the repository first. Keep the matching Lean binaries available on PATH while serving the preview. Chrome is the default Playwright channel.

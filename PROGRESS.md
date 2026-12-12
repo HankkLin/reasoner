@@ -145,4 +145,14 @@ Local pitch materials use synthetic data. A Chrome playback of the 177.88-second
 
 Next, repeat both cumulative regression passes, validate the local pitch files and exercise input and recovery in additional browsers. Keep the published preview unchanged.
 
+## After m14 · sentence review and tab drafts
+
+On develop `4023aa1`, `npm run release:check` passed all 249 checks in 27 suites twice, including the clean offline dependency install. All 19 build artifacts matched (digest `c432f11227ef72f7d9f176f000dfba9bf508ff0370826b8eeeea12bd7d1a04a8`). Across both ten-run streaks, local analysis peaked at 15 ms, repair including Lean at 110 ms and simulated outage recovery at 3,994 ms. The two full typed journeys took 8.72 and 8.58 seconds with scripted input. Chrome verified the separate pinned build, three policy samples and offline pitch on the running preview. Firefox checked 95 conditions at each of two sizes on the matching application source. The stable default and m14 tag stayed on `11f205a`.
+
+- `63f44f8` passed 146 checks in six suites. The reader accepts a constrained sentence in all six secondary examples. It now rejects quantities beyond the calculators’ limits, including 501 placements and 366 refund days. Negation, conflicting clauses and extra questions cannot be silently discarded.
+- `0c2f49a` passed 84 checks in eight suites. Review displays changed and unchanged values. A separate test round-tripped 1,200 sets of facts. Browser checks exercised confirmation, cancellation, late responses, undo and recovery. Manual inspection caught a partially hidden title at 320 pixels. After the fix the longest review showed the title and buttons at 320 by 640. Firefox exercised all six new dialogs and the membership pitch at two sizes, 143 checks per size with no console errors or outside requests.
+- `c75c0aa` passed 115 checks in ten suites, including the draft and 50-entry undo cases. Mobile inspection showed three edited examples marked in the gallery. Changing the source lists clears old mappings. A second tab in the same browser context and a reload started fresh. The one-page local pitch card was rendered and checked against all seven chapter times.
+
+Next, check text-based PDF input and repeat cumulative verification on the final source. Leave the stable m14 preview on the published revision. Human testing and live authenticated reads remain unverified.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
