@@ -9,7 +9,8 @@
 | M3 | Passed | Lean proofs, matching binary and negative control |
 | M4 | Passed | Bounded history search and reversible repairs |
 | M5 | Passed | Interactive replay, grant evidence, repair and undo |
-| M6–M14 | Pending | Parse and confirm typed proposals locally |
+| M6 | Passed | Offline parsing, editable interpretations and stale-result invalidation |
+| M7–M14 | Pending | Read Whop metadata with explicit source labels |
 
 ## M1
 
@@ -40,5 +41,11 @@ Manual synthetic check with Archive and Guild found loss of Handbook in 11 searc
 Tested `f2a0cda` with `npm run verify -- --through m05`. All 17 tests across 6 suites passed, including a clean Lean build and the full Chrome journey. The original feature commit failed development smoke because the proxy had intercepted the client module. The fix scopes proxying to `/api/` and adds failed-resource checks. A second regression stopped mobile events from reordering. Browser checks covered cancellation retaining access, forward and backward steps, loss, proof scope, repair, undo, reduced motion and controls in view at 1280×720.
 
 Agent reviewed the timeline and sampled moving connectors in both directions at 1366×768 and 390×844. The current flow confirms the sample only. No participant feedback or private service reads. Next, support edited text and block unresolved clauses.
+
+## M6
+
+Tested `2b58685` with `npm run verify -- --through m06`. All 78 cumulative tests passed across 7 suites including clean proof, type, build and preview checks. Local grammar fixtures matched 30 membership paraphrases (including negation) and 8 numeric/date cases. All 20 intentionally unresolved inputs were blocked. Additional checks rejected bad types and unconfirmed or contradictory source text. Chrome confirmed a paraphrase, changed scope, invalidated previous results and blocked an ambiguous exception.
+
+Agent reviewed the confirmation layout at 1280×720. The parser recognizes a scoped grammar and requires human confirmation. These are authored fixtures, not a model or general accuracy evaluation. No paid calls. Next, separate public, authorized catalog and sandbox reads and exercise offline recovery.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
