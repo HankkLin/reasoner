@@ -6,6 +6,7 @@ import { openBrowser, testPreview } from "./support.ts";
 import { expect as see, type Browser, type Page } from "@playwright/test";
 import { beforeAll, afterAll } from "vitest";
 import { trackErrors } from "./journey.ts";
+import { layout } from "./accessibility.ts";
 
 let browser:Browser;
 let pair:Awaited<ReturnType<typeof testPreview>>;
@@ -143,5 +144,40 @@ test("browsing examples and going back keeps an in-progress edit and a confirmed
     await click("Back");
     await see(page.getByLabel("Bill total (USD)")).toHaveValue("83.24");
     await see(page.locator("[data-verdict]")).toHaveCount(0);
+  });
+});
+
+test("the review action stays in sight at intermediate laptop and phone heights",async()=>{
+  await session(async(page)=>{
+    for (const [width,height] of [[1440,815],[1536,864],[1100,768],[1024,768],[375,740],[360,740]]) {
+      await page.setViewportSize({width,height});
+      const bounds=await page.getByRole("button",{name:"Review rule"}).boundingBox();
+      expect.soft(bounds!.y + bounds!.height,width+" × "+height).toBeLessThanOrEqual(height);
+    }
+  });
+});
+
+test("320px wrapping keeps ordinary benefit names legible beside long product names",async()=>{
+  await session(async(page,click)=>{
+    const plan="CommunitySupporterMembershipBonus";
+    const shared="D".repeat(64);
+    await page.setViewportSize({width:320,height:640});
+    await page.getByLabel("Proposed rule").fill("When "+plan+" expires, revoke all benefits.");
+    await click("Review rule");
+    await page.getByRole("textbox",{name:"Lifetime grants"}).fill(shared);
+    await page.getByRole("textbox",{name:plan+" grants"}).fill(shared+", PDFs");
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/expires/}).click();
+    await layout(page,"long labels at 320");
+    const rows=await page.locator(".grant-name").evaluateAll(items=>items.map(item=>{
+      const range=document.createRange();
+      range.selectNodeContents(item.firstChild!);
+      return {lines:range.getClientRects().length, benefit:item.querySelector("strong")!.offsetHeight};
+    }));
+    expect(rows[0].lines).toBe(1);
+    expect(rows[2].benefit).toBeLessThan(26);
+    await click("Repair rule");
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await layout(page,"long labels after repair");
   });
 });

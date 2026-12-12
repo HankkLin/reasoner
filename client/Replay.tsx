@@ -33,7 +33,10 @@ export function Replay(initial: Review) {
     (overlap.length ? " Two purchases now support " + list.format(overlap) + "." : "")
     : event.type === "cancel" ? "Renewal stops. All benefits stay active through the paid period."
     : result.explanation;
-  const title = !final ? eventTitle(event) : frame.lost.length ? frame.lost.join(", ") + " access disappears"
+  const lostTitle = frame.lost.join(", ").length > 36
+    ? (frame.lost.length === 1 ? "One benefit disappears" : frame.lost.length + " benefits disappear")
+    : frame.lost.join(", ") + " access disappears";
+  const title = !final ? eventTitle(event) : frame.lost.length ? lostTitle
     : frame.grants.length ? "Independent access stays active" : "The subscription ends";
   async function changePolicy() {
     if (busy) return;
