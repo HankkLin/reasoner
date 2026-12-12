@@ -5,7 +5,7 @@ import {analyzeMembership} from "../server/membership.ts";
 import {example as purchase} from "./member-cases.ts";
 import {reviewNames} from "../client/NameWarning.tsx";
 import {startsCondition} from "../client/document.ts";
-import {composeRule} from "../client/template.ts";
+import {addBenefits,composeRule} from "../client/template.ts";
 import {openBrowser,testPreview} from "./support.ts";
 
 const example="When Gold expires, remove all Gold benefits. Keep lifetime access.";
@@ -220,4 +220,96 @@ test("ordinary class titles remain available without an eligibility warning",()=
     const text="Lifetime grants: "+name+". Gold grants: "+name+", Chat. "+example;
     expect(parseRule({domain:"membership",text}).mappings).toEqual({lifetime:[name],recurring:[name,"Chat"]});
   }
+});
+
+// Each phrase can change whether the two purchases overlap. Treating it
+// as part of the title instead can hide a conflict behind a clean replay.
+const limits = [
+  "excludes weekends","excluding Sundays","excluded on holidays","barring a refund","in case of refund",
+  "in the event of cancellation","excepting renewals","except for new subscribers",
+  "through the end of the term","through the semester","valid through term end","valid through the billing period",
+  "on the first day","on the last business day","on the second Monday","on the final week",
+  "valid to 2028","starting January","starting on September 1","starting next month","effective immediately",
+  "renewed monthly","renews annually","renewed every year","renewable weekly",
+  "disabled on expiry","removed on expiration","beyond expiry","valid at renewal","at expiry",
+  "available weekdays","available on weekends","per semester","per academic term","per billing cycle",
+  "in-case-of refund","through   the   end of term","ｂａｒｒｉｎｇ　ａ refund"
+];
+
+test("exclusions and access windows cannot turn an overlapping grant into an unrelated benefit",async()=>{
+  for(const phrase of limits){
+    const label="Workshop "+phrase;
+    const policy="Lifetime grants: Workshop. Gold grants: "+label+", Chat. "+example;
+    for(const text of [policy,forms[0](phrase),forms[1](phrase),forms[3](phrase),"Will I keep "+label+" when Gold expires?"]){
+      const parsed=parseRule({domain:"membership",text});
+      expect(parsed.supported,text).toBe(false);
+      expect(parsed.mappings,text).toBeUndefined();
+      expect(parsed.needsRule,text).toBeUndefined();
+      expect(parsed.needsList,text).toBeUndefined();
+      expect(parsed.issues.join(" "),text).toContain("condition");
+    }
+    const scenario=purchase("Lifetime","Gold","Workshop");
+    scenario.facts.products[1].benefits=[label,"Chat"];
+    const result=await analyzeMembership({...scenario,proposal:policy},".");
+    expect(result.verdict,policy).toBe("Unknown");
+    expect(result.proof).toBeNull();
+  }
+});
+
+test("the document, draft builder and manual lists flag the same time or eligibility limits",()=>{
+  for(const phrase of limits){
+    const title="Workshop "+phrase;
+    expect(startsCondition("## 3.2 **"+phrase+"**"),phrase).toBe(true);
+    expect(reviewNames([title]),phrase).toEqual([title]);
+    expect(composeRule({plan:"Gold",lifetime:"Workshop",recurring:title,expiry:"associated",focus:""}).text,phrase).toBeUndefined();
+    expect(addBenefits("Lifetime grants: Workshop. "+example,"Gold",title).text,phrase).toBeUndefined();
+  }
+});
+
+test("names can still refer to schedules or courses without limiting a grant",()=>{
+  for(const label of ["Starting Blocks","Monthly archive","Through the Lens","Available Light","The First Day",
+    "Effective Writing","Renewable Energy","Holiday Workshop","Weekend Pass","Term Project","Billing Basics",
+    "Exclusion Lab","Semester Review","Year One","Studio 2028","Office hours","June Workshop"]){
+    const text="Lifetime grants: "+label+". Gold grants: "+label+", Chat. "+example;
+    expect(parseRule({domain:"membership",text}).mappings,label).toEqual({lifetime:[label],recurring:[label,"Chat"]});
+    expect(reviewNames([label]),label).toEqual([]);
+    expect(startsCondition(label),label).toBe(false);
+  }
+});
+
+test.each([390,1280])("omitting or including a weekend exclusion prevents an unsupported verdict at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(4000);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const editor=page.getByLabel("Proposed rule",{exact:true});
+    const submit=button("Confirm and replay");
+    const posts:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname.split("/").at(-1)!)});
+    const shared="Lifetime grants: Workshop. Gold grants: Workshop, Chat. "+example;
+    await page.goto(pair.url);
+    await editor.fill(shared.replace("Workshop, Chat","Workshop excludes weekends, Chat"));
+    await button("Review rule").click();
+    await see(page.getByRole("alert")).toContainText("excludes weekends");
+    await see(submit).toBeDisabled();
+    await button("Revise proposal").click();
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill(shared+"\n\nExcludes weekends.");
+    await button("Choose paragraphs").click();
+    const rows=page.getByRole("group",{name:"Policy paragraphs"}).getByRole("checkbox");
+    await rows.first().check();
+    await page.getByRole("checkbox",{name:/included all relevant/}).check();
+    await see(button("Use selected text")).toBeDisabled();
+    await button("Review line 3").click();
+    await see(page.locator(".paragraphs mark")).toHaveText("Excludes");
+    await see(rows.last()).not.toBeChecked();
+    await rows.last().check();
+    await button("Use selected text").click();
+    await button("Review rule").click();
+    await see(page.getByRole("alert")).toContainText("Excludes weekends");
+    await see(submit).toBeDisabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    expect(posts).toEqual(["parse","parse"]);
+  }finally{await browser.close();await pair.stop()}
 });
