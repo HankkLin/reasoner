@@ -84,9 +84,9 @@ textarea { display: block; resize: vertical; }
   .masthead .wrap { min-height: 66px; }
   .brand { font-size: 24px; gap: 5px; }
   .brand .mark { width: 23px; }
-  .optional, nav code { display: none; }
+  .optional, nav .version code { display: none; }
   nav { gap: 0; }
-  nav button, nav .version { margin: 0; padding-inline: 7px; border: none; }
+  nav > button, nav .version { margin: 0; padding-inline: 7px; border: none; }
   nav .version { gap: 2px; }
   .intro { display: block; margin: 20px 0; }
   .intro h1 { font-size:clamp(32px,9vw,45px); }
