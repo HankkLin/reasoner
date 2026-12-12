@@ -25,6 +25,10 @@ Each example supplies a focused question. The offline parser understands a limit
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits. You can also ask “Will I lose access to Workshop when Gold expires?” or “What happens to Workshop when Gold ends?” with a rule for Gold.
 
+You can start with just that question in **Proposed rule**. Choose **Review rule → Add missing details**. Select the expiry action in your policy and enter both lists. For the example, select **Remove all plan benefits**, enter `Workshop` under **Lifetime benefits** and `Workshop, Office hours` under **Plan benefits**. Choose **Add to draft** to keep your question and add those details. Check the complete wording, including any exceptions, before confirming. Asterisk gives no verdict from a question alone.
+
+This shortcut appears only for one clear question typed or pasted directly. For a document excerpt or a draft with additional clauses, include the expiry rule in the text. A pending refund could change the outcome. Keep that condition with the rule even if the checker must stop.
+
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
 
 You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule. For a multiword plan, use double quotes every time you mention it, as in `When "Gold Plus" expires, remove all "Gold Plus" benefits.`

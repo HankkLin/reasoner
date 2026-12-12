@@ -5,18 +5,19 @@ import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
 
 export type RuleFields = {
   plan:string; lifetime:string; recurring:string; focus:string;
-  expiry:"associated"|"membership-only-v1";
+  expiry:""|"associated"|"membership-only-v1";
 };
 type Proposal = {choices:string[]; text?:string; issue?:string; invalid?:(keyof RuleFields)[]};
 
 // Never shorten input or silently turn part of a name into a new clause.
 // Only offer a draft that the checker can read back as exactly these fields.
-export function composeRule(fields:RuleFields):Proposal {
+export function composeRule(fields:RuleFields,originalQuestion?:string):Proposal {
   const {expiry,focus}=fields;
   const lifetime=benefitList(fields.lifetime);
   const recurring=benefitList(fields.recurring);
   const choices=[...new Set([...(lifetime??[]),...(recurring??[])])];
   const stop=(issue:string,...invalid:(keyof RuleFields)[])=>({choices,issue,invalid});
+  if(!expiry) return stop("Choose what the policy does at expiry.","expiry");
   if(fields.plan.length>128) return stop("Use a plan name up to 64 characters.","plan");
   const name=normalizeLabel(fields.plan.trim());
   const plan=/^[A-Z][\w+-]{0,39}$/.test(name) ? name : '"'+name+'"';
@@ -39,13 +40,25 @@ export function composeRule(fields:RuleFields):Proposal {
   if(!writtenBenefits(fields.lifetime))unclear.push("lifetime");
   if(!writtenBenefits(fields.recurring))unclear.push("recurring");
   if(unclear.length) return stop("Use simple benefit names here. If a condition affects access, include it in the proposed rule. You can enter other names during review.",...unclear);
-  const lines=["Lifetime grants: "+lifetime.join(", ")+".",plan+" grants: "+recurring.join(", ")+".",rule,"Keep lifetime access."];
-  if(focus) lines.push("Will "+focus+" stay when "+plan+" expires?");
+  const lines=["Lifetime grants: "+lifetime.join(", ")+".",plan+" grants: "+recurring.join(", ")+".",rule];
+  if(originalQuestion!==undefined){
+    const request=check(originalQuestion).needsRule;
+    if(!request || request.target!==name || request.benefit!==focus)
+      return stop("Return to the editor and check the original question.");
+    lines.unshift(originalQuestion);
+  } else {
+    lines.push("Keep lifetime access.");
+    if(focus) lines.push("Will "+focus+" stay when "+plan+" expires?");
+  }
   const text=lines.join("\n");
   if(text.length>1200) return stop("This draft exceeds 1,200 characters. Use shorter names without dropping any conditions.");
   if(focus && !choices.includes(focus))
-    return stop("“"+focus+"” is missing from the lists. Choose another benefit or all benefits.","focus");
+    return originalQuestion!==undefined
+      ? stop("“"+focus+"” is missing from the lists. Check the purchase details or revise your question.","lifetime","recurring")
+      : stop("“"+focus+"” is missing from the lists. Choose another benefit or all benefits.","focus");
   const parsed=check(text);
+  if(originalQuestion!==undefined && parsed.question?.benefit!==focus)
+    return stop(parsed.issues[0]??"Check the benefit names in your question and both lists.","lifetime","recurring");
   if(focus && parsed.question?.benefit!==focus)
     return stop("Choose all benefits, then select the benefit during review. This name is unclear in a written question.","focus");
   if(!parsed.supported || parsed.clauses.length!==lines.length || parsed.values.target!==name ||

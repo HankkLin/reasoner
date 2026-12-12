@@ -13,7 +13,14 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 .confirm .quote, .issues, .confirm-grid, .outcome, .modal-body { overflow-wrap: anywhere; }
 .notice { color: var(--green); font-size: 14px; }
 .issues { background: #fff3e9; padding: 18px; border-radius: 12px; }
+.issues.question-start { color:var(--green); background:#edf4ed; }
+.question-start p { color:var(--ink); }
 .issues h2 { font-size: 26px; margin-bottom: 12px; }
+@media (max-width:380px) {
+  .confirm:has(.question-start) .quote { font-size:18px; margin-block:8px 14px; padding:12px; }
+  .issues.question-start { padding:14px; }
+  .question-start h2 { font-size:22px; margin-bottom:8px; }
+}
 .mapping-head, .sources { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
 .mapping-head h2 { margin-bottom: 0; }
 .mapping-head button, .catalog button { padding: 6px 10px; }

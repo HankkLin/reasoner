@@ -61,7 +61,8 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
     place(text,source);
   }
 
-  if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} remember={save} back={updated => {
+  if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} remember={save}
+    complete={text=>{setReview(false);replaceDraft(text)}} back={updated => {
     if (updated) {
       if (excerpt && updated.focus !== excerpt.focus) edit(draft,{lines:excerpt.lines,focus:updated.focus});
     }
@@ -95,7 +96,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
       <div className="details"><span><span id="input-help" role={tooLong?"alert":undefined}>
         {tooLong ? "This rule exceeds 1,200 characters. Shorten it without dropping any conditions."
           : excerpt ? "Confirm that this includes every relevant condition. Editing removes the source reference."
-          : "Try the sample or enter one expiry rule. Next, confirm what each purchase unlocks."}</span>
+          : "Start with one expiry rule or a question about a plan. Confirm what each purchase unlocks."}</span>
         {previous && <> <button className="restore" onClick={()=>{
           backup(undefined);
           place(previous.text,previous.source,previous.mapping);

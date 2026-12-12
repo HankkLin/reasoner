@@ -6,6 +6,7 @@ import {example} from "./member-cases.ts";
 import {openBrowser,testPreview} from "./support.ts";
 import {trackErrors} from "./journey.ts";
 import {layout,scan} from "./accessibility.ts";
+import {composeRule} from "../client/template.ts";
 
 const rule="When Gold expires, remove all Gold benefits. Keep lifetime access.";
 const policy="Lifetime grants: Workshop. Gold grants: Workshop, Chat. "+rule;
@@ -66,6 +67,196 @@ test("a question alone is never an expiry rule or a confirmed answer",()=>{
   expect(read(question)).toMatchObject({supported:false,values:{}});
   expect(read("Gold grants: Workshop. "+question).supported).toBe(false);
 });
+
+const firstQuestion='Will I lose access to Workshop when "Gold Plus" expires?';
+test("only an unambiguous question on its own can open a blank rule form",async()=>{
+  for(const [text,target,benefit] of [
+    [question,"Gold","Workshop"],[firstQuestion,"Gold Plus","Workshop"],
+    ["Which benefits stay once Premium ends?","Premium",""],
+    ["Question: Do I keep Café when the Atlas plan expires?","Atlas","Café"]
+  ]){
+    const parsed=read(text);
+    expect(parsed).toMatchObject({supported:false,values:{},needsRule:{target,benefit}});
+    expect(parsed.question).toBeUndefined();
+    expect(parsed.issues.join(" ")).toContain(target);
+    expect(parsed.issues.join(" ")).not.toContain("Pro expires");
+    const answer=await analyzeMembership({...example("Lifetime",target),proposal:text},".");
+    expect(answer.verdict).toBe("Unknown");
+    expect(answer.proof).toBeNull();
+  }
+  for(const text of [policy+" "+question, question+" Unless my refund clears.",question+"\n"+question,
+    "Lifetime grants: Workshop. "+question,"Keep lifetime access. "+question,question+" Also end access.",
+    "Will it stay when Gold expires?","Will I keep Workshop if Gold ends?","Will Workshop stay when it expires?"]){
+    expect(read(text).needsRule,text).toBeUndefined();
+  }
+});
+
+test("completing a question preserves its words and requires an action and both lists",()=>{
+  const fields={plan:"Gold Plus",lifetime:"Workshop",recurring:"Workshop, Chat",focus:"Workshop",expiry:"associated"} as const;
+  for(const expiry of ["associated","membership-only-v1"] as const){
+    const {text}=composeRule({...fields,expiry},firstQuestion);
+    expect(text?.startsWith(firstQuestion+"\n")).toBe(true);
+    const result=read(text!);
+    expect(result).toMatchObject({supported:true,question:{target:"Gold Plus",benefit:"Workshop"},
+      mappings:{lifetime:["Workshop"],recurring:["Workshop","Chat"]},values:{target:"Gold Plus",expiry}});
+    expect(result.clauses.map(c=>c.kind)).toEqual(["question","grants","grants","expiry"]);
+  }
+  for(const overrides of [{expiry:""},{lifetime:""},{recurring:""},{plan:"Silver"},{focus:"Chat"},
+    {recurring:"Workshop upon payment"}, {lifetime:"Museum",recurring:"Theater"},
+    {recurring:"Access to Workshop, Workshop"}] as const){
+    expect(composeRule({...fields,...overrides},firstQuestion).text).toBeUndefined();
+  }
+  for(const original of [firstQuestion+" Unless paid.",question,firstQuestion+" "+firstQuestion,firstQuestion+" ".repeat(1190)]){
+    expect(composeRule(fields,original).text).toBeUndefined();
+  }
+  const plural="What will I keep when Gold expires?";
+  const all=composeRule({...fields,plan:"Gold",focus:""},plural).text;
+  expect(read(all!).question).toEqual({target:"Gold",benefit:""});
+});
+
+test("question-first drafts keep the plan, benefit, action and original words across 1,890 combinations",()=>{
+  const plans=["Gold","GOLD","Silver Pro","Student’s Circle","R&D Plus","eLearning Center","A".repeat(64),"会员 高级","C++"];
+  const labels=["Workshop","C++","Founder’s Kit","Cafe\u0301","Office hours","写真","Z".repeat(64)];
+  let drafts=0;
+  for(const plan of plans) for(const label of labels){
+    const token=plan==="Gold" || plan==="GOLD" ? plan : '"'+plan+'"';
+    const name=label.normalize("NFC");
+    const events=["when "+token+" expires","after my "+token+" membership ends","once the "+token+" subscription runs out"];
+    const single=["Will I keep "+label,"Do I still keep "+label,"Will I lose access to "+label,
+      "What happens to "+label,"Will "+label+" stay","Can I access "+label,
+      "Will "+label+" still be available","Will I still have access to "+label];
+    const all=["Which benefits stay","What will I lose"];
+    for(const form of [...single,...all]) for(const event of events){
+      const original=form+" "+event+"?";
+      const focus=all.includes(form)?"":name;
+      const seed={plan,focus,lifetime:label,recurring:label+", Digital archive"};
+      expect(read(original),original).toMatchObject({supported:false,needsRule:{target:plan,benefit:focus}});
+      for(const expiry of ["associated","membership-only-v1"] as const){
+        const {text}=composeRule({...seed,expiry},original);
+        expect(text?.startsWith(original+"\n"),original).toBe(true);
+        expect(read(text!),original).toMatchObject({supported:true,values:{target:plan,expiry},
+          question:{target:plan,benefit:focus},mappings:{lifetime:[name],recurring:[name,"Digital archive"]}});
+        drafts++;
+      }
+      for(const extra of [" Unless their renewal failed.","\n"+original," Recordings require a receipt."]){
+        const parsed=read(original+extra);
+        expect(parsed.needsRule,original+extra).toBeUndefined();
+        expect(parsed.supported,original+extra).toBe(false);
+      }
+      for(const extra of [" once payment clears"," on receipt of payment"," for 3 months"])
+        expect(composeRule({...seed,lifetime:label+extra,expiry:"associated"},original).text,original+extra).toBeUndefined();
+    }
+  }
+  expect(drafts).toBe(3780);
+});
+
+test("a specific exception gets a review warning even when the plan and action are already clear",()=>{
+  for(const detail of ["Unless the customer has a refund pending","Except during a trial","While a dispute is open"]){
+    const parsed=read(policy+" "+detail+".");
+    expect(parsed.supported).toBe(false);
+    expect(parsed.issues).toHaveLength(1);
+    expect(parsed.issues[0]).toContain(detail);
+    expect(parsed.issues[0]).toContain("condition");
+    expect(parsed.issues[0]).not.toContain("Name the membership");
+    expect(parsed.needsRule).toBeUndefined();
+  }
+});
+
+test.each([320,390,1280])("start with a question, enter the actual policy and undo without losing the question at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:720}});
+    page.setDefaultTimeout(4800);
+    const errors=trackErrors(page),posts:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname.split("/").at(-1)!)});
+    const btn=(name:string)=>page.getByRole("button",{name,exact:true});
+    const click=(name:string)=>btn(name).click();
+    const field=(name:string)=>page.getByRole("textbox",{name,exact:true});
+    const editor=field("Proposed rule");
+    const dialog=page.getByRole("dialog");
+    const open=btn("Add missing details");
+    const apply=btn("Add to draft");
+    const confirm=btn("Confirm and replay");
+    const action=dialog.getByRole("combobox",{name:"At expiry",exact:true});
+    await page.goto(pair.url);
+    await editor.fill(firstQuestion);
+    await click("Review rule");
+    await see(open).toBeVisible({timeout:1650});
+    await see(page.getByRole("alert")).toHaveCount(0);
+    await see(confirm).toHaveCount(0);
+    await see(page.getByRole("heading",{name:/What happens when Gold Plus expires/})).toBeVisible();
+    await see(open).toBeInViewport({ratio:1,timeout:1400});
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await open.press("Enter");
+    await see(dialog).toContainText(firstQuestion);
+    await see(action).toHaveValue("");
+    await see(field("Lifetime benefits")).toHaveValue("");
+    await see(field("Plan benefits")).toHaveValue("");
+    await see(apply).toBeDisabled();
+    await field("Lifetime benefits").fill("Workshop");
+    await page.keyboard.press("Escape");
+    await see(open).toBeFocused();
+    await open.click();
+    await see(field("Lifetime benefits")).toHaveValue("");
+    for(const undo of [true,false]){
+      await field("Lifetime benefits").fill("Recordings");
+      await field("Plan benefits").fill("Chat");
+      await see(apply).toBeDisabled();
+      await action.selectOption(undo?"membership-only-v1":"associated");
+      await see(dialog.getByRole("alert")).toContainText("Workshop");
+      await field("Lifetime benefits").fill("Workshop");
+      await field("Plan benefits").fill("Workshop once payment clears, Chat");
+      await see(dialog.getByRole("alert")).toContainText("condition");
+      await see(apply).toBeDisabled();
+      await field("Plan benefits").fill("Workshop, Chat");
+      await see(apply).toBeEnabled();
+      await see(dialog.locator("[data-template]")).toContainText(firstQuestion);
+      if(width>=390) await see(apply).toBeInViewport({ratio:1,timeout:1000});
+      await layout(page,"complete a question");
+      if(width===390 && undo) await scan(page,"complete a question");
+      await apply.click();
+      await see(editor).toBeFocused();
+      const text=await editor.inputValue();
+      expect(text.startsWith(firstQuestion+"\n")).toBe(true);
+      expect(text).toContain(undo?'remove only "Gold Plus" grants':'remove all "Gold Plus" benefits');
+      if(undo){
+        await click("Undo replacement");
+        await see(editor).toHaveValue(firstQuestion);
+        await click("Review rule");
+        await open.click();
+      }
+    }
+    expect(posts).toEqual(["parse","parse"]);
+    await click("Review rule");
+    await see(page.getByLabel("Benefit to check")).toHaveValue("Workshop");
+    await see(field("Gold Plus grants")).toHaveValue("Workshop, Chat");
+    await see(confirm).toBeEnabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await confirm.click();
+    await page.getByRole("button",{name:/Gold Plus expires/}).click();
+    await see(page.locator("[data-focus-answer]")).toContainText("Workshop is lost");
+    await click("Repair rule");
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await see(page.locator("[data-focus-answer]")).toContainText("Workshop stays");
+    await click("Edit rule");
+    await editor.fill(firstQuestion+" Unless the customer has a refund pending.");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("refund pending");
+    await see(open).toHaveCount(0);
+    await see(confirm).toBeDisabled();
+    await click("Revise proposal");
+    await click("Use a document");
+    await field("Policy text").fill(firstQuestion);
+    await click("Choose paragraphs");
+    await click("Use selected text");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("Gold Plus");
+    await see(open).toHaveCount(0);
+    await see(confirm).toBeDisabled();
+    expect(posts.filter(v=>v!=="parse")).toEqual(["analyze","repair"]);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},45_000);
 
 test.each([390,1280])("ask about one benefit, inspect the reading, repair it and change the question at %spx",async width=>{
   const pair=await testPreview(),browser=await openBrowser();

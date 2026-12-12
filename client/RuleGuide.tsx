@@ -8,8 +8,14 @@ const sample:RuleFields={
   expiry:"associated",focus:""
 };
 
-export function RuleGuide({use,close,replacing}:{use:(text:string)=>void; close:()=>void; replacing:boolean}) {
-  const [fields,edit]=useState(sample);
+type GuideProps={
+  use:(text:string)=>void; close:()=>void; replacing:boolean;
+  question?:{text:string;target:string;benefit:string};
+};
+
+export function RuleGuide({use,close,replacing,question}:GuideProps) {
+  const [fields,edit]=useState<RuleFields>(question
+    ? {plan:question.target,focus:question.benefit,lifetime:"",recurring:"",expiry:""} : sample);
   const [compose,load]=useState<typeof composeRule>();
   const [failed,fail]=useState(false);
   useEffect(()=>{
@@ -20,7 +26,8 @@ export function RuleGuide({use,close,replacing}:{use:(text:string)=>void; close:
     return ()=>{active=false};
   },[]);
 
-  const result=compose?.(fields);
+  const ready=!question || (fields.expiry && fields.lifetime.trim() && fields.recurring.trim());
+  const result=ready ? compose?.(fields,question?.text) : undefined;
   const {text,choices=[],issue,invalid=[]}=result??{};
   function field(key:"plan"|"lifetime"|"recurring",title:string) {
     return <label>{title}<input value={fields[key]} autoComplete="off" spellCheck={false}
@@ -28,40 +35,43 @@ export function RuleGuide({use,close,replacing}:{use:(text:string)=>void; close:
       onChange={e=>edit({...fields,[key]:e.target.value})}/></label>;
   }
 
-  return <Dialog title="What can I enter?" close={close}>
-    <div className="rule-guide">
-      <p><strong>Which benefits stay when the plan expires?</strong> Enter one rule to find out. A full document and a separate question are optional.</p>
+  return <Dialog title={question?"Add missing details":"What can I enter?"} close={close}>
+    <div className="rule-guide" data-completing={question?true:undefined}>
+      {!question && <p><strong>Which benefits stay when the plan expires?</strong> Enter one rule to find out. A full document and a separate question are optional.</p>}
       <div className="builder">
         <div className="builder-fields">
-          <h3>Build a rule</h3>
-          {field("plan","Plan name")}
+          <h3>{question ? question.target : "Build a rule"}</h3>
+          {!question && field("plan","Plan name")}
           <label>At expiry<select value={fields.expiry}
             onChange={e=>edit({...fields,expiry:e.target.value as RuleFields["expiry"]})}>
+            {question && <option value="">Choose an action</option>}
             <option value="associated">Remove all plan benefits</option>
             <option value="membership-only-v1">Remove only plan grants</option>
           </select></label>
           {field("lifetime","Lifetime benefits")}
           {field("recurring","Plan benefits")}
           <small>Separate names with commas. Spell shared benefits the same way in both purchases.</small>
-          <label>Question about (optional)<select value={fields.focus} aria-invalid={invalid.includes("focus")}
+          {!question && <label>Question about (optional)<select value={fields.focus} aria-invalid={invalid.includes("focus")}
             aria-describedby={invalid.includes("focus")?"template-issue":undefined}
             onChange={e=>edit({...fields,focus:e.target.value})}>
             <option value="">All benefits</option>
             {!!fields.focus && !choices.includes(fields.focus) && <option value={fields.focus} disabled>{fields.focus} · Missing</option>}
             {choices.map(name=><option key={name}>{name}</option>)}
-          </select></label>
+          </select></label>}
         </div>
         <div className="builder-example">
-          <h3><Mark size={17}/>Your draft</h3>
+          <h3><Mark size={17}/>{question && !text ? "Your question" : "Your draft"}</h3>
+          {question && !text && <p data-question>{question.text}</p>}
           {text && <p data-template>{text}</p>}
           {issue && <p id="template-issue" role="alert">{issue}</p>}
           {!compose && <p role="status">{failed
-            ? "The builder couldn’t load. You can still enter a rule directly. Try “When Gold expires, remove all Gold benefits.”"
-            : "Preparing the example…"}</p>}
-          <p className="caption">Put quotes around longer names like “Gold Plus” when typing. You can add lists and choose a benefit during review. Leave out customer details.</p>
-          {replacing && <p className="caption">This replaces your current draft. You can undo the change before editing.</p>}
+            ? "The form couldn’t load. Close it and type your rule in the editor."
+            : "Preparing the form…"}</p>}
+          {question ? <p className="caption">Include any exceptions before review. Leave out customer details.</p>
+            : <p className="caption">Put quotes around longer names like “Gold Plus” when typing. You can add lists and choose a benefit during review. Leave out customer details.</p>}
+          {replacing && !question && <p className="caption">This replaces your current draft. You can undo the change before editing.</p>}
           <button className="primary" disabled={!text} onClick={()=>{if(text)use(text)}}>
-            {replacing?"Replace draft":"Use this rule"}<Icon name="arrow"/>
+            {question?"Add to draft":replacing?"Replace draft":"Use this rule"}<Icon name="arrow"/>
           </button>
         </div>
       </div>

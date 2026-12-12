@@ -10,10 +10,17 @@ dialog:has(.rule-guide) { width:min(94vw,850px); max-height:94svh; scroll-paddin
 .builder-fields [aria-invalid=true] { border-color:var(--accent); }
 .builder-example { min-width:0; border-radius:12px; padding:22px; background:var(--paper); display:flex; flex-direction:column; gap:16px; align-items:flex-start; }
 .builder-example [role=alert] { color:#9e300c; }
-.builder-example [data-template] { color:var(--ink); font:19px/1.48 var(--serif); white-space:pre-wrap; max-width:100%; }
+.builder-example :is([data-template],[data-question]) { color:var(--ink); font:19px/1.48 var(--serif); white-space:pre-wrap; max-width:100%; }
+.builder-fields h3, .builder-example p { overflow-wrap:anywhere; min-width:0; }
 .builder-example button { margin-top:auto; }
+.rule-guide[data-completing] { margin-top:16px; }
 .details .restore { color:var(--green); text-decoration:underline; text-underline-offset:3px; padding:4px; min-height:34px; }
 @media(max-width:735px){
+  .rule-guide[data-completing] { margin-top:8px; }
+  .rule-guide[data-completing] .builder { gap:12px; }
+  .rule-guide[data-completing] .builder-fields { gap:7px; }
+  .rule-guide[data-completing] .builder-example { padding:12px; gap:10px; }
+  .rule-guide[data-completing] :is([data-template],[data-question]) { font-size:17px; line-height:1.35; }
   .builder { grid-template-columns:minmax(0,1fr); gap:20px; }
   .builder-example { padding:16px; }
   .builder-example button { width:100%; }

@@ -10,12 +10,14 @@ const request = z.strictObject({
 });
 
 type Expiry = "associated" | typeof policy;
+type Question = {target:string;benefit:string};
 type Clause = {
   original:string; meaning:string;
   kind:"facts"|"expiry"|"promise"|"renewal"|"grants"|"question";
 };
 export type Interpretation = {
-  question?: { target: string; benefit: string };
+  question?: Question;
+  needsRule?: Question;
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
   values: Record<string, string | number | boolean> & { target?: string; expiry?: Expiry };
@@ -260,7 +262,9 @@ export function parseRule(data: unknown): Interpretation {
       // Preserve apostrophes and reject embedded tabs inside quoted names.
       const rule = expiryClause(/["“”]/.test(original) ? original.replace(/\p{Zs}+/gu," ") : line, target);
       if (!rule) {
-        issues.push("Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.");
+        issues.push(possibleCondition.test(line.normalize("NFKC"))
+          ? "“" + original + "” may change who keeps access. Asterisk can’t check this condition. Keep it in the policy and review its effect separately."
+          : "Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.");
         continue;
       }
       if ((target && target.toLowerCase() !== rule.target.toLowerCase()) || (expiry && expiry !== rule.expiry)) {
@@ -273,7 +277,16 @@ export function parseRule(data: unknown): Interpretation {
         ? "Remove only grants from " + target + "." : "Remove all benefits associated with " + target + "." });
     }
   }
-  if (!target || !expiry) issues.push("Include a clear expiry rule, such as “When Pro expires, remove all Pro benefits.”");
+  // A question can identify a plan without telling us how to revoke it.
+  // Only an isolated question may start a new draft. Never drop an
+  // exception, a purchase list or a second question to make it fit.
+  if(question && !issues.length && clauses.length===1 && clauses[0].original===text.trim()){
+    return {...unsupported(text,"What happens when "+question.target+" expires? Add the expiry rule and what each purchase unlocks."),
+      clauses,needsRule:question};
+  }
+  if (!target || !expiry) issues.push(question
+    ? "Include the rule that says which benefits to remove when "+question.target+" expires."
+    : "Include a clear expiry rule, such as “When Pro expires, remove all Pro benefits.”");
   if (target && question && question.target.toLowerCase()!==target.toLowerCase())
     issues.push("Your question names " + question.target + " but the rule ends " + target + ". Use the same plan in both.");
   let mappings: Interpretation["mappings"];

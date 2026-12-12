@@ -7,6 +7,7 @@ import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { NameWarning, reviewNames } from "./NameWarning.tsx";
+import { RuleGuide } from "./RuleGuide.tsx";
 import { Reading } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
 import { Catalog, type Imported } from "./Catalog.tsx";
@@ -21,8 +22,9 @@ export type MappingDraft = {
 
 type Lists=Pick<MappingDraft,"lifetime"|"recurring"|"oneSource"|"subSource">;
 
-export function MembershipReview({ draft, saved:initial, remember, back, excerpt }: {
+export function MembershipReview({ draft, saved:initial, remember, back, excerpt, complete }: {
   draft: string; excerpt?:Excerpt; saved?: MappingDraft; remember:(edited?:MappingDraft)=>void; back: (mapping?: MappingDraft) => void
+  complete:(text:string)=>void;
 }) {
   // Load a single snapshot on entry. Editing the draft must not start
   // another parse or replace a selection the creator just made.
@@ -35,6 +37,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
   const [reading, showReading] = useState(false);
+  const [adding, addDetails]=useState(false);
   const [previousLists,saveLists]=useState<Lists>();
   const [literal,acceptNames]=useState(false);
   const [catalog, showCatalog] = useState(false);
@@ -78,6 +81,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   }, [draft,saved,excerpt]);
 
   const target = parsed?.values.target;
+  const start=!excerpt && parsed?.needsRule;
   useEffect(()=>{
     if(!target || !parsed?.supported) return;
     const custom=oneSource || subSource || focus || lifetime!=="Course" || recurring!=="Course, Chat" ||
@@ -162,25 +166,32 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     <div className="stage-heading">
       <div>
         <span className="eyebrow"><span className="number">01</span>Membership access</span>
-        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : "Confirm the rule"}</h1>
+        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : start ? "Add a rule" : "Confirm the rule"}</h1>
       </div>
-      <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>Edit rule</button>
+      <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>{start?"Edit text":"Edit rule"}</button>
     </div>
     {excerpt && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
     {review ? <Replay {...review} excerpt={excerpt} focus={focus} changes={changes} /> : <section className="workspace confirm">
       <div className="proposal-head">
-        <span className="eyebrow">Your proposal</span>
+        <span className="eyebrow">{start?"Your question":"Your proposal"}</span>
         {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
           onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
       </div>
       {reading && parsed?.supported && <Reading parsed={parsed} changes={changes} close={()=>showReading(false)}/>}
       <div className="quote"><Mark size={18}/><span>{draft}</span></div>
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
-      {parsed && !parsed.supported && <div role="alert" className="issues">
-        <h2>One more detail</h2>
+      {start && <div className="issues question-start">
+        <h2>What happens when {start.target} expires?</h2>
+        <p role="status">Enter the expiry rule and what Lifetime and {start.target} each unlock.</p>
+        <button className="primary" aria-haspopup="dialog" onClick={()=>addDetails(true)}>Add missing details<Icon name="arrow"/></button>
+      </div>}
+      {parsed && !start && !parsed.supported && <div role="alert" className="issues">
+        <h2>This rule needs review</h2>
         {parsed.issues.map((s, i) => <p key={i}>{s}</p>)}
+        {excerpt && parsed.needsRule && <p>Choose the text that states the rule, including any exceptions.</p>}
         <button className="secondary" onClick={editRule}>Revise proposal<Icon name="arrow"/></button>
       </div>}
+      {start && adding && <RuleGuide question={{...start,text:draft}} close={()=>addDetails(false)} use={complete} replacing/>}
       {parsed?.supported && target && <fieldset disabled={busy} className="confirm-grid">
         <div><h2>What happens</h2>
           <label>At expiry<select value={expiry} onChange={event => setExpiry(event.target.value as typeof expiry)}>
@@ -247,8 +258,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         showCatalog(false);
       }}/>}
       <div className="details"><span>{oneSource || subSource ? "Review imported benefits" : "Local interpretation"} · One student, synthetic purchases</span>
-        <button className="primary" disabled={busy || !parsed?.supported || !ready} onClick={confirm}>
-          {busy ? "Checking…" : "Confirm and replay"}<Icon name="arrow"/></button>
+        {!start && <button className="primary" disabled={busy || !parsed?.supported || !ready} onClick={confirm}>
+          {busy ? "Checking…" : "Confirm and replay"}<Icon name="arrow"/></button>}
       </div>
     </section>}
   </>;
