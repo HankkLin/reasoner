@@ -32,7 +32,7 @@ export function paragraphs(source:string):Paragraph[] {
 // Windows WebKit can intermittently report NotFoundError for an existing
 // file extracted from a ZIP. Retry only this selected File, never another
 // path or a permission error. A shorter read could omit an exception.
-async function readBytes(file:File,signal?:AbortSignal) {
+export async function readBytes(file:File,signal?:AbortSignal) {
   const unavailable="Couldn’t read the whole file. Open the file again or paste the rule with all its conditions.";
   for(let attempt=1; ;attempt++) {
     signal?.throwIfAborted();

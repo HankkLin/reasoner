@@ -80,11 +80,16 @@ async function extract(task:PDFDocumentLoadingTask,signal:AbortSignal) {
 
 // The worker is bundled with this revision. Give it only local bytes. No
 // document URL, remote resources, rendering, annotations or form execution.
-export async function readPdf(data:Uint8Array<ArrayBuffer>, cancel:AbortSignal) {
+export function readPdf(data:Uint8Array<ArrayBuffer>, cancel:AbortSignal) {
+  return withPdf(data,cancel,extract,8000);
+}
+
+export async function withPdf<T>(data:Uint8Array<ArrayBuffer>,cancel:AbortSignal,
+    read:(task:PDFDocumentLoadingTask,signal:AbortSignal)=>Promise<T>,timeout:number) {
   cancel.throwIfAborted();
   const port=new ReaderPort();
   const worker=PDFWorker.create({port,verbosity:0});
-  const signal=AbortSignal.any([cancel,AbortSignal.timeout(8000)]);
+  const signal=AbortSignal.any([cancel,AbortSignal.timeout(timeout)]);
   let task:PDFDocumentLoadingTask | undefined;
   let stop!:()=>void;
   let fail!:()=>void;
@@ -97,7 +102,7 @@ export async function readPdf(data:Uint8Array<ArrayBuffer>, cancel:AbortSignal) 
   try {
     task=getDocument({data,worker,verbosity:0,stopAtErrors:true,useWorkerFetch:false,useWasm:false,
       disableFontFace:true,useSystemFonts:false,enableXfa:false,disableAutoFetch:true,disableRange:true,disableStream:true});
-    return await Promise.race([extract(task,signal),interrupted]);
+    return await Promise.race([read(task,signal),interrupted]);
   } catch(error) {
     if(error instanceof ReadingIssue) throw error;
     throw new Error(unreadable);
@@ -110,4 +115,65 @@ export async function readPdf(data:Uint8Array<ArrayBuffer>, cancel:AbortSignal) 
     worker.destroy();
     port.terminate();
   }
+}
+
+// In document analysis the reader can inspect the original order, edit a
+// single page or explicitly exclude it. Never silently discard an exception.
+export type ReadPage={page:number;text:string;issue?:"order"|"empty"|"error";edited?:boolean;omit?:boolean};
+
+function tentative(items:TextItem[]) {
+  let result="",prev:TextItem|undefined;
+  for(const run of items) {
+    const word=run.str.trim();
+    if(!word)continue;
+    if(prev) {
+      const gap=run.transform[4]-prev.transform[4]-prev.width;
+      const offset=Math.abs(run.transform[5]-prev.transform[5]);
+      const unit=Math.max(1,Math.min(prev.height,run.height));
+      result+=prev.hasEOL||offset>unit*.65||Math.abs(gap)>unit*3?"\n":gap>0.2*unit||/\s$/.test(prev.str)||/^\s/.test(run.str)?" ":"";
+    }
+    result+=word;
+    prev=run;
+  }
+  return result;
+}
+
+export function readPages(bytes:Uint8Array<ArrayBuffer>,signal:AbortSignal) {
+  return withPdf(bytes,signal,async(task,limited)=>{
+    const doc=await task.promise;
+    if(doc.numPages>100) throw new ReadingIssue("Choose a PDF of up to 100 pages or paste a specific section.");
+    const pages:ReadPage[]=[];
+    let size=0;
+    for(let i=1;i<=doc.numPages;i++){
+      limited.throwIfAborted();
+      const page=await doc.getPage(i);
+      try{
+        const reader=page.streamTextContent({disableNormalization:true}).getReader();
+        const items:TextItem[]=[];
+        while(true){
+          const chunk=await reader.read();
+          limited.throwIfAborted();
+          if(chunk.done)break;
+          for(const item of chunk.value.items){
+            if(!("str" in item))continue;
+            size+=item.str.length;
+            if(size>512000||items.length>=20000)throw new ReadingIssue("This PDF has too much text. Paste the relevant sections with their exceptions.");
+            items.push(item);
+          }
+        }
+        try{
+          if(page.rotate) throw new ReadingIssue(layout);
+          pages.push({page:i,text:pageText(items,i)});
+        }catch{
+          const text=tentative(items);
+          pages.push({page:i,text,issue:text?"order":"empty"});
+        }
+      }catch(e){
+        limited.throwIfAborted();
+        if(e instanceof ReadingIssue)throw e;
+        pages.push({page:i,text:"",issue:"error"});
+      }finally{page.cleanup();}
+    }
+    return pages;
+  },25000);
 }

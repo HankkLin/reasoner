@@ -5,6 +5,7 @@ export type PolicyCase={
   question:string;
   model:PolicyModel;
   origin:"Example"|"Manual"|"OpenAI";
+  pages?:{page:number;text:string}[];
   suggestion?:{action:string;explain:string;model:PolicyModel};
   note?:string;
 };
