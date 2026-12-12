@@ -44,6 +44,17 @@ Extend this to supported quantitative limits with Lean arithmetic. Preserve unit
 - Show the answer first, followed by authentic counterexamples and a coverage summary. Link each relevant step to its original passage. Offer reversible “What if?” checks on observed conditions. Prefer source text highlights when exact PDF coordinates are unavailable. Do not count blocked situations as distinct contradictions.
 - Remove the standalone translation endpoint, separate provider approval dialog, hourly throttle, mandatory document checkbox and obsolete styles. Retire the separate client translation workflow. Keep the old scenarios and offline manual tools reachable away from the main path.
 
+## Later · Minimalist redesign
+
+Schedule this pass after the core analysis and independent validation. Keep the current preview usable while it is underway.
+
+- **Start with the document.** Give the page one primary action. Make file upload prominent, offer paste as a quiet alternative and keep examples and manual tools out of the main path.
+- **Guide the next click.** After loading a document, show its name, an optional question and one prominent Analyze button. Explain in one line that leaving the question blank checks for contradictions. While checking, show progress and a single way to cancel.
+- **Lead with the answer.** Put the conclusion, its most important condition or limitation and a short reason first. Use one obvious follow-up action. Reveal citations, replay, changes to assumptions and advanced Lean code progressively. Keep material coverage warnings visible, even when details are collapsed.
+- **Reduce visual noise.** Use whitespace, consistent type, plain labels and one accent for the next action. Remove competing calls to action and repeated instructions. Keep recovery steps close to the problem. Never ask readers to reconstruct the policy.
+
+Check the path from an empty tab to a result and a second question on desktop and phone. At each step, verify one obvious next action, keyboard order, visible focus, readable contrast, screen reader status, narrow-screen wrapping and a clear way back without losing the file. Track avoidable clicks and wrong turns separately from answer accuracy.
+
 ## Work order and cutoff
 
 These are target windows in Eastern time. The first ten minutes target a real working path. Report completion only after observing it.
