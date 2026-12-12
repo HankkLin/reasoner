@@ -2,6 +2,23 @@
 
 Read PROGRESS.md, docs/PLAN.md and docs/VALIDATION.md before continuing. Inspect the working tree and remote branches first. Preserve unrelated edits.
 
+## Persistent development
+
+Apply the [OpenAI latest-model guide](https://developers.openai.com/api/docs/guides/latest-model) to Asterisk's workflow. These instructions do not enable persistent mode, select a model or authorize API spending.
+
+- Start each milestone by naming the intended outcome and the checks that establish it. On resume, compare the last checkpoint with the working tree and test results before repeating work.
+- Evaluate feedback against the evidence. Reproduce disputed behavior, correct specific mistakes and explain any recommendation that still stands.
+- When an approach fails, use the failure to choose another approach within scope. Continue independent tasks during a partial blocker. Report the missing dependency and unverified behavior. Ask before replacing an agreed deliverable. A passing sample replay cannot stand in for a Lean proof or a live integration.
+- Give a short opening plan. During active work, share meaningful findings, test results or changes of direction about once a minute. Skip unchanged waiting updates. Let the user test the stable preview while development continues.
+- Write user-facing explanations for the person making the decision. Show the rule, the consequence and what can change. Keep internal debugging notes and private account details out of public copy.
+- Review animated timelines in motion, including intermediate frames, reverse playback and reduced motion. Keep the highlighted grant connected to the correct event throughout each transition.
+
+## Model and prompt changes
+
+Keep the offline parser and explicit rule confirmation available. If a model change is requested, check the linked guide for current compatibility before changing any settings. For GPT-6.3 Astra migrations, remove Pro mode and replace any saved Ultrafast tier in the same update, following the instructions for the relevant API.
+
+Change one prompt instruction at a time. Preserve required schemas and compare the same representative inputs at matching reasoning settings. Include ambiguous clauses, negation and overlapping purchases. Record regressions and distinguish local test results from model evaluations that were not run.
+
 ## GitHub checkpoints
 
 1. Work on develop. After each complete feature, run its relevant checks, review the staged changes for private data, commit the feature and push develop to origin immediately. Do not batch finished features until the end of the run.
