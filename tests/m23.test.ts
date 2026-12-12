@@ -8,6 +8,14 @@ import type {PolicyModel,Clause} from "../server/shared/policy.ts";
 import {checkPolicy} from "../server/reason.ts";
 import {certify} from "../server/certify.ts";
 import {certificate} from "../server/shared/certificate.ts";
+import {inputs,rows,select,type Case} from "../scripts/independent.ts";
+
+test("independent evaluation omits labels, identifiers and categories, and never repeats a passage",()=>{
+  const row:Case={ref:"sentinel",domain:"housing",source:"Public excerpt",question:"Can I qualify?",expected:"no"};
+  expect(inputs(row)).toEqual({source:"Public excerpt",question:"Can I qualify?"});
+  expect(rows('0;"one; two";"three""four"\r\n1;"a\nb";end')).toEqual([["0","one; two",'three"four'],["1","a\nb","end"]]);
+  expect(()=>select([row,row],1,1,1)).toThrow("Insufficient distinct");
+});
 
 const r=(when:number[],then:number,scope=false):Clause=>({kind:scope?"scope":"rule",page:1,quote:"untrusted #eval IO.println 42",when,then});
 const base:PolicyModel={facts:["Starting fact","Another fact"],outcomes:["Action","Consequence"],
