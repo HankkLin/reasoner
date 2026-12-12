@@ -287,4 +287,17 @@ Tested [7686ba0](https://github.com/HankkLin/reasoner/commit/7686ba0d236add3a52e
 
 Next, make a failed local file read recoverable without discarding an exception or showing a browser error as a policy result. Check the separate Firefox and WebKit suites and keep the last tested copies available.
 
+## After m14 · practice links and browser compatibility
+
+Tested [d4cb6d6](https://github.com/HankkLin/reasoner/commit/d4cb6d681f85956b149006a0f47475a771709717) on develop. The default preview and all release tags stayed at the published milestones.
+
+- Browser selection now checks the engine name at runtime. The additional runs used Playwright Firefox and WebKit on Windows. A temporary setup had labeled one WebKit run as Firefox. I discarded that comparison. These checks do not establish Safari behavior.
+- A temporary missing-file response now retries only the selected file. Permission errors, incomplete bytes and malformed text stop the import. A two-page PDF still blocked confirmation on its refund exception after two simulated read failures. Real files extracted from the ZIP opened in 320 trials on WebKit and 60 in each of Chrome, Edge and Firefox. WebKit still logged some temporary file errors internally. Pasting the relevant text remains available.
+- Keyboard navigation now keeps controls below sticky headings and restores the opener when a dialog closes. I checked 1,184 focus transitions across five dialogs in WebKit. The confirmation button fit 20 projector sizes with both three-line and five-line drafts in each engine. The smallest measured clearance below the button was 36 pixels.
+- Each of 20 practice cases opens as an editable draft in a fresh tab. Only the case number is read at startup. A sentence waits for explicit review and confirmation. Cancel returns to the example. The extracted kit passed 372 trials across four browsers, split evenly between the file and the local server. These include 11 input variations. The file shows Possible for a successful repair. Only the local server can show Verified.
+- `npm run release:check` passed 408 tests in 45 suites twice. All 27 staged files matched the independent build from a clean offline install, digest `71979cf2921dcf8025b8535210698b30b724295806d34ae6019ad33ed33785e6`. The standalone SHA-256 was `3006a555ad8d4743968bd52d1f747ea83eb182e1034e53f24f32ff869283d68f`. Edge passed 408 tests. The separate public read matched four products and 13 experience labels in Chrome at 12:24 UTC. Authenticated and sandbox results used fixtures.
+- Windows WebKit passed 407 of 408 tests. The remaining failure was in the question and document workflow. A focused sequence reproduced the failure three times in eleven attempts. The original boundary check worked, then a cursor reset after Undo interrupted Select All. The next paste left the old question at the end. The same failure appeared in Chrome when the test controlled the order of events.
+
+Next, verify the cursor fix and the document recovery checks on develop before changing the default pitch files. The last checked copies are still available.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
