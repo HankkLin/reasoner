@@ -350,7 +350,11 @@ test("a long blank scan checks two independent topics, surfaces conflict first a
           expect(input.lines[803]).toBe(rules[2]);
           return provider({topics:[{title:"Loan cards",lines:[1]},{title:"Visitor badges",lines:[802,803]}]});
         }
-        if(name==="explanation")return provider({...prose,verdict:input.verdict,sources:input.verdict==="clear"?[1]:[1,2]});
+        if(name==="explanation"){
+          expect(data.text.format.schema.required).toContain("topic");
+          return provider({...prose,verdict:input.verdict,sources:input.verdict==="clear"?[1]:[1,2],
+            topic:input.verdict==="clear"?"Borrower identification":"Keeping a badge on"});
+        }
         const lines=input.pages[0].lines;
         const card=!!lines[1];
         expect(!!lines[802]).toBe(!card);
@@ -365,12 +369,12 @@ test("a long blank scan checks two independent topics, surfaces conflict first a
       expect(data.partial).toBe(true);
       expect(calls).toEqual(["passage_selection","policy_reading","explanation","policy_reading",...(omit?[]:["explanation"])]);
       expect(data.usage).toHaveLength(calls.length);
-      expect(data.topic).toBe(omit?"Loan cards":"Visitor badges");
+      expect(data.topic).toBe(omit?"Borrower identification":"Keeping a badge on");
       expect(data.receipt.answer.verdict).toBe(omit?"clear":"conflict");
       if(omit)expect(data.unchecked).toEqual(["Visitor badges"]);
       else {
         expect(data.others).toHaveLength(1);
-        expect(data.others[0].topic).toBe("Loan cards");
+        expect(data.others[0].topic).toBe("Borrower identification");
         expect(data.others[0].receipt.answer.verdict).toBe("clear");
         expect(await matchesReceipt(data.others[0].model,data.others[0].receipt)).toBe(true);
       }
