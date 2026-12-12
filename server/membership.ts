@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { evaluate, identifier, policy, properties, scope, type Grant } from "./proof.ts";
+import { parseRule } from "./language.ts";
 
 const distinct = (items: string[]) => new Set(items).size === items.length;
 const product = z.strictObject({
@@ -13,13 +14,19 @@ const rules = z.strictObject({
 });
 export const membership = z.strictObject({
   domain: z.literal("membership"),
+  proposal: z.string().min(1).max(1200).optional(),
   facts: z.strictObject({ products: z.array(product).min(1).max(8) }),
   confirmed: z.literal(true), rules,
   assumptions: z.tuple([z.literal("one-user"), z.literal("accurate-grants")]),
   provenance: z.strictObject({ source: z.enum(["synthetic", "public", "catalog", "sandbox"]),
     asOf: z.iso.datetime().optional() })
 }).refine(({ facts, rules }) => distinct(facts.products.map(p => p.id)) &&
-    facts.products.some(p => p.id === rules.target && p.kind === "subscription"));
+    facts.products.some(p => p.id === rules.target && p.kind === "subscription"))
+  .refine(({ proposal, rules }) => {
+    if (proposal === undefined) return true;
+    const parsed = parseRule({ domain: "membership", text: proposal });
+    return parsed.supported && parsed.values.target === rules.target;
+  });
 
 export type Membership = z.infer<typeof membership>;
 export type Product = z.infer<typeof product>;

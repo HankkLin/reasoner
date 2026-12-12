@@ -1,0 +1,119 @@
+import { z } from "zod";
+import { policy } from "./proof.ts";
+
+const request = z.strictObject({
+  domain: z.enum(["membership", "graduation", "peri", "bilt", "vert"]),
+  text: z.string().min(1).max(1200)
+});
+
+type Expiry = "associated" | typeof policy;
+type Clause = { original: string; meaning: string };
+export type Interpretation = {
+  text: string; supported: boolean; clauses: Clause[]; issues: string[];
+  values: Record<string, string | number> & { target?: string; expiry?: Expiry };
+};
+const unsupported = (text: string, issue: string): Interpretation =>
+  ({ text, supported: false, issues: [issue], clauses: [], values: {} });
+
+const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const quantity = (s: string) => /^\d{1,4}$/.test(s) ? Number(s) : words.indexOf(s);
+const months = "january february march april may june july august september october november december".split(" ");
+
+function numericFacts(domain: string, text: string): Interpretation {
+  const raw = text.toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const understood = (values: Interpretation["values"], meaning: string): Interpretation =>
+    ({ text, supported: true, clauses: [{ original: text, meaning }], values, issues: [] });
+  if (domain === "graduation") {
+    const match = /^(?:i (?:want|need) to )?(?:graduate|finish) by ([a-z]+) (20\d\d)$/.exec(raw);
+    if (match && months.includes(match[1])) return understood({ month: months.indexOf(match[1]) + 1, year: +match[2] }, "Graduation deadline");
+  }
+  if (domain === "peri") {
+    const match = /^(?:place|assign) (\w+) students? (?:in|to) (\w+) slots?$/.exec(raw);
+    if (match && quantity(match[1]) > 0 && quantity(match[2]) >= 0) {
+      return understood({ students: quantity(match[1]), slots: quantity(match[2]) }, "One placement per student");
+    }
+  }
+  if (domain === "bilt") {
+    const match = /^(?:split|divide) \$?(\d{1,6}(?:\.\d\d?)?) (?:equally|evenly) (?:among|between) (\w+) people with a \$?(\d{1,6}(?:\.\d\d?)?) cap$/.exec(raw);
+    if (match && quantity(match[2]) > 0 && +match[1] > 0) {
+      return understood({ total: +match[1], people: quantity(match[2]), cap: +match[3] }, "Equal shares with a per-person cap");
+    }
+  }
+  if (domain === "vert") {
+    const match = /^(?:allow )?refunds within (\w+) days? of (purchase|delivery)$/.exec(raw);
+    if (match && quantity(match[1]) >= 0) return understood({ days: quantity(match[1]), basis: match[2] }, "Refund period");
+  }
+  return unsupported(text, "Check the number, unit and dates. The full sentence must describe one supported rule.");
+}
+
+const renewal = /^(?:cancell?ation (?:only )?stops renewal|keep (?:paid )?access until (?:the )?(?:paid |billing )?period ends|(?:disabling|stopping) renewal (?:does not|doesn't) (?:end|remove) (?:paid )?access)$/;
+const guarantee = /^(?:(?:keep|preserve|protect|do not (?:remove|revoke)|don't (?:remove|revoke)|never (?:remove|revoke)) (?:lifetime (?:course )?access(?: while its purchase is active)?|access paid for separately|independently purchased access|access from (?:other|separate) purchases))$/;
+const prefix = /^(?:(?:when|if|once|after) )?(?:(?:the|my) )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)[,:]? (.+)$/i;
+const atExpiry = /^(?:at|on|upon|after) (?:the )?([a-z][\w+-]{0,39})(?:'s)? (?:expiration|expiry|period end)[,:]? (.+)$/i;
+const suffix = /^(.+?) (?:when|once|after|if) (?:the )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)$/i;
+const action = /^(?:remove|revoke|drop|take away|strip) /;
+const reserved = new Set(["it", "plan", "that", "something", "subscription", "membership", "they", "lifetime", "access", "user", "everything", "period", "this"]);
+
+function expiryClause(line: string, prior?: string): { target: string; expiry: Expiry } | undefined {
+  const leading = prefix.exec(line) ?? atExpiry.exec(line);
+  const trailing = !leading && suffix.exec(line);
+  const name = leading ? leading[1] : trailing ? trailing[2] : prior;
+  if (!name || reserved.has(name.toLowerCase())) return;
+  const target = name[0].toUpperCase() + name.slice(1);
+  const raw = (leading ? leading[2] : trailing ? trailing[1] : line).toLowerCase();
+  // Only references to the named plan can bind to this event.
+  const phrase = raw.split(" ").map(word => {
+    if (word === name.toLowerCase()) return "@";
+    if (word === name.toLowerCase() + "-only") return "@-only";
+    return word;
+  }).join(" ");
+  const benefits = phrase.replace(action, "");
+  if (/^(?:don't|do not|never) (?:revoke|remove) (?:shared access|benefits still covered by another purchase)$/.test(phrase) ||
+      /^keep shared benefits and (?:remove|revoke) @-only benefits$/.test(phrase)) {
+    return { target, expiry: policy };
+  }
+  if (benefits === phrase) return;
+  if (/^(?:(?:only|just) (?:the )?(?:@ grants|grants from @|benefits exclusive to @|access granted by @)|@-only (?:perks|benefits)|(?:its|@) benefits (?:only if no other purchase grants them|unless another active purchase grants them))$/.test(benefits)) {
+    return { target, expiry: policy };
+  }
+  if (/^(?:(?:all |every )?(?:@ |its )?(?:benefits?|perks?|access)(?: (?:bundled|included) with @)?|everything (?:bundled|included) with @)$/.test(benefits)) {
+    return { target, expiry: "associated" as const };
+  }
+}
+
+export function parseRule(data: unknown): Interpretation {
+  const validated = request.safeParse(data);
+  if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
+  const { domain, text } = validated.data;
+  if (domain !== "membership") return numericFacts(domain, text);
+  const parts = text.split(/[.;!\n]+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
+  const clauses: Clause[] = [];
+  const issues: string[] = [];
+  let target: string | undefined;
+  let expiry: Expiry | undefined;
+  for (const original of parts) {
+    const line = original.replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+    const lower = line.toLowerCase();
+    if (guarantee.test(lower)) {
+      clauses.push({ original, meaning: "Independent purchases should keep their benefits." });
+    } else if (renewal.test(lower)) {
+      clauses.push({ original, meaning: "Access continues to the end of the paid period." });
+    } else {
+      const rule = expiryClause(line, target);
+      if (!rule) {
+        issues.push("Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.");
+        continue;
+      }
+      if ((target && target.toLowerCase() !== rule.target.toLowerCase()) || (expiry && expiry !== rule.expiry)) {
+        issues.push("“" + original + "” conflicts with the earlier rule. Describe one membership and one expiry action.");
+        continue;
+      }
+      target = rule.target;
+      expiry = rule.expiry;
+      clauses.push({ original, meaning: expiry === policy
+        ? "Remove only grants from " + target + "." : "Remove all benefits associated with " + target + "." });
+    }
+  }
+  if (!target || !expiry) issues.push("Include a clear expiry rule, such as “When Pro expires, remove all Pro benefits.”");
+  return { text, clauses, issues, supported: !issues.length, values: target && expiry ? { target, expiry } : {} };
+}

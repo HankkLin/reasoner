@@ -1,6 +1,7 @@
 import { saveFeedback } from "./feedback.ts";
 import { verification } from "./proof.ts";
 import { analyzeMembership, repair } from "./membership.ts";
+import { parseRule } from "./language.ts";
 
 export interface Environment {
   version: string;
@@ -10,6 +11,9 @@ export interface Environment {
 
 export async function handle(request: Request, env: Environment): Promise<Response> {
   const { pathname } = new URL(request.url);
+  if (request.method === "POST" && pathname === "/api/parse") {
+    return Response.json(parseRule(await request.json().catch(() => null)));
+  }
   if (request.method === "POST" && (pathname === "/api/analyze" || pathname === "/api/repair")) {
     const data = await request.json().catch(() => null);
     const result = pathname === "/api/repair" ? await repair(data, env.releaseDir)

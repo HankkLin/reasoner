@@ -1,0 +1,52 @@
+export const broad = [
+  "When Pro expires, remove all Pro benefits. Keep lifetime course access while its purchase is active.",
+  "Once Pro ends, take away every Pro perk.",
+  "If Pro lapses, revoke everything included with Pro.",
+  "At Pro expiry, remove all benefits.",
+  "After the Pro subscription expires, revoke all Pro access.",
+  "Remove all Pro benefits when Pro expires.",
+  "On Pro expiration, drop every benefit bundled with Pro.",
+  "When Pro runs out, remove its benefits.",
+  "When my Pro membership ends, revoke Pro benefits.",
+  "Pro expires: remove all its perks.",
+  "When Pro expires, remove all Pro benefits but keep lifetime access.",
+  "When Pro expires, remove all Pro benefits. Do not remove access paid for separately.",
+  "Cancellation stops renewal. When Pro ends, take away all Pro benefits.",
+  "Keep access until the paid period ends. Once Pro expires, remove all benefits.",
+  "When Premium expires, remove all Premium benefits.",
+  "Revoke all Gold perks after Gold ends.",
+  "When Pro expires, revoke all Pro benefits. Never revoke lifetime course access.",
+  "If Pro ends, strip all Pro benefits. Preserve independently purchased access."
+];
+export const narrow = [
+  "When Pro expires, remove only Pro grants.",
+  "After Pro expires, revoke only the grants from Pro.",
+  "When Pro ends, remove only benefits exclusive to Pro.",
+  "At Pro expiry, take away Pro-only perks.",
+  "Remove just Pro grants when Pro ends.",
+  "If Pro lapses, remove only access granted by Pro.",
+  "When Pro expires, do not remove benefits still covered by another purchase.",
+  "Once Pro ends, revoke Pro benefits only if no other purchase grants them.",
+  "When Pro expires, remove its benefits unless another active purchase grants them.",
+  "When Pro ends, keep shared benefits and remove Pro-only benefits.",
+  "When Pro expires, don't revoke shared access. Remove only Pro grants.",
+  "When Plus expires, drop only Plus grants."
+];
+export const blocked = [
+  "", "Cancel Pro.", "Remove access as needed.", "When it ends, remove its benefits.",
+  "When Pro expires, maybe remove all Pro benefits.",
+  "When Pro expires, do not remove all Pro benefits.",
+  "When Pro does not expire, remove all Pro benefits.",
+  "When Pro expires, remove all Pro benefits except sometimes.",
+  "Pro expires. Keep the course.", "When Pro expires, remove all Gold benefits.",
+  "When Pro expires, remove all Pro benefits. When Pro ends, remove only Pro grants.",
+  "When Pro expires, remove all Pro benefits. Also refund everyone.",
+  "When Pro expires, remove all benefits unless the creator agrees.",
+  "When Pro expires, revoke Pro benefits after 30 days.",
+  "When Pro expires, remove all Pro benefits. Unless the balance is negative.",
+  "When Pro expires, remove all Pro benefits if they have 2 purchases.",
+  "When Pro is cancelled, remove all benefits immediately.",
+  "When Pro expires, remove all benefits. Do not keep lifetime access.",
+  "When Pro ends, remove all Pro benefits. When Plus ends, revoke Plus benefits.",
+  "Do not expire Pro. Remove all Pro benefits when Pro expires."
+];
