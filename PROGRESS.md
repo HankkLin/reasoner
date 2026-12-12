@@ -312,4 +312,17 @@ Tested [8ff98c5](https://github.com/HankkLin/reasoner/commit/8ff98c5e86528d10c6d
 
 Next, verify the high-contrast replay and both search fixes. Keep the last checked default pitch files until all four browser runs pass.
 
+## After m14 · document search and high contrast · paused
+
+Tested [64cfea2](https://github.com/HankkLin/reasoner/commit/64cfea2a35fde1167c0f5a7460e05ddbd2cfd940) on develop, including [e4049bd](https://github.com/HankkLin/reasoner/commit/e4049bd4910e0d3e2caa83aa2a76bf35ddf1249a). The default preview and main remain at m14. No milestone tags changed.
+
+- The document picker now keeps the active match and both arrows visible below the heading as the reader jumps to an exception, moves backward or types a new search. The fix preserves the selected paragraphs and scope confirmation. Tests check whether a click reaches the control even when the heading overlaps the scrolling list.
+- The original Firefox failure concerned a partially hidden Next match button at 320 pixels wide. New tests also reproduced a hidden result at 568 × 320 in Firefox and Chrome, and at 480 × 280 in Firefox and WebKit. All 17 search tests passed in each of Chrome, Edge, Firefox and WebKit on Windows. An isolated build with the same changes passed 1,760 checks of highlighted words and controls at 39 short window sizes across those browsers.
+- High contrast now distinguishes the selected catalog, active event and affected purchase grants even if keyboard focus moves elsewhere. The 16 replay and layout tests passed per browser. The extra checks used emulated forced colors, including reduced motion, resize, forward and reverse playback.
+- At 13:21 UTC, Chrome matched four products and 12 experience labels against the response from a public Whop read. Authenticated and sandbox checks used fixtures. No participants were involved.
+- `npm run release:check` passed all 422 tests in 45 suites twice. Edge, Firefox and WebKit each passed the same 422 tests. Across 50 rehearsal runs there were no console errors or failed assertions. Maximum recorded times were 60 ms for analysis, 311 ms for the proof and 4189 ms for recovery.
+- All 27 build files matched the clean snapshot, digest `d4e6ce0a3a66bcf611412fa1c7a19516f5770f75b62458073b10d16f436e19be`. Standalone SHA-256 was `581a1878734a1f71d2a101099c4dc290caee7a19f161163f212b41061ba41f45`. The 25 local pitch files matched the extracted archive. All 372 practice trials passed across six browser layouts in both modes. The standalone file made no network requests in those trials and reports Possible on repair. Verified requires the matching local Lean service. Windows WebKit still occasionally needs a retry on local file reads.
+
+Paused at the user’s request after completing document search. All M1–M14 checkpoints remain published. No required checks are outstanding. On explicit resume, compare develop with 64cfea2, check local feedback and open the pinned preview at `/v/64cfea2a35fde1167c0f5a7460e05ddbd2cfd940/#practice-01`. The next optional rehearsal is to check the short-screen search with the sample PDF and review the updated presenter links on a second display.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
