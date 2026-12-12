@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { base, release, revision } from "./release.ts";
+import { compileProof } from "./lean.ts";
 
 export function viteOptions(version: string) {
   return {
@@ -34,6 +35,7 @@ export async function buildRelease(root: string, id: string) {
   await build({ ...viteOptions(id), base: "./", build: { outDir: web, emptyOutDir: false, sourcemap: false } });
   await checkBundle(web);
   await cp(resolve("server"), join(stage, "server"), { recursive: true });
+  await compileProof(stage);
   // A Windows file indexer can briefly hold the freshly written directory.
   for (let attempt = 0; ; attempt++) {
     try {

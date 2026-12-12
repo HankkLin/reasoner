@@ -29,3 +29,9 @@ Run `npm run verify -- --through m01` for cumulative checks. Replace m01 with th
 ## Following development
 
 Completed features go to [develop](https://github.com/HankkLin/reasoner/tree/develop). Validated milestones go to [main](https://github.com/HankkLin/reasoner/tree/main) and receive [version tags](https://github.com/HankkLin/reasoner/tags). The initial documentation tag is m00.
+
+## What the proof checks
+
+[Policy.lean](formal/Policy.lean) proves that removing one membership for one user leaves a benefit available whenever another grant supports it. It also proves that repeating the removal has no further effect. It assumes correct purchase IDs, benefit mappings and expiry events. It cannot certify those inputs or a live account.
+
+Builds use a clean Lake project with the pinned Lean version. The formal sources, build recipe and toolchain have a reviewed SHA-256 digest in `server/proof.ts`. Review any changes and update the binding before building a new policy. The Windows executable uses the shared Lean runtime, so leave the corresponding toolchain bin directory on PATH. `GET /api/verification` checks the local executable and reports its scope and source digest. If it is unavailable or mismatched, a replay cannot establish a proof.

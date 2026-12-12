@@ -7,10 +7,13 @@ import { handle } from "../server/api.ts";
 import { listen } from "./http.ts";
 import { privateDir } from "./release.ts";
 import { viteOptions } from "./build.ts";
+import { compileProof } from "./lean.ts";
 
 export async function startDev(port = 5173, apiPort = 5174) {
   const version = "dev-" + randomUUID();
-  const api = await listen(apiPort, req => handle(req, { version, privateDir, releaseDir: resolve(".") }));
+  const releaseDir = resolve(".preview", version);
+  await compileProof(releaseDir);
+  const api = await listen(apiPort, req => handle(req, { version, privateDir, releaseDir }));
   try {
     const vite = await createServer({ ...viteOptions(version), server: {
       host: "127.0.0.1", port, strictPort: true,
