@@ -1,6 +1,6 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import type { GalleryResult, Illustration } from "../server/gallery.ts";
-import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { examples, ids } from "./examples.ts";
 import { useScenario } from "./useScenario.ts";
 import "./cases.css";
@@ -115,10 +115,9 @@ function Outcome({result, change}:{result:GalleryResult; change:(input:Illustrat
 }
 
 export function CaseReview({id}:{id:Id}) {
-  const {current,result,error,update,reset,undo,canUndo,retry} = useScenario<Illustration,GalleryResult>(initial[id]);
+  const {current,result,error,update,reset,undo,canUndo,retry,answerRef:output} = useScenario<Illustration,GalleryResult>(initial[id]);
   const [dirty, setDirty] = useState(false);
   const [generation, refresh] = useState(0);
-  const output = useRef<HTMLDivElement>(null);
   function apply(action:()=>void) {
     action();
     setDirty(false);
@@ -149,10 +148,10 @@ export function CaseReview({id}:{id:Id}) {
         <div className="case-fields"><Fields plan={current}/></div>
         <button className="secondary" disabled={!dirty}>Recalculate<Icon name="arrow"/></button>
       </form>
-      <div tabIndex={-1} ref={output} aria-live="polite" className="case-answer">
+      <div data-answer tabIndex={-1} ref={output} aria-live="polite" className="case-answer">
         {dirty ? <section className="workspace"><h2>Ready to check</h2>Recalculate to see how your changes affect the outcome.</section>
           : result ? <Outcome result={result} change={change}/>
-          : error ? <p role="alert">{error}<button onClick={retry}>Try again</button></p>
+          : error ? <Interrupted error={error} retry={retry}/>
           : <p role="status">Checking this case…</p>}
       </div>
     </div>

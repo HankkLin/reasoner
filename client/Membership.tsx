@@ -41,10 +41,10 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
 
   useEffect(() => {
     let live = true;
-    post<Interpretation>("parse", { domain: "membership", text: draft }).then(data => {
+    const request = post<Interpretation>("parse", { domain: "membership", text: draft });
+    Promise.all([request, import("./localAnswer.ts")]).then(([data, checker]) => {
       if (!live) return;
-      if (data?.text!==draft || !Array.isArray(data.clauses) || !data.values ||
-          !Array.isArray(data.issues) || (data.supported && (!data.values.target || !data.values.expiry))) {
+      if (!checker.matchesReading("membership", draft, data)) {
         setError("The interpretation didn’t match the current proposal. Go back and review it again.");
         return;
       }

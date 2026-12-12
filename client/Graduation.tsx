@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import type { DegreePlan, DegreeResult, Requirement } from "../server/graduation.ts";
-import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
 import { useScenario } from "./useScenario.ts";
 import "./planner.css";
@@ -99,7 +99,7 @@ function Schedule({ result, plan }: { result: DegreeResult; plan: DegreePlan }) 
 }
 
 export function Graduation() {
-  const {current, result, error, update, reset, canUndo, undo, retry} = useScenario<DegreePlan, DegreeResult>(initial);
+  const {current, result, error, update, reset, canUndo, undo, retry, answerRef} = useScenario<DegreePlan, DegreeResult>(initial);
   const [editing, setEditing] = useState<string>();
   const { rules, facts } = current;
   const change = (courses: Requirement[]) => update({ ...current, facts: { ...facts, courses } });
@@ -141,8 +141,10 @@ export function Graduation() {
         </div>)}
         <p className="caption">Check a course to count it as completed. Edit it to change prerequisites or offerings.</p>
       </section>
-      {result ? <Schedule result={result} plan={current}/> : error ? <p role="alert">{error}<button onClick={retry}>Try again</button></p>
-        : <p role="status">Checking schedules…</p>}
+      <div data-answer tabIndex={-1} ref={answerRef}>
+        {result ? <Schedule result={result} plan={current}/> : error ? <Interrupted error={error} retry={retry}/>
+          : <p role="status">Checking schedules…</p>}
+      </div>
     </div>
     {editing && <CourseEditor id={editing} courses={facts.courses} close={()=>setEditing(undefined)}
       save={changes => { change(changes); setEditing(undefined); }}/>}

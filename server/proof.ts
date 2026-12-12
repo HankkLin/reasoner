@@ -4,12 +4,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { policy, proofSource, properties, scope } from "./shared/entitlements.ts";
-export { policy, proofSource, properties, scope };
+import { identifier } from "./shared/identifier.ts";
+export { identifier, policy, proofSource, properties, scope };
 
 export const binaryName = process.platform === "win32" ? "revoke.exe" : "revoke";
 
-export const identifier = z.string().min(1).max(64).regex(/^[^\x00-\x1f\x7f]+$/)
-  .refine(s => s.trim() === s && s.isWellFormed());
 export const grant = z.strictObject({ membership: identifier, benefit: identifier });
 export type Grant = z.infer<typeof grant>;
 const payload = z.strictObject({ policy: z.literal(policy), grants: z.array(grant).max(64) });

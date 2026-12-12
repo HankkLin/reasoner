@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { benefitList, consistentLabels } from "./shared/benefits.ts";
-import { policy } from "./proof.ts";
+import { policy } from "./shared/entitlements.ts";
 
 const request = z.strictObject({
   domain: z.enum(["membership", "graduation", "peri", "bilt", "vert"]),

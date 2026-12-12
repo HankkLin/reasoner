@@ -40,3 +40,8 @@ input[type=checkbox] { width: 19px; height: 19px; padding: 0; accent-color: var(
   .slots .tick { font-size: 14px; gap: 6px; }
   .planner .strip { flex-wrap: wrap; }
 }
+
+.interrupted h2 { color:var(--ink); font-size:30px; margin-bottom:10px; }
+.interrupted p { color:var(--muted); }
+.interrupted button { color:var(--ink); }
+[data-answer] { min-width:0; border-radius:16px; }

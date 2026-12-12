@@ -143,3 +143,11 @@ export function PreviewVersion() {
     </Dialog>}
   </>;
 }
+
+export function Interrupted({error, retry}: {error: string; retry: () => void}) {
+  return <section className="workspace interrupted" role="alert">
+    <h2>Check interrupted</h2>
+    <p>{error}</p>
+    <button className="secondary" onClick={retry}><Icon name="reset"/>Try again</button>
+  </section>;
+}

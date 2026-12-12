@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { identifier } from "./proof.ts";
+import { identifier } from "./shared/identifier.ts";
 import { normalizeLabel, validLabel } from "./shared/labels.ts";
 
 const unique = <T>(items: T[]) => new Set(items).size === items.length;
