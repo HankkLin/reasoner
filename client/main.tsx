@@ -12,7 +12,10 @@ import { Gallery, ScenarioView } from "./Scenario.tsx";
 import "./controls.css";
 import "./style.css";
 
-const Analyze=lazy(()=>import("./Analyze.tsx"));
+declare const __PORTABLE__: boolean;
+// The standalone file cannot contact the local Lean server. Erase the
+// dynamic import at build time so even its request code stays out.
+const Analyze=__PORTABLE__?()=>null:lazy(()=>import("./Analyze.tsx"));
 const analysisLink=()=>!portable && /^#analyze(?:\/(?:plan|school))?$/.test(location.hash);
 
 function FileInfo() {
