@@ -36,6 +36,15 @@ Keep live network checks separate from deterministic tests. Retain evidence of a
 - Graduation — Completed requirements, prerequisite chains, cycles, unavailable terms, capacity, impossible deadline, missing information and corrected prerequisites. Compare small instances with brute force.
 - Browser — Use Playwright for membership confirmation and repair, mapping changes, graduation, all gallery examples, offline mode, feedback and preview pinning across an update. Review 1440×900, 1366×768, 1280×720 and mobile layouts.
 
+## Bounded comparisons
+
+On develop, `npm test -- tests/bounds.test.ts` runs two offline comparisons. The cumulative M14 checks include them in both the working copy and the isolated snapshot. The cases are exhaustive within the stated limits.
+
+- **Memberships** use one lifetime purchase, two subscriptions and three benefits. Each purchase grants one of seven nonempty subsets. Merge the three lifecycles in all 560 orders that preserve each purchase’s event order. Run each order once with single delivery and once with every message duplicated, under both policies. Compare all 9,219,840 frames of 768,320 histories to intervals computed from the first delivery of each event. The comparison covers active purchases, renewal state, grants, removals and missing benefits.
+- **Graduation** uses three courses, two terms, all six possible directed prerequisite links between distinct courses, all completion combinations, and five availability states per course including missing data. Try both deadlines and every allowed capacity from zero to eight. Check the verdict, earliest finish and returned schedule against complete assignments in 1,152,000 cases.
+
+These comparisons check implementation behavior on synthetic inputs. The Lean theorems have their own checks and assumptions. Neither comparison evaluates an English interpretation or a live customer account.
+
 ## Release checks
 
 Target local analysis under 500 ms, Lean evaluation under two seconds and recovery from external failure within five seconds. Complete ten consecutive rehearsals without critical errors, broken interactions or production writes.
