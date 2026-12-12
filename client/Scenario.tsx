@@ -1,5 +1,5 @@
 import type { PracticeCase } from "./practice.ts";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDraft, useEditedExamples } from "./Drafts.tsx";
 import { Artwork } from "./Artwork.tsx";
 import { Dialog, DialogTrigger, Icon, Mark } from "./Controls.tsx";
@@ -39,6 +39,22 @@ export function ScenarioView({ id, draft, edit, reset, excerpt, practice }: {
   const [review, setReview] = useState(false);
   const [mapping, save] = useDraft("membership","purchases");
   const [previous,backup]=useState<{text:string;source?:Excerpt;mapping?:MappingDraft}>();
+  const field=useRef<HTMLTextAreaElement>(null);
+  const focusAfterEdit=useRef<"start"|"return"|undefined>(undefined);
+  // Run after dialog cleanup in this commit. A later animation frame can
+  // land between the reader's Select All and Paste and collapse the selection.
+  useEffect(()=>{
+    const mode=focusAfterEdit.current;
+    focusAfterEdit.current=undefined;
+    const area=field.current;
+    if(!mode || !area || document.activeElement===area) return;
+    area.focus({preventScroll:mode==="start"});
+    if(mode==="start"){
+      area.setSelectionRange(0,0);
+      area.scrollTo(0,0);
+      area.closest(".workspace")?.scrollIntoView({block:"nearest"});
+    }
+  });
   const tooLong=draft.length>1200;
   if (id === "graduation") return <Graduation practice={practice}/>;
   if (id !== "membership") return <CaseReview id={id} practice={practice}/>;
@@ -48,14 +64,8 @@ export function ScenarioView({ id, draft, edit, reset, excerpt, practice }: {
   function place(text:string,source?:Excerpt,values?:MappingDraft) {
     setShow(undefined);
     save(values);
+    focusAfterEdit.current="start";
     edit(text,source);
-    requestAnimationFrame(()=>{
-      const area=document.querySelector<HTMLTextAreaElement>("#proposed");
-      area?.focus({preventScroll:true});
-      area?.setSelectionRange(0,0);
-      area?.scrollTo(0,0);
-      area?.closest(".workspace")?.scrollIntoView({block:"nearest"});
-    });
   }
   function replaceDraft(text:string,source?:Excerpt) {
     backup(replacing ? {text:draft,source:excerpt,mapping} : undefined);
@@ -67,8 +77,8 @@ export function ScenarioView({ id, draft, edit, reset, excerpt, practice }: {
     if (updated) {
       if (excerpt && updated.focus !== excerpt.focus) edit(draft,{...excerpt,focus:updated.focus});
     }
+    focusAfterEdit.current="return";
     setReview(false);
-    requestAnimationFrame(() => document.getElementById("proposed")?.focus());
   }} />;
   return <>
     <div className="topic">
@@ -91,7 +101,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt, practice }: {
         <button onClick={()=>{backup(undefined);save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
       {excerpt && <p className="selected-rule">{sourceNote(excerpt)}</p>}
-      <textarea id="proposed" rows={excerpt?6:Math.max(3,draft.split("\n",6).length)}
+      <textarea id="proposed" ref={field} rows={excerpt?6:Math.max(3,draft.split("\n",6).length)}
         data-expanded={draft.includes("\n") || draft.length>160 || undefined} spellCheck={false} autoComplete="off" aria-invalid={tooLong} value={draft} onChange={e=>{backup(undefined);edit(e.target.value)}}
         aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>
       <div className="details"><span><span id="input-help" role={tooLong?"alert":undefined}>

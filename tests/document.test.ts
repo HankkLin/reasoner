@@ -11,6 +11,46 @@ const file=(name:string,text:string|number[])=>({name,buffer:typeof text==="stri
 const button=(page:Page,name:string)=>page.getByRole("button",{name,exact:true});
 const control=(page:Page,name:string)=>page.getByRole("textbox",{name,exact:true});
 
+test("undoing a replacement never collapses a newer selection before the next paste",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage();
+    const errors=trackErrors(page);
+    const editor=control(page,"Proposed rule");
+    const question="Will Webinar stay when Gold expires?";
+    await page.goto(pair.url);
+    await editor.fill(question);
+    await button(page,"Use a document").click();
+    await control(page,"Policy text").fill(clause);
+    await button(page,"Choose paragraphs").click();
+    await button(page,"Use selected text").click();
+    await see(editor).toHaveValue(question+"\n"+clause);
+    await see(editor).toBeFocused();
+    const undo=button(page,"Undo replacement");
+    // Model Select All as soon as the replacement has been undone, before
+    // the next animation frame. This is the gap between select and paste.
+    await undo.evaluate(el=>{
+      const observer=new MutationObserver(()=>{
+        if(el.isConnected) return;
+        observer.disconnect();
+        const field=document.querySelector<HTMLTextAreaElement>("#proposed")!;
+        field.focus();
+        field.select();
+      });
+      observer.observe(document.body,{childList:true,subtree:true});
+    });
+    await undo.press("Enter");
+    await see(editor).toHaveValue(question);
+    await page.evaluate(()=>new Promise<void>(end=>requestAnimationFrame(()=>requestAnimationFrame(()=>end()))));
+    const replacement=question+" Unless a refund is pending.";
+    await page.keyboard.insertText(replacement);
+    await see(editor).toHaveValue(replacement,{timeout:1000});
+    await button(page,"Review rule").click();
+    await see(button(page,"Confirm and replay")).toBeDisabled();
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});
+
 test("paragraphs preserve complete clauses and source line numbers across different line endings",()=>{
   const body="\ufeff\n  \n  Heading  \n\n"+clause+"\nUnless the purchase is refunded.\n\n";
   for(const separator of ["\n","\r\n","\r"]) {
