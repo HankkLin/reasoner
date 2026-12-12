@@ -19,6 +19,8 @@ export type MappingDraft = {
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
 
+type Lists=Pick<MappingDraft,"lifetime"|"recurring"|"oneSource"|"subSource">;
+
 export function MembershipReview({ draft, saved:initial, remember, back, excerpt }: {
   draft: string; excerpt?:Excerpt; saved?: MappingDraft; remember:(edited?:MappingDraft)=>void; back: (mapping?: MappingDraft) => void
 }) {
@@ -33,6 +35,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
   const [reading, showReading] = useState(false);
+  const [previousLists,saveLists]=useState<Lists>();
   const [literal,acceptNames]=useState(false);
   const [catalog, showCatalog] = useState(false);
   const [oneSource, setOneSource] = useState<Imported>();
@@ -90,6 +93,26 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const written=parsed?.mappings;
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
+  function editLists(){
+    saveLists(undefined);
+    setChosen(false);
+    acceptNames(false);
+    setError("");
+  }
+  function resetLists(){
+    if(!written) return;
+    // Restore both the names and the origin of each list. Leave the
+    // selected action and question alone, even if a benefit is now absent.
+    const lists:Lists=previousLists ?? {
+      lifetime:written.lifetime.join(", "), recurring:written.recurring.join(", ")
+    };
+    editLists();
+    if(!previousLists) saveLists({lifetime,recurring,oneSource,subSource});
+    setLifetime(lists.lifetime);
+    setRecurring(lists.recurring);
+    setOneSource(lists.oneSource);
+    setSubSource(lists.subSource);
+  }
   const changedQuestion=parsed?.question && parsed.question.benefit!==focus;
   const changes:string[]=[];
   if (target && parsed?.supported) {
@@ -189,16 +212,21 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
           </div>
           {written ? <p className="notice" role="status">{changed
             ? "These benefits differ from your rule. Confirm to use the edited lists."
-            : "Benefits from your rule. Check both lists before confirming."}</p>
+            : oneSource || subSource ? "The imported benefits match your rule."
+            : "Benefits from your rule. Check both lists before confirming."}
+            {(changed || previousLists || oneSource || subSource) && <> <button className="list-reset" onClick={resetLists}>
+              {previousLists ? "Undo list reset" : "Use written lists"}
+            </button></>}
+          </p>
             : saved && <p className="notice" role="status">{saved.target === target && !saved.written
             ? "Check your previous benefits before confirming this rule."
             : "The plan or lists changed. Review the sample benefits for this example."}</p>}
           <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" aria-invalid={!oneTime} onChange={e => {
-            setLifetime(e.target.value); setOneSource(undefined); acceptNames(false); setChosen(false);
+            setLifetime(e.target.value); setOneSource(undefined); editLists();
           }}/></label>
           {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
           <label>{target} grants<input value={recurring} spellCheck={false} autoComplete="off" aria-invalid={!subscription} onChange={e => {
-            setRecurring(e.target.value); setSubSource(undefined); acceptNames(false); setChosen(false);
+            setRecurring(e.target.value); setSubSource(undefined); editLists();
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Enter names separated by commas. Keep any conditions in the proposed rule.</small>
@@ -213,7 +241,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       </fieldset>}
       {error && <p role="alert">{error}</p>}
       {catalog && target && <Catalog target={target} close={() => showCatalog(false)} choose={(slot, item) => {
-        acceptNames(false); setChosen(false);
+        editLists();
         if (slot === "one") { setOneSource(item); setLifetime(item.benefits); }
         else { setSubSource(item); setRecurring(item.benefits); }
         showCatalog(false);

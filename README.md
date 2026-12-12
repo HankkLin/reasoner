@@ -23,7 +23,7 @@ Each example supplies a focused question. The offline parser understands a limit
 
 ## Policy input on develop
 
-Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits.
+Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits. You can also ask “Will I lose access to Workshop when Gold expires?” or “What happens to Workshop when Gold ends?” with a rule for Gold.
 
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
 
@@ -39,7 +39,7 @@ Will Workshop stay when Gold expires?
 
 If a benefit name looks like a condition, the checker flags it. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
 
-1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit.
+1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit. After editing or importing, **Use written lists** restores both lists from the proposal. **Undo list reset** brings back the edits and their sources.
 2. Check that **Workshop** is selected and choose **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
 3. Open **Compare rules** for the two outcomes on the same purchases. **Download summary** saves a local text file with benefit numbers, build ID and proof scope. It omits benefit names and the original text.
 4. Use **Try more purchases** to add up to six hypothetical purchases. **Check combinations** tries every subset of the other purchases at one expiry, up to 128 cases. Each counts once. The counts say nothing about customer frequency. These replays do not extend the proof.

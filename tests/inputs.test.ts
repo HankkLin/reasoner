@@ -124,3 +124,78 @@ test("a long pasted exception cannot be silently truncated into a valid rule",as
     expect(sent).toEqual([]);
   }finally{await browser.close();await pair.stop()}
 });
+
+test.each([390,1280])("restore the written lists after an edit or import without changing the expiry action at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(4500);
+    const errors=trackErrors(page);
+    const analyzed:Record<string,unknown>[]=[];
+    page.on("request",r=>{if(r.url().endsWith("/api/analyze"))analyzed.push(r.postDataJSON())});
+    await page.route("**/api/whop/**",route=>route.fulfill({json:{
+      ok:true,source:"public",asOf:"2026-02-10T00:00:00.000Z",next:null,
+      items:[{title:"Sample package",billing:"Fictional",experiences:["Prints","Audio"]}]
+    }}));
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const click=(name:string)=>button(name).click();
+    const draft=page.getByLabel("Proposed rule");
+    const plan=page.getByLabel("Gold grants",{exact:true});
+    const lifetime=page.getByLabel("Lifetime grants",{exact:true});
+    const focus=page.getByLabel("Benefit to check");
+    const reset=button("Use written lists");
+    const revert=button("Undo list reset");
+    await page.goto(pair.url);
+    await draft.fill(proposal+" Will I lose access to Chat when Gold expires?");
+    await click("Review rule");
+    await see(focus).toHaveValue("Chat");
+    await see(reset).toHaveCount(0);
+    await page.getByLabel("At expiry").selectOption("membership-only-v1");
+    await lifetime.fill("Manual, Paper");
+    await plan.fill("Manual, Audio");
+    await see(button("Confirm and replay")).toBeDisabled();
+    await reset.press("Enter",{timeout:1300});
+    await see(revert).toBeFocused();
+    await see(lifetime).toHaveValue("Studio, Tutorials");
+    await see(plan).toHaveValue("Studio, Chat");
+    await see(focus).toHaveValue("Chat");
+    await see(page.getByLabel("At expiry")).toHaveValue("membership-only-v1");
+    await see(button("Confirm and replay")).toBeEnabled();
+    await revert.press("Enter");
+    await see(reset).toBeFocused();
+    await see(lifetime).toHaveValue("Manual, Paper");
+    await see(plan).toHaveValue("Manual, Audio");
+    await click("Browse Whop");
+    await click("Use for Gold");
+    await see(plan).toHaveValue("Prints, Audio");
+    await see(page.locator("main")).toContainText("Sample package");
+    await reset.click();
+    await see(page.locator("main")).not.toContainText("Sample package");
+    await revert.click();
+    await see(plan).toHaveValue("Prints, Audio");
+    await see(page.locator("main")).toContainText("Sample package");
+    await reset.click();
+    await lifetime.fill("Studio until Friday");
+    await see(revert).toHaveCount(0);
+    await see(button("Confirm and replay")).toBeDisabled();
+    await reset.click();
+    await see(page.getByRole("checkbox")).toHaveCount(0);
+    await layout(page,"restored lists");
+    if(width===390)await scan(page,"restored lists");
+    expect(analyzed).toEqual([]);
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Gold expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await see(page.locator("[data-focus-answer]")).toContainText("Chat ends with Gold");
+    expect(analyzed).toHaveLength(1);
+    expect(analyzed[0].provenance).toEqual({source:"synthetic"});
+    expect(JSON.stringify(analyzed[0])).not.toMatch(/Sample package|Audio|Manual|Prints|Paper/);
+    await click("Edit rule");
+    await draft.fill(rule);
+    await click("Review rule");
+    await see(plan).toHaveValue("Course, Chat");
+    await see(reset).toHaveCount(0);
+    await see(revert).toHaveCount(0);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},50_000);

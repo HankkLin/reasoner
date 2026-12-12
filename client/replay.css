@@ -144,3 +144,5 @@ dialog:has(.reading) { width:min(94vw,620px); }
 [data-name-warning] p { margin:0 0 8px; }
 [data-name-warning] .ack { margin:0; }
 [data-name-warning] .ack input { margin-top:1px; }
+
+.list-reset { padding:3px 5px; min-height:34px; color:var(--green); text-decoration:underline; text-underline-offset:3px; }
