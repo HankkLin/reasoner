@@ -82,6 +82,25 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("total witnesses and self-referential implications compile without class-search failures",async()=>{
+  const pair=await testPreview();
+  try{
+    const dir=join(pair.root,"builds",pair.version);
+    const loop:PolicyModel={facts:["Submitted"],outcomes:["Accept"],
+      rules:[r([-2],2),r([2],-2)],given:[1],ask:0,unresolved:[]};
+    const dense:PolicyModel={facts:["A","B","C"],outcomes:["D","X","Y","Z"],
+      given:[2,1],ask:5,rules:[r([6],5),r([4],7),r([-4,1,7],6),r([5,-4,2,-7],5),r([],5),r([1],4),
+        r([-1,-2],7),r([4,-6,2,7],6),r([7],5),r([-6,7,-2,-4,-1],-5)],unresolved:[]};
+    for(const [model,expected] of [[loop,"conflict"],[dense,"yes"]] as const){
+      const receipt=(await checkPolicy(model,dir))!;
+      expect(receipt.answer.verdict).toBe(expected);
+      const proof=await certify(receipt);
+      expect.soft(proof?.proof?.names.length,expected).toBeGreaterThan(0);
+      if(proof)expect(await matchesReceipt(model,proof)).toBe(true);
+    }
+  }finally{await pair.stop();}
+},30000);
+
 test("independent incompatible duties in the same or different circumstances get separate proofs",async()=>{
   const pair=await testPreview();
   try{

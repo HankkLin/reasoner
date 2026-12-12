@@ -9,6 +9,9 @@ const nums=(n:number)=>Array.from({length:n},(_,i)=>i+1);
 const witnesses=(w:number,ids:number[])=>ids.map(i=>holds(w,i)?i:-i);
 const quote=(expr:string)=>"("+expr+")";
 const assumptions=(given:number[],rules:Rule[])=>[...given.map(literal),...rules.map(implication)];
+// Normalize closed witnesses directly. For open implications, simplify
+// cyclic premises before a second bounded proof search when necessary.
+const solve="  first | grind (splits := 1024) | solve | simp_all <;> grind";
 const conjunction=(terms:string[])=>terms.length?terms.map(quote).join(" ∧ "):"True";
 
 // A constructive choice of compliant outcomes for every feasible input.
@@ -145,7 +148,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
     const conclusion=conjunction(assumptions(goal?[...given,goal]:given,rules));
     const values=witnesses(w,all);
     add(name,title,[" :","    ∃ "+all.map(literal).join(" ")+" : Prop, "+conclusion+" := by",
-      "  exact ⟨"+values.map(n=>n>0?"True":"False").join(", ")+", by decide⟩"],rules,values,goal);
+      "  exact ⟨"+values.map(n=>n>0?"True":"False").join(", ")+", by simp⟩"],rules,values,goal);
   }
   function universal(name:string,title:string,given:number[],rules:Rule[],goal?:number,steps:number[]=[]){
     const script=[args(all),...premises(given,rules),"    : "+(goal?literal(goal):"False")+" := by"];
@@ -156,7 +159,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
         ["rule"+id,...r.when.map(n=>known.get(n))].join(" "));
       known.set(r.then,"step"+id);
     }
-    script.push(goal&&known.has(goal)?"  exact "+known.get(goal):"  grind (splits := 1024)");
+    script.push(goal&&known.has(goal)?"  exact "+known.get(goal):solve);
     add(name,title,script,rules,given,goal);
   }
   function conditions(kind:Trigger["kind"]){
@@ -228,7 +231,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
       add("allCasesCovered","Every allowed starting situation has a compliant outcome",
         [args(facts),...premises(p.given,inputScope),"    : ∃ "+outcomes.map(literal).join(" ")+" : Prop,",
           "      "+conjunction(duties.map(implication))+" := by",
-          "  refine ⟨"+choices(p).join(", ")+", ?_⟩","  grind (splits := 1024)"],p.rules,p.given);
+          "  refine ⟨"+choices(p).join(", ")+", ?_⟩",solve],p.rules,p.given);
       for(const goal of forcedOutcomes(p)){
         // Discard clauses that are unnecessary for this implication.
         const contrary=Array.from({length:2**all.length},(_,i)=>i)
