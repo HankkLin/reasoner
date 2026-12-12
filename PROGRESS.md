@@ -105,4 +105,12 @@ Earlier candidates exposed an inherited production-only install, a first-load ke
 
 The separate public read on `d09da97` returned HTTP 200 at 06:04 UTC on December 12. Chrome matched four products and six experience labels. The two adapter files are unchanged. Authenticated services and participant sessions remain unverified. After promotion, run `npm run release:status` to verify the published hash, stable ports, proof and offline pitch. Keep post-release work on develop.
 
+## M14 publication
+
+The [release commit](https://github.com/HankkLin/reasoner/commit/11f205a42682ec96dd3a76274f16ec0f2af6acbb) passed `npm run release:check` before promotion. Both copies passed all 142 tests in 15 suites. The clean install, checkout and staged preview matched SHA-256 `ce6b70c569d9818c85384607884629bbd5a39b1841e94e5345ac0f074b1816f4`. The two streaks included 20 completed browser rehearsals, with a worst local analysis of 36 ms, repair with proof of 541 ms and recovery of 4,012 ms. No console errors, failed assertions or upstream writes were recorded.
+
+Main fast-forwarded to `11f205a`. Remote main, develop and m14 matched at publication. Every tag from m01 through m14 matched its local hash and belonged to the release history. After activation, `npm run release:status` confirmed the remote release, stable frontend and API, matching Lean operation, and a fresh offline pitch with no external browser requests or errors. M13 remains available for rollback.
+
+The release is local. No public deployment, submission, paid calls, authenticated service reads or human study took place. Next, keep the verified default pinned while adding optional input and comparison tools on develop.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
