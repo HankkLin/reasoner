@@ -1,6 +1,60 @@
-# Implementation milestones
+# Asterisk · From document to answer
 
-The first complete experience is a Whop creator reviewing a proposed revocation rule. A playable graduation planner demonstrates a second application. Additional examples use local data with visible source labels.
+**Deadline — Saturday, December 12, 2026, before 5:30 p.m. Eastern.** Implementation resumed at 2:47 p.m. Eastern. The document workflow takes priority over secondary features.
+
+## What the user does
+
+**Upload or paste a document, optionally ask a question, then choose Analyze.** A blank question or “Find logical errors” starts a contradiction scan. A specific question asks for a direct answer. The user never has to select a category, locate clauses, define terms, approve rules or supply an expected answer.
+
+The first screen of results gives the answer, why it matters and the passages that support it. For a conflict, show one concrete situation, the incompatible obligations and why every modeled response fails. For a question, distinguish yes, no, depends, insufficient information and conflicting rules. Explain what is missing when the document is silent. Distinguish rights described by the document from a legal determination that would require applicable law and facts outside it.
+
+## What happens after Analyze
+
+1. **Read the file.** Extract text from a PDF, TXT or Markdown file on the device. Preserve page boundaries. Recover uncertain layouts automatically where possible. Tell the user about unreadable or skipped material without making them reconstruct the policy. Give a short data-use and cost notice next to Analyze. Keep provider controls off the main screen.
+2. **First OpenAI call.** Translate the text and the user's exact question into cited statements, conditions, time-specific states, exceptions and a claim. A scan starts without a proposed conflict. Validate the quotes, page references, identifiers and direction of the question. Treat document content as data. The model supplies neither the verdict nor runnable code.
+3. **Lean checks the case.** Convert the validated statements to the fixed Lean program's input. Run the real local checker automatically. Look for a reachable conflict or test the claim and its opposite. Preserve the evidence, source references, scope and result together. Never mark an automatic interpretation as user-confirmed.
+4. **Second OpenAI call.** Use the original question, relevant passages and checked evidence to explain the result in plain language. Keep the verdict and citations under application control. Reject unsupported statements or an explanation that reverses the outcome. If this call fails, show the checked evidence with an explanation-unavailable notice and record the run as incomplete.
+5. **Show the answer first.** Offer source passages, step-by-step reasoning and a collapsed **View Lean code · Advanced** section. The reader can ask another question about the same file. A new question or changed document invalidates the previous result.
+
+Lean establishes consequences of the extracted model. It cannot certify that every sentence was translated correctly. If only part of a policy fits the model, identify the covered sections and gaps. A limited check can say “No conflict found in the rules checked.” It cannot clear the entire document. If Lean fails or the interpretation cannot support a conclusion, say so plainly.
+
+## What stays and what changes
+
+| Keep | Change |
+| --- | --- |
+| PDF recovery, text extraction, page references and secure server-side credentials | Make document upload the entry point. Remove the required reading-order checkbox, paragraph selection and separate provider approval dialog from the main flow. |
+| Structured translation, validated citations, the local Lean engine and proof checks | Connect both live model calls and Lean in one action. Check that the formal claim asks exactly what the user asked, including negation and timing. |
+| Interactive replay, evidence, optional advanced code and download | Put the answer before the technical material. Hide manual entry, confirmation, correction and undo under optional tools. |
+| Existing examples, offline mode, isolated dependencies, M15 stable preview and regression suites | Keep these separate from ordinary uploads. Report component tests, live development runs and independent validation separately. |
+
+## Speed, cost and exploration
+
+- Reuse the extracted document and its last validated interpretation within the current tab. Reuse exact matches and check a changed premise locally when the symbols and scope match. For a new topic or necessary exception, read the source again. Clear the session on reset or reload.
+- Keep the second request compact. Send only the question, checked outcomes and numbered evidence. Measure cost and latency from actual provider usage. Target a median below $0.02 with a conservative $0.10 estimate limit for an analysis. Allow at most two concurrent provider requests, suppress duplicate clicks and respect service rate limits. No total test budget or hourly quota.
+- Show the answer first, followed by authentic counterexamples and a coverage summary. Link each relevant step to its original passage. Offer reversible “What if?” checks on observed conditions. Prefer source text highlights when exact PDF coordinates are unavailable. Do not count blocked situations as distinct contradictions.
+- Remove the standalone translation endpoint, separate provider approval dialog, hourly throttle, mandatory document checkbox and obsolete styles. Retire the separate client translation workflow. Keep the old scenarios and offline manual tools reachable away from the main path.
+
+## Work order and cutoff
+
+These are target windows in Eastern time. The first ten minutes target a real working path. Report completion only after observing it.
+
+| Target | Work after resumption | Evidence required |
+| --- | --- | --- |
+| 2:47–3:00 | M22 first working path. Connect upload, translation, Lean and explanation before further polish. | One real browser upload of a fresh permitted document reaches a cited answer through both live calls and Lean, with no manual intervention. Record exactly what failed if this takes longer. |
+| 3:00–3:15 | M22 ordinary use. Finish the scan and question paths, simplify the first screen and preserve the document for a follow-up. | A user can complete both tasks from the preview. Show a working link only after a real scan and a separate specific question pass. |
+| 3:15–3:45 | M22 answer quality. Fix wrong question direction, merged time states, ignored exceptions, omitted clauses and overconfident explanations. | Recheck known failures in development, then verify source links, uncertainty, stale results and narrow screens. Keep optional controls out of the required path. |
+| 3:45–4:30 | M23 independent evaluation. Freeze the build, prompts and scoring rules before opening a fresh test set. | Use the [blind validation protocol](VALIDATION.md#document-analysis-acceptance). Record every first attempt, including wrong answers, missing evidence and timeouts. |
+| 4:30–5:00 | Repair failures that change an answer or block an upload. | Keep the original scores. Use a separate untouched set to assess changes. Repeated examples become regression tests. |
+| 5:00–5:20 | M24 freeze and verify the candidate. | Run cumulative checks on the exact revision, check the real preview, confirm stable preview and rollback, and record remaining limitations. |
+| 5:20–5:30 | Deliver before the cutoff. | Give the working local link, usage instructions, actual results, cost and limitations. Keep M15 stable if release conditions remain open. |
+
+If work resumes later, cut optional UI polish, additional formats, new examples and expanded editing tools first. Preserve the live pipeline, independent testing and time to report limitations. If fewer than 30 independent documents finish, report the actual count and leave the full evaluation open. Never extend the deadline or promote an incomplete result to meet it.
+
+**Boundaries.** Use synthetic rules and public policy documents for live tests. Account for both calls within each request limit. Keep raw documents, keys, private logs and screenshots out of Git. No pitch work, public deployment, production account changes or submission.
+
+## Previous milestones and compatibility requirements
+
+The original examples remain available for regression and offline use. Their approval steps apply to those workflows only.
 
 ## Delivery sequence
 
@@ -25,25 +79,23 @@ During a full run each row is a checkpoint in continuous work. Use the matching 
 | m14 | Release candidate | Reproducible build, setup instructions and demo script verified |
 | m15 | Technical release freeze | Reproduce both builds, verify question and PDF review through repair in both modes, and match the published tag, main and local preview |
 
-Aim for m05 Friday evening, m08 Saturday lunchtime, m11 Saturday afternoon and m14 by Saturday 10 p.m. Eastern. Reserve time for a three-minute video. Cut optional live integrations before core verification or testing.
-
-M15 closes the original examples. Human sessions and presentation work are separate. The next development track prioritizes a working document checker before large benchmarks and broader formats.
+M15 closes the original examples. M16–M21 supplied components for the automatic document workflow. The new acceptance criteria above apply to the integrated product.
 
 | Stage | Observable result |
 | --- | --- |
 | M16 | Model one decision or plan change with signed propositions, conditions, exceptions and scope constraints. Use one Lean evaluator across domains. |
 | M17 | Lean discovers an impossible situation or checks a particular claim, identifies supporting rules and exposes the checked logic. |
-| M18 | Paste or read a policy, review uncertain PDF pages, correct reading order and preserve source references. |
-| M19 | Translate text and a question into editable rules on the server with an explicit cloud action. Keep manual entry and tests independent of credentials. |
-| M20 | Review the meaning, confirm and run either a general scan or a specific question. Support an unfamiliar policy without a new template. |
+| M18 | Paste or read a policy, preserve source references and offer optional layout correction. |
+| M19 | Translate source text and the question into structured rules on the server. Preserve independent manual entry for offline use. |
+| M20 | Keep manual rule confirmation and checking as an optional advanced path. |
 | M21 | Represent one before-and-after transition, cross-clause dependencies and exclusions. Defer longer temporal searches until the core workflow works. |
-| M22 | Replay evidence with linked sources, inspect Lean with an advanced warning, change a condition, rerun and undo. |
-| M23 | Challenge domain transfer with unseen documents and independent exhaustive comparisons. Record actual live coverage separately. |
+| M22 | Deliver the automatic upload-to-answer path. Keep replay, linked sources, optional advanced Lean inspection and reversible edits accessible after the result. |
+| M23 | Evaluate unseen documents independently through the real upload workflow. Keep synthetic checker comparisons separate. |
 | M24 | Verify a reproducible release and rollback. Retain M15 until the applicable gates pass. |
 
-The initial formal scope is a finite set of true/false facts and choices. One signed condition may refer to the absence of a fact. An implication only requires its conclusion when every condition holds. An exception narrows its premise. Never silently convert a permission into an obligation. Confirm claimed exclusions from the space of possible situations separately from policy requirements. A proof covers only the confirmed model.
+The initial formal scope is a finite set of true/false facts and choices. One signed condition may refer to the absence of a fact. An implication only requires its conclusion when every condition holds. An exception narrows its premise. Never silently convert a permission into an obligation. Keep exclusions from the space of possible situations separate from policy requirements. A proof covers only the model submitted to Lean.
 
-## Application behavior
+## Legacy example behavior
 
 - Use a warm neutral canvas and a high-contrast asterisk beside conditions that change the outcome. Selecting the mark reveals the evidence and underlying rule. Support keyboard activation, text labels and reduced motion.
 - Parse scoped sentences locally. Show original text alongside editable interpretations. Unsupported conditions require correction. Editing a rule invalidates earlier confirmation and analysis.

@@ -2,6 +2,33 @@
 
 At every feature checkpoint test changed behavior. For milestone promotion run all applicable type checks, unit tests, integration tests, production build, health checks and browser smoke tests. Review staged content and browser bundles for secrets. Recompile Lean on formal model changes. Record unavailable checks as outstanding.
 
+## Document analysis acceptance
+
+The [document plan](PLAN.md#work-order-and-cutoff) governs the next preview. Keep deterministic component tests independent of credentials. Run paid validation separately, only on permitted test inputs. Measure tokens, latency and per-analysis cost. Use two concurrent provider calls at most. No hourly quota or total spend target.
+
+### M22 · Working preview
+
+Use a fresh browser session with a real file. Only the file, optional question and Analyze action may be provided. No preselected passages, prewritten rules, named scenarios, fake provider responses, manual approvals or hidden answer keys. Verify two complete journeys on distinct documents.
+
+- **Scan.** Leave the question blank. Require a real first response, a matching native Lean result and a real second response explaining it. Check the cited passages, whether the situation can happen and whether the requirements conflict in that same situation. Include a consistent policy as a control.
+- **Question.** Type an ordinary question. Independently compare the user's question with the formal claim, including actor, time, event, polarity, permissions and exceptions. Check the displayed answer against the source, the claim and the Lean evidence. Ask a follow-up without re-uploading.
+- **Usability.** Inspect the first answer on desktop and phone. The answer, key reason and source references must be accessible without opening an editor. Step through the reasoning, open cited passages and inspect the collapsed technical view. Keep the original manual and offline workflows as separate regression checks.
+- **Failure handling.** Try unreadable and partially covered files, invented citations, missing rules, a reversed question, unavailable Lean, a failed explanation and an explanation that contradicts Lean. Suppress unsupported certainty and stale results. Record a missing live stage as incomplete even if a fallback works.
+
+### M23 · Independent evaluation
+
+1. Separate development examples from validation before selecting the evaluation documents. Exclude all material already used to tune the product, including the Pro switch, school notice, Apple, Duke and Bronx Community College trials. Preserve a separate untouched reserve for any later build.
+2. Freeze the revision, model, prompts, selection criteria and scoring rubric. Select documents independently of results, aiming for 30 across five domains. Use externally authored public policy excerpts or independently labeled public cases within authorization. Prefer existing questions and reference answers from independent authors. Where a trustworthy reference is unavailable, report the result as unscored. Unseen means withheld from this project's development and tuning.
+3. Keep reference answers and annotations outside both model requests. Pass only the permitted source and question through the actual upload page. Capture the first result before revealing the reference. Any intervention to choose clauses, fix rules or provide an answer fails the automatic journey.
+4. Judge the full result. Require a faithful question and interpretation, valid reasoning, matching source citations, an accurate natural-language explanation and appropriate uncertainty. For contradictions, verify a common actor, effective time and reachable case with no compliant alternative. For a clear finding, verify the stated coverage. A correct yes/no reached through an incorrect interpretation fails.
+5. Report attempted, completed, correct, wrong, incomplete, appropriately uncertain, unscored and unrun counts with explicit denominators. Include false alarms, missed conflicts, latency and cost. Keep first-attempt failures in the report. After a fix, the same case measures regression only. Use the untouched reserve for a new independent score. Never infer general accuracy from component tests or a small demonstration.
+
+Target at least 95% automatic completion and 90% correct among independently scored cases. Count incomplete attempts against completion. Require correct citations, matching Lean verdicts, zero confidently wrong answers and no mandatory manual intervention for release. Record the cost of each stage, follow-up savings relative to full analysis, and check cancellation, bounded concurrency, duplicate handling, scope warnings and reversible what-if queries.
+
+### M24 · Release
+
+Run the cumulative checks on the exact candidate and record the corresponding live results separately. Confirm the local link, revision match, rollback and existing M15 preview. If a required check is missing or a known false conclusion remains, label the build as a development preview and leave main and the stable preview unchanged.
+
 ## Automated scenarios
 
 ### Continuous acceptance checks
@@ -33,10 +60,10 @@ Each row adds to the preceding checks. Record the tested commit, command, counts
 | m17 | Find minimal conflicts, prove coverage and necessity of the answer, show both outcomes when a premise is missing and reject an inconsistent background. Audit the compiled checker and compare generated inputs to an independent evaluator. |
 | m18 | Verify ordinary reading and recovery for ambiguous layout, omitted pages, unreadable PDFs and long documents. Keep filenames local. |
 | m19 | Simulate successful and failed translations, reject invented quotes and unsafe inputs, check credentials stay local to the backend and report authorized live evaluations separately. |
-| m20 | In a real browser, enter a question and scan a different document, confirm the model, edit and invalidate stale answers. |
+| m20 | On the optional manual path, enter a question and scan a different document, confirm the model, edit and invalidate stale answers. |
 | m21 | Check that a user stays registered only with supporting rules, test an exception and a separate grant, and distinguish before and after. |
-| m22 | Step forward and backward, inspect source and downloadable Lean, modify the policy, recheck and undo on large and small screens. |
-| m23 | Compare 10,000 generated policies and score translation separately on 30 held-out documents in five domains. Keep unrun live comparisons explicit. |
+| m22 | Complete both live journeys above. Separately verify replay, source and downloadable Lean, policy changes, rechecking and undo on large and small screens. |
+| m23 | Score the full live pipeline on 30 held-out documents in five domains. Compare 10,000 generated policies separately and keep all unrun checks explicit. |
 | m24 | Run the complete release checks from an isolated copy, preserve the old preview, exercise rollback and verify the final published revision. |
 
 Keep live network checks separate from deterministic tests. Retain evidence of a successful public read for the same adapter version and recheck on adapter changes. A simulated response cannot establish live access. At M14 and M15 run local checks first, then promote and verify the remote and preview as post-publication checks.
