@@ -3,6 +3,7 @@ import type { GalleryResult, Illustration } from "../server/gallery.ts";
 import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { examples, ids } from "./examples.ts";
 import { useScenario } from "./useScenario.ts";
+import { Sentence } from "./Sentence.tsx";
 import "./cases.css";
 
 type Id = Illustration["domain"];
@@ -138,6 +139,7 @@ export function CaseReview({id}:{id:Id}) {
         <h1>{examples[id].title}</h1>
       </div>
       <div className="actions">
+        <Sentence plan={current} disabled={dirty} apply={next=>{if(next.domain===id)change(next)}}/>
         <button disabled={!dirty && !canUndo} onClick={()=>apply(dirty ? ()=>{} : undo)}>Undo</button>
         <button className="secondary" onClick={()=>apply(reset)}><Icon name="reset" size={16}/>Reset</button>
       </div>
@@ -149,7 +151,7 @@ export function CaseReview({id}:{id:Id}) {
         <button className="secondary" disabled={!dirty}>Recalculate<Icon name="arrow"/></button>
       </form>
       <div data-answer tabIndex={-1} ref={output} aria-live="polite" className="case-answer">
-        {dirty ? <section className="workspace"><h2>Ready to check</h2>Recalculate to see how your changes affect the outcome.</section>
+        {dirty ? <section className="workspace"><h2>Ready to check</h2>Recalculate to check these edits, or undo them to start from a sentence.</section>
           : result ? <Outcome result={result} change={change}/>
           : error ? <Interrupted error={error} retry={retry}/>
           : <p role="status">Checking this case…</p>}

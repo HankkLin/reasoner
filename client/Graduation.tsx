@@ -4,6 +4,7 @@ import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
 import { ScheduleChoices } from "./ScheduleChoices.tsx";
 import { useScenario } from "./useScenario.ts";
+import { Sentence } from "./Sentence.tsx";
 import "./planner.css";
 
 const terms: DegreePlan["facts"]["terms"] = Array.from({length:6}, (_, i) => ({
@@ -115,6 +116,11 @@ export function Graduation() {
         <h1>Can I graduate by {deadline(rules.target)}?</h1>
       </div>
       <div className="actions">
+        <Sentence plan={current} apply={next=>{
+          if(next.domain!=="graduation") return;
+          update(next);
+          requestAnimationFrame(()=>answerRef.current?.focus());
+        }}/>
         <button disabled={!canUndo} onClick={undo}>Undo</button>
         <button className="secondary" onClick={reset}><Icon name="reset" size={16}/>Reset</button>
       </div>
