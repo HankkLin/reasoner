@@ -3,12 +3,10 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
+import { policy, proofSource, properties, scope } from "./shared/entitlements.ts";
+export { policy, proofSource, properties, scope };
 
-export const policy = "membership-only-v1";
-export const proofSource = "02163b1d9435b3a6d628f1797a45e763891ed34a5219590375472ce550c03fcd";
 export const binaryName = process.platform === "win32" ? "revoke.exe" : "revoke";
-export const properties = ["preservesSharedBenefit", "revokeIdempotent"] as const;
-export const scope = "For one user, removing an expired membership preserves benefits granted by another membership. Repeating that removal changes nothing. The proof assumes accurate grants and expiry events. It does not check billing, a live account, or the wording of a guarantee.";
 
 export const identifier = z.string().min(1).max(64).regex(/^[^\x00-\x1f\x7f]+$/)
   .refine(s => s.trim() === s && s.isWellFormed());

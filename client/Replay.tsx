@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Excerpt } from "./document.ts";
+import { matchesRepair } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
@@ -53,7 +54,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
     setError("");
     try {
       const updated = await post<Review>("repair", { scenario, change: fixed ? "revoke-all" : "preserve" });
-      if (!updated.result?.frames.length || JSON.stringify(updated.result.events) !== JSON.stringify(result.events)) {
+      if (!matchesRepair(scenario,updated)) {
         throw Error("History changed");
       }
       setReview(updated);

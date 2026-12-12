@@ -3,6 +3,7 @@ import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
 import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
 import { excerptQuestion, type Excerpt } from "./document.ts";
+import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
@@ -91,8 +92,9 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
     setError("");
     try {
       const result = await post<MembershipResult>("analyze", scenario);
-      if (result.frames.length) setReview({ scenario, result });
-      else setError(result.explanation);
+      if (matchesReplay(scenario,result)) setReview({scenario,result});
+      else if (result?.verdict==="Unknown" && result.frames?.length===0) setError(result.explanation);
+      else setError("The replay didn’t match your confirmed rule and purchases. Check the details and try again.");
     } catch { setError("Couldn’t reach the local checker. Try again when it’s available."); }
     finally { setBusy(false); }
   }
