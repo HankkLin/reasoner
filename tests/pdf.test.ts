@@ -117,6 +117,147 @@ test("a missing page, unreadable PDF, oversized file or unsupported layout canno
   }finally{await browser.close();await pair.stop()}
 });
 
+const badPolicy={name:"wrong.md",mimeType:"text/plain",buffer:Buffer.from([0xfe,0xff])};
+
+test.each([[320,568],[844,390]])("a failed import restores a paste only by choice, retaining exceptions and the question at %i x %i",async(width,height)=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height}});
+    const errors=trackErrors(page),sent:string[]=[];
+    page.on("request",r=>{if(r.method()!=="GET")sent.push(r.postData()??"")});
+    const click=(name:string)=>button(page,name).click();
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true});
+    const restore=button(page,"Restore previous text");
+    const choose=button(page,"Choose paragraphs");
+    await page.goto(pair.url);
+    const proposal=page.getByLabel("Proposed rule");
+    const ask="Will I keep Studio when Gold expires?";
+    await proposal.fill(ask);
+    await click("Use a document");
+    const keep=page.getByRole("checkbox",{name:/Keep my question/});
+    await see(keep).toBeChecked();
+    const pasted=policy.join("\n")+"\n\nUnless a refund is pending.";
+    await text.fill(pasted);
+    await pick(page).setInputFiles(badPolicy);
+    await see(page.getByRole("alert")).toContainText("UTF-8");
+    await see(choose).toBeDisabled();
+    await see(text).toHaveValue("");
+    await see(restore).toBeVisible({timeout:1200});
+    await pick(page).setInputFiles(file(Buffer.from("Incomplete")));
+    await see(page.getByRole("alert")).toContainText("PDF");
+    await see(choose).toBeDisabled();
+    await see(text).toHaveValue("");
+    const visible=await restore.evaluate(el=>{
+      const dialog=el.closest("dialog")!;
+      const header=dialog.querySelector("header")!.getBoundingClientRect();
+      const row=el.parentElement!.getBoundingClientRect();
+      return row.top>=header.bottom-1 && row.bottom<=dialog.getBoundingClientRect().bottom+1;
+    });
+    expect(visible).toBe(true);
+    await layout(page,"restore a pasted policy");
+    await scan(page,"restore a pasted policy");
+    await restore.press("Enter");
+    await see(text).toBeFocused();
+    await see(text).toHaveValue(pasted);
+    const restored=await text.evaluate(el=>{
+      const dialog=el.closest("dialog")!;
+      const header=dialog.querySelector("header")!.getBoundingClientRect();
+      const box=el.getBoundingClientRect();
+      return box.top>=header.bottom-1 && box.bottom<=dialog.getBoundingClientRect().bottom+1 && el.scrollTop===0;
+    });
+    expect(restored).toBe(true);
+    await see(restore).toHaveCount(0);
+    await see(page.getByRole("alert")).toHaveCount(0);
+    await see(keep).toBeChecked();
+    await choose.click();
+    await see(page.locator(".paragraphs input:checked")).toHaveCount(0);
+    await page.locator(".paragraphs input").first().check();
+    await see(page.getByRole("alert")).toContainText("condition that follows");
+    await see(button(page,"Use selected text")).toBeDisabled();
+    await click("Select all");
+    await click("Use selected text");
+    await see(proposal).toHaveValue(ask+"\n"+pasted);
+    expect(sent).toEqual([]);
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("refund is pending");
+    await see(button(page,"Confirm and replay")).toBeDisabled();
+    expect(sent.join("")).not.toMatch(/wrong\.md|Incomplete/);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("restoring a PDF keeps its page references, resets acceptance and distinguishes edited text",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    const click=(name:string)=>button(page,name).click();
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true});
+    const restore=button(page,"Restore previous text");
+    await page.goto(pair.url);
+    await click("Use a document");
+    await pick(page).setInputFiles(file(policyPdf([policy.slice(0,2),policy.slice(2)])));
+    await see(text).toHaveValue(policy.join("\n\n"));
+    await click("Choose paragraphs");
+    await click("Select all");
+    const check=page.getByRole("checkbox",{name:/compared.*PDF/i});
+    await check.check();
+    await page.getByLabel("Benefit to check").fill("Studio");
+    await click("Edit text");
+    await pick(page).setInputFiles(badPolicy);
+    await see(restore).toBeVisible({timeout:1400});
+    await restore.click();
+    await see(text).toHaveValue(policy.join("\n\n"));
+    await see(page.locator(".pdf-note")).toContainText("2 pages");
+    await click("Choose paragraphs");
+    await see(page.getByRole("dialog")).toContainText("Page 2");
+    await see(page.getByLabel("Benefit to check")).toHaveValue("Studio");
+    await click("Select all");
+    await see(check).not.toBeChecked();
+    await see(button(page,"Use selected text")).toBeDisabled();
+    await click("Edit text");
+    const revised=policy.join("\n\n").replaceAll("Studio","Piano");
+    await text.fill(revised);
+    await pick(page).setInputFiles(badPolicy);
+    await see(restore).toBeVisible();
+    await restore.click();
+    await see(text).toHaveValue(revised);
+    await see(page.locator(".pdf-note")).toContainText("Edited PDF text");
+    await click("Choose paragraphs");
+    await see(page.getByRole("dialog")).not.toContainText("Page 2");
+    await see(page.getByLabel("Benefit to check")).toHaveValue("");
+    await click("Select all");
+    await see(check).not.toBeChecked();
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("typing, successful replacement, sampling or closing removes a failed import's recovery option",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const text=page.getByRole("textbox",{name:"Policy text",exact:true});
+    const restore=button(page,"Restore previous text");
+    const open=()=>button(page,"Use a document").click();
+    await page.goto(pair.url);
+    await open();
+    await pick(page).setInputFiles(badPolicy);
+    await see(page.getByRole("alert")).toContainText("UTF-8");
+    await see(restore).toHaveCount(0);
+    for(const step of ["type","file","sample","close"]){
+      await text.fill("Prior draft · "+step);
+      await pick(page).setInputFiles(badPolicy);
+      await see(restore).toBeVisible({timeout:1200});
+      if(step==="type") await text.fill("Newer wording");
+      if(step==="file") await pick(page).setInputFiles({...badPolicy,buffer:Buffer.from("Imported text")});
+      if(step==="sample") await button(page,"Try sample").click();
+      if(step==="close"){await page.keyboard.press("Escape");await open()}
+      await see(text).toHaveValue(step==="type"?"Newer wording":step==="file"?"Imported text":step==="sample"?/Membership handbook/:"");
+      await see(restore).toHaveCount(0);
+      await see(page.getByRole("alert")).toHaveCount(0);
+    }
+    expect(await page.evaluate(()=>[localStorage.length,sessionStorage.length])).toEqual([0,0]);
+  }finally{await browser.close();await pair.stop()}
+});
+
 test("wrapped rules join locally, a following PDF exception still blocks review and edited text loses page references",async()=>{
   const pair=await testPreview(),browser=await openBrowser();
   try{

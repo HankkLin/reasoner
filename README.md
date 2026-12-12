@@ -64,6 +64,8 @@ For a longer policy, choose **Use a document**. Paste text or open a UTF-8 `.txt
 
 If an unselected paragraph contains a possible condition, **Review line** jumps to its wording. The jump leaves your selection unchanged. Include every relevant exception, even one far from the rule. These cues can miss qualifiers or flag text about a different purchase.
 
+If a replacement file cannot be read, **Restore previous text** brings back the earlier policy in this window. Choose paragraphs again and check every relevant condition. The option disappears when you type, open a readable file, try the sample or close the window.
+
 **Find** works even in a single paragraph. An empty search highlights possible conditions such as “unless” or “except”. Several clues can refer to the same exception. Type a phrase to search for it literally. Enter and Shift+Enter step between occurrences, including repeated words on the same line. Press Escape in the search field to close it. Your selection stays the same.
 
 Keep the question and selection within 1,200 characters, including every relevant condition and exception. The local checker receives the selected text and any question you keep. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.

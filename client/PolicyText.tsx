@@ -39,6 +39,10 @@ export function PolicyText({draft="",close,use}:{
   const [error,setError]=useState("");
   const [reading,setReading]=useState(false);
   const file=useRef<HTMLInputElement>(null);
+  const editor=useRef<HTMLTextAreaElement>(null);
+  const restored=useRef(false);
+  const notice=useRef<HTMLDivElement>(null);
+  const [recovery,setRecovery]=useState<{text:string;pages?:number[];focus:string}>();
   // Undefined is plain text. An empty list means the PDF text was
   // edited, so its original page numbers are no longer reliable.
   const [pages,setPages]=useState<number[]>();
@@ -54,9 +58,14 @@ export function PolicyText({draft="",close,use}:{
     step.current?.focus({preventScroll:true});
   },[parts]);
 
+  useLayoutEffect(()=>{
+    if(error) notice.current?.scrollIntoView({block:"nearest"});
+  },[error]);
+
   function edit(value:string,replace=false){
     active.current?.abort();
     active.current=undefined;
+    setRecovery(undefined);
     setPages(previous=>replace || !previous ? undefined : []);
     setFocus("");
     setAccepted(false);
@@ -65,14 +74,37 @@ export function PolicyText({draft="",close,use}:{
     setError("");
   }
 
+  function restore(){
+    if(!recovery) return;
+    restored.current=true;
+    edit(recovery.text,true);
+    setPages(recovery.pages);
+    setFocus(recovery.focus);
+  }
+  useLayoutEffect(()=>{
+    if(!restored.current) return;
+    restored.current=false;
+    const field=editor.current;
+    if(!field) return;
+    field.focus({preventScroll:true});
+    field.setSelectionRange(0,0);
+    field.scrollTo(0,0);
+    field.closest("label")?.scrollIntoView({block:"nearest"});
+  },[text]);
+
   async function read(input:File) {
+    // Keep at most one source in this dialog, even across failed retries.
+    // The reader must explicitly restore it and choose paragraphs again.
+    const prior=text.trim() ? {text,pages,focus} : recovery;
     edit("",true);
+    setRecovery(prior);
     setReading(true);
     const request=new AbortController();
     active.current=request;
     try {
       const value=await readPolicy(input,request.signal);
       if(active.current===request) {
+        setRecovery(undefined);
         setText(value.text);
         setPages(value.starts);
       }
@@ -130,12 +162,15 @@ export function PolicyText({draft="",close,use}:{
           <button className="guide" onClick={()=>edit(sample,true)}>Try sample</button>
           <small>UTF-8 .txt or .md · 64 KB<br/>Text PDF · 4 MB · 20 pages</small>
         </div>
-        <label>Policy text<textarea rows={include ? 5 : 6} value={text} autoComplete="off" spellCheck={false}
+        {error && <div ref={notice} className="import-error">
+          <p role="alert">{error}{recovery && " You can restore the previous text while this window is open."}</p>
+          {recovery && <button className="secondary" onClick={restore}>Restore previous text</button>}
+        </div>}
+        <label>Policy text<textarea ref={editor} rows={include ? 5 : 6} value={text} autoComplete="off" spellCheck={false}
           placeholder="Separate paragraphs with a blank line." onChange={e=>edit(e.currentTarget.value)}/></label>
         {pages && <p className="pdf-note" role="status">{pages.length ?
           "PDF · "+pages.length+(pages.length===1 ? " page" : " pages") : "Edited PDF text"} · Check the wording against the original. Images, forms and notes may be missing.</p>}
         <p className="caption">The source stays on this device. {attach ? "Only your question and selected paragraphs go to the local checker." : "Only the paragraphs you choose go to the local checker."} Leave out personal details. Closing this window clears the source.</p>
-        {error && <p role="alert">{error}</p>}
         {question==="error" && <p role="alert">The question couldn’t be read. Close this window and add the rule below your question in the editor.</p>}
         <button className="primary" disabled={reading || question==="loading" || question==="error" || !text.trim()} onClick={find}>
           {reading || question==="loading" ? "Reading…" : "Choose paragraphs"}<Icon name="arrow"/></button>
