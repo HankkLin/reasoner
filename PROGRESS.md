@@ -6,7 +6,8 @@
 | M0.5 | Toolchain verified | Lean 4.36.0 and Lake compiled a temporary axiom-free example and executable. Node invoked it. TypeScript, Vite React build, Playwright Chrome smoke and two repository environment tests passed. |
 | M1 | Passed | Independent local previews, cumulative runner and browser smoke |
 | M2 | Passed | Keyboard gallery, reset, local feedback and preview switching |
-| M3–M14 | Pending | Build and challenge the Lean model |
+| M3 | Passed | Lean proofs, matching binary and negative control |
+| M4–M14 | Pending | Find a reproducible membership counterexample |
 
 ## M1
 
@@ -19,5 +20,11 @@ No Lean product checks, live services or participant feedback yet. Next, test ke
 Tested `536acbe` with `npm run verify -- --through m02`. All 5 tests passed across 3 suites. Chrome changed scenarios by keyboard, edited and reset the draft, opened evidence, restored focus on Escape, and saved a synthetic note with the serving revision. Two tabs retained separate builds and APIs over an explicit update and rollback. A transient Windows rename lock now retries before activation. Type checks, production build and bundle review passed.
 
 Agent inspected the 1440×900 gallery and editor. These are editable examples only. No participant observations, live catalog or product proof yet. Next, prove and execute membership-specific revocation.
+
+## M3
+
+Tested `cdb49a5` with `npm run verify -- --through m03`. All 10 tests across 4 suites passed with TypeScript, production build, browser and bundle checks. Clean Lean 4.36.0 build proved `preservesSharedBenefit` and `revokeIdempotent`. The only dependencies reported by `#print axioms` were `propext`, `Classical.choice` and `Quot.sound`. In an isolated benefit-wide variant Lean proved the claimed remaining Lifetime grant false. The native JSON runner matched 9 reference cases and repeats, worst first call 79 ms, and rejected oversized, timed-out, missing, corrupt and version-mismatched inputs. Repeated Windows builds using the pinned shared runtime produced identical binaries after disabling timestamp insertion at link time.
+
+Scope is membership-specific grant removal for one user. No billing integration, input interpretation or participant testing is implied. Next, discover a failure and replay both policies on the same events.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
