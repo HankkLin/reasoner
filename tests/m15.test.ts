@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect as see } from "@playwright/test";
 import { expect, test } from "vitest";
-import { requiredSuites } from "../scripts/gates.ts";
+import { latestStage,requiredSuites } from "../scripts/gates.ts";
 import { checkRefs } from "../scripts/publication.ts";
 import { portableFile } from "../scripts/release.ts";
 import { trackErrors } from "./journey.ts";
@@ -14,7 +14,7 @@ import { openBrowser, testPreview } from "./support.ts";
 
 test("the technical release runs every suite and keeps the earlier release reproducible",async()=>{
   const files=(await readdir("tests")).filter(name=>name.endsWith(".test.ts")).map(name=>"tests/"+name).sort();
-  const latest=16;
+  const latest=latestStage;
   for(let n=14;n<=latest;n++) {
     const expected=files.filter(file=>Number(file.match(/\/m(\d+)\.test\.ts$/)?.[1]??0)<=n);
     expect(requiredSuites("m"+n).sort()).toEqual(expected);

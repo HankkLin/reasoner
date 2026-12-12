@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { base, release, revision } from "./release.ts";
 import { compileProof } from "./lean.ts";
+import { compileReason } from "./reason.ts";
 
 export function viteOptions(version: string) {
   return {
@@ -38,6 +39,7 @@ export async function buildRelease(root: string, id: string) {
   await checkBundle(web);
   await cp(resolve("server"), join(stage, "server"), { recursive: true });
   await compileProof(stage);
+  await compileReason(stage);
   // A Windows file indexer can briefly hold the freshly written directory.
   for (let attempt = 0; ; attempt++) {
     try {

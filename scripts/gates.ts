@@ -6,8 +6,9 @@ import { buildRelease } from "./build.ts";
 import { buildPortable } from "./portable.ts";
 
 // Use the same checks and reporting in the checkout and the isolated copy.
+export const latestStage=17;
 export function requiredSuites(target:string) {
-  if (!/^m(0[1-9]|1[0-6])$/.test(target)) throw Error("Unknown milestone");
+  if (!/^m\d{2}$/.test(target) || target<"m01" || Number(target.slice(1))>latestStage) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
   const extensions = [
     "inputs", "document", "question-document", "partial", "follow", "receipts", "comparison", "combinations", "interpretation", "feedback",
