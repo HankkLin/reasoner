@@ -48,7 +48,8 @@ export function ScenarioView({ id, draft, edit, reset }: {
         <button onClick={reset}><Icon name="reset" size={16}/>Reset</button>
       </div>
       <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)} />
-      <div className="details"><span>{draft === current.rule ? "Sample text" : "Edited in this tab"}</span>
+      <div className="details"><span>{id === "membership" ? "Review the interpretation before replaying a purchase." :
+        draft === current.rule ? "Sample text" : "Edited in this tab"}</span>
         {id === "membership" ?
           <button className="primary" disabled={!draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
           : <span>Draft only · No analysis yet</span>}</div>

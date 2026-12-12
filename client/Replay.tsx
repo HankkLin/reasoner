@@ -19,7 +19,10 @@ export function Replay(initial: Review) {
   const final = index === frames.length - 1;
   const changed = scenario.rules.expiry !== initial.scenario.rules.expiry;
   const fixed = scenario.rules.expiry !== "associated";
-  const summary = event.type === "purchase" ? product.id + " unlocks " + product.benefits.join(" and ") + "."
+  const list = new Intl.ListFormat("en");
+  const overlap = product.benefits.filter(benefit => frame.grants.filter(g => g.benefit === benefit).length > 1);
+  const summary = event.type === "purchase" ? product.id + " unlocks " + list.format(product.benefits) + "." +
+    (overlap.length ? " Two purchases now support " + list.format(overlap) + "." : "")
     : event.type === "cancel" ? "Renewal stops. All benefits stay active through the paid period."
     : result.explanation;
   const title = !final ? eventTitle(event) : frame.lost.length ? frame.lost.join(", ") + " access disappears"
@@ -64,12 +67,17 @@ export function Replay(initial: Review) {
         </div>}
     </div>
     <p className="caption scope">{!final ? "Synthetic history · Choose any event to jump to it." :
+      verdict === "Conflict" ? "Repair changes one action. Remove only the grants from " + event.id + ", then check the same purchases again." :
       proof ? "Lean checked the removal operation for one user. Billing and account data are outside the proof." : result.evidence}</p>
     {modal && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
       {modal === "proof" && proof ? <>
         <p>{result.evidence}</p>
-        <p><strong>Checked properties</strong></p>
-        <ul>{proof.properties.map(prop => <li key={prop}><code>{prop}</code></li>)}</ul>
+        <div className="proof-receipt">
+          <strong>Another purchase can keep access</strong>
+          <code>{proof.properties[0]}</code>
+          <strong>Repeating the removal is harmless</strong>
+          <code>{proof.properties[1]}</code>
+        </div>
         <p>Policy <code>{proof.policy}</code> · Source <code>{proof.source.slice(0, 12)}</code></p>
       </> : <>
         <p><strong>{eventTitle(event)}</strong></p><p>{summary}</p>

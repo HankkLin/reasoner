@@ -152,6 +152,13 @@ export async function analyzeMembership(raw: unknown, releaseDir: string, limit?
         sources.map(p => p.id).join(", ") + " still grants access.",
       repairs: [{ change: "preserve", label: "Remove only " + target + " grants" }] };
   }
+  const list = new Intl.ListFormat("en");
+  const kept = new Set(final.grants.map(g => g.benefit));
+  const ended = final.removed.filter(g => !kept.has(g.benefit)).map(g => g.benefit);
+  const retained = kept.size ? list.format(final.active) + " still grants " + list.format(kept) + "." : "";
+  const expired = ended.length ? "Access to " + list.format(ended) + " ends with " + target + "." :
+    "Another purchase covers every benefit in " + target + ".";
+  result.explanation = [retained, expired].filter(Boolean).join(" ");
   if (corrected) {
     const evaluated = await evaluate(releaseDir, { policy, expired: target, grants: frames.at(-2)!.grants });
     if (evaluated) {
