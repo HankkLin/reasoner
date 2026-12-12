@@ -17,7 +17,7 @@
 | M11 | Passed | Responsive gallery, guided input, keyboard replay and motion audit |
 | M12 | Passed | Independent input review, defect fixes and 5,000 generated gallery comparisons |
 | M13 | Passed | Ten consecutive full rehearsals including catalog recovery |
-| M14 | Pending | Reproduce the candidate with a clean locked install and verify release and preview |
+| M14 | Passed | Two matching release builds, repeated regression, offline pitch and setup checks |
 
 ## M1
 
@@ -96,5 +96,13 @@ Agent reviewed fresh typed Atlas and Beacon cases, 320px wrapping and the primar
 Tested `1496ff4` with `npm run verify -- --through m13`. All 136 checks across 14 suites passed, including ten consecutive fresh Chrome journeys at five viewport sizes. Each typed a proposal, encountered an upstream outage, recovered, confirmed mappings, replayed, repaired, inspected the proof and changed the graduation plan. Worst observed times were 13 ms for local analysis, 113 ms for a repair including Lean, 3,967 ms for outage recovery and 5,239 ms for a full automated journey. No console errors, failed assertions or upstream writes in this streak.
 
 The harness rejected a skipped outage. An earlier run stopped at rehearsal five after a 698 ms analysis. The 500 ms limit stayed in place. A new targeted streak and the cumulative run both passed from zero. Outages and recovery were simulated at the upstream boundary. This is automated timing with fast typing. No participant claims or authenticated reads. Next, repeat the cumulative gates and offline script from a fresh snapshot and check the exact publication.
+
+## M14
+
+Tested `5eed7f5` with `npm run verify -- --through m14`. All 142 tests across 15 suites passed twice, first in the checkout and then in an independent Git archive with a locked offline npm install. The browser assets, server sources with normalized line endings, Lean executable and manifest matched across 14 files. Combined SHA-256 starts `1abd7e972a0e9551`. Both runs rebuilt Lean, checked the two theorems, switched and rolled back isolated previews, completed ten consecutive outage rehearsals, and followed the [written pitch](docs/DEMO.md) in Chrome with external requests blocked. The slowest local analysis was 14 ms, repair with Lean 116 ms and outage recovery 3975 ms across the two streaks.
+
+Earlier candidates exposed an inherited production-only install, a first-load keyboard race and a test timeout that included deliberate keystroke delays. The longer rule is still timed end to end. Sampling each grant before the first frame also exposed brief misalignment under reduced motion. The fix positions both paths before paint and disables transitions for reduced motion. The automated check now exercises late observation, forward and reverse motion, five exact animation positions per visible path and keyboard navigation across the mobile breakpoint. The agent inspected desktop and phone playback and sampled 1,024 additional rapid key presses with no measured endpoint error in the final trial.
+
+The separate public read on `d09da97` returned HTTP 200 at 06:04 UTC on December 12. Chrome matched four products and six experience labels. The two adapter files are unchanged. Authenticated services and participant sessions remain unverified. After promotion, run `npm run release:status` to verify the published hash, stable ports, proof and offline pitch. Keep post-release work on develop.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
