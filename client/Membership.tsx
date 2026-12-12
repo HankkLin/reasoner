@@ -1,23 +1,23 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
+import type { Interpretation } from "../server/language.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
 import "./replay.css";
 
-const sample: Membership = {
-  domain: "membership", confirmed: true,
-  facts: { products: [
-    { id: "Lifetime", kind: "one-time", benefits: ["Course"] },
-    { id: "Pro", kind: "subscription", benefits: ["Course", "Chat"] }
-  ] },
-  rules: { target: "Pro", expiry: "associated", renewal: "keep-until-expiry", guarantee: "preserve-active" },
-  assumptions: ["one-user", "accurate-grants"],
-  provenance: { source: "synthetic" }
-};
+function benefits(text: string) {
+  const names = text.split(",").map(s => s.trim());
+  return names.length <= 8 && names.every(s => s.length && s.length <= 64) &&
+    new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
+}
 
 export function MembershipReview({ draft, back }: { draft: string; back: () => void }) {
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
+  const [parsed, setParsed] = useState<Interpretation>();
+  const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
+  const [lifetime, setLifetime] = useState("Course");
+  const [recurring, setRecurring] = useState("Course, Chat");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -26,12 +26,37 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
     window.scrollTo(0, 0);
   }, [!!review]);
 
+  useEffect(() => {
+    let live = true;
+    post<Interpretation>("parse", { domain: "membership", text: draft }).then(data => {
+      if (!live) return;
+      setParsed(data);
+      if (data.values.expiry) setExpiry(data.values.expiry);
+    }).catch(() => { if (live) setError("Couldn’t read your proposal. Go back and try again."); });
+    return () => { live = false; };
+  }, [draft]);
+
+  const target = parsed?.values.target;
+  const oneTime = benefits(lifetime);
+  const subscription = benefits(recurring);
+  const inconsistent = oneTime?.some(a => subscription?.some(b => a !== b && a.toLowerCase() === b.toLowerCase()));
+  const valid = oneTime && subscription && !inconsistent;
   async function confirm() {
+    if (!parsed?.supported || !target || !valid || busy) return;
+    const scenario: Membership = {
+      domain: "membership", proposal: draft, confirmed: true,
+      facts: { products: [
+        { id: "Lifetime", kind: "one-time", benefits: oneTime },
+        { id: target, kind: "subscription", benefits: subscription }
+      ] },
+      rules: { target, expiry, renewal: "keep-until-expiry", guarantee: "preserve-active" },
+      assumptions: ["one-user", "accurate-grants"], provenance: { source: "synthetic" }
+    };
     setBusy(true);
     setError("");
     try {
-      const result = await post<MembershipResult>("analyze", sample);
-      if (result.frames.length) setReview({ scenario: sample, result });
+      const result = await post<MembershipResult>("analyze", scenario);
+      if (result.frames.length) setReview({ scenario, result });
       else setError(result.explanation);
     } catch { setError("Couldn’t reach the local checker. Try again when it’s available."); }
     finally { setBusy(false); }
@@ -46,20 +71,35 @@ export function MembershipReview({ draft, back }: { draft: string; back: () => v
     </div>
     {review ? <Replay {...review} /> : <section className="workspace confirm">
       <span className="eyebrow">Your proposal</span>
-      <div className="quote"><Mark size={18}/>{draft}</div>
-      <div className="confirm-grid">
+      <div className="quote"><Mark size={18}/><span>{draft}</span></div>
+      {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
+      {parsed && !parsed.supported && <div role="alert" className="issues">
+        <h2>One more detail</h2>
+        {parsed.issues.map((s, i) => <p key={i}>{s}</p>)}
+        <button className="secondary" onClick={back}>Revise proposal<Icon name="arrow"/></button>
+      </div>}
+      {parsed?.supported && target && <fieldset disabled={busy} className="confirm-grid">
         <div><h2>What happens</h2>
-          <p>Cancelling stops renewal. Access continues until Pro expires.</p>
-          <p>At expiry, remove every benefit included with Pro. Keep access from independent purchases.</p>
+          <label>At expiry<select value={expiry} onChange={event => setExpiry(event.target.value as typeof expiry)}>
+            <option value="associated">Remove every benefit in {target}</option>
+            <option value="membership-only-v1">Remove only {target} grants</option>
+          </select></label>
+          {expiry !== parsed.values.expiry && <p className="notice" role="status">You changed the original interpretation. Confirm to test this version.</p>}
+          <p>Cancellation stops renewal. Paid access lasts until {target} expires.</p>
+          <p><strong>Guarantee</strong> · Keep benefits from other active purchases.</p>
         </div>
-        <div><h2>What each purchase grants</h2>
-          {sample.facts.products.map(p => <p key={p.id}><strong>{p.id}</strong> → {p.benefits.join(", ")}</p>)}
-          <span className="caption">Synthetic purchases for one student. No live account changes.</span>
+        <div><h2>Benefits by purchase</h2>
+          <label>Lifetime grants<input value={lifetime} maxLength={520} onChange={e => setLifetime(e.target.value)} /></label>
+          <label>{target} grants<input value={recurring} maxLength={520} onChange={e => setRecurring(e.target.value)} /></label>
+          <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
+          {!valid && <p role="alert">{inconsistent ? "Use matching capitalization for shared benefits."
+            : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each."}</p>}
         </div>
-      </div>
+      </fieldset>}
       {error && <p role="alert">{error}</p>}
-      <div className="details"><span>Confirm both the rule and these benefits.</span>
-        <button className="primary" disabled={busy} onClick={confirm}>{busy ? "Checking…" : "Confirm and replay"}<Icon name="arrow"/></button>
+      <div className="details"><span>Local interpretation · One student, synthetic purchases</span>
+        <button className="primary" disabled={busy || !parsed?.supported || !valid} onClick={confirm}>
+          {busy ? "Checking…" : "Confirm and replay"}<Icon name="arrow"/></button>
       </div>
     </section>}
   </>;

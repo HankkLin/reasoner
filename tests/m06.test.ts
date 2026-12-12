@@ -1,3 +1,5 @@
+import { expect as see } from "@playwright/test";
+import { openBrowser, testPreview } from "./support.ts";
 import { expect, test } from "vitest";
 import { broad, narrow, blocked } from "./language-cases.ts";
 import { parseRule } from "../server/language.ts";
@@ -46,4 +48,38 @@ test("a confirmed flag cannot override an unsupported or contradictory source", 
   }
   const supported = await analyzeMembership({ ...example(), proposal: broad[1] }, ".");
   expect(supported.verdict).toBe("Conflict");
+});
+
+test("paraphrase, review, change scope, invalidate results and block ambiguous confirmation", async () => {
+  const pair = await testPreview();
+  const browser = await openBrowser();
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await page.goto(pair.url);
+    const editor = page.getByRole("textbox", {name:"Proposed rule"});
+    const para = "Once Pro ends, take away every Pro perk.";
+    await editor.fill(para);
+    await click("Review rule");
+    await see(page.locator("main")).toContainText(para);
+    await see(page.getByLabel("At expiry")).toHaveValue("associated");
+    await click("Confirm and replay");
+    await page.getByRole("button", {name:/Pro expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await click("Edit rule");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await click("Review rule");
+    await page.getByLabel("At expiry").selectOption("membership-only-v1");
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await click("Confirm and replay");
+    await page.getByRole("button", {name:/Pro expires/}).click();
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await click("Edit rule");
+    await editor.fill(para + " Unless something changes.");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("Unless something changes");
+    await see(page.getByRole("button", {name:"Confirm and replay"})).toBeDisabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+  } finally { await browser.close(); await pair.stop(); }
 });

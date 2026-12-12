@@ -6,7 +6,14 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 .stage-heading h1:focus { outline: none; }
 .stage-heading button, .outcome button { flex-shrink: 0; }
 .confirm .quote { margin: 14px 0 28px; font-size: 21px; white-space: pre-wrap; }
-.confirm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; }
+.confirm-grid { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6%; }
+.confirm-grid label { margin-bottom: 12px; }
+.confirm-grid input, .confirm-grid select { margin-top: 5px; }
+.confirm-grid p { margin-bottom: 10px; }
+.confirm .quote, .issues, .confirm-grid, .outcome, .modal-body { overflow-wrap: anywhere; }
+.notice { color: var(--green); font-size: 14px; }
+.issues { background: #fff3e9; padding: 18px; border-radius: 12px; }
+.issues h2 { font-size: 26px; margin-bottom: 12px; }
 .confirm-grid h2 { font-size: 27px; margin-bottom: 15px; }
 .confirm .details { border-top: 1px solid var(--line); padding-top: 20px; }
 .replay .strip { border-bottom: 1px solid var(--line); padding-bottom: 15px; }
