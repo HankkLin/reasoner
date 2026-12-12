@@ -8,7 +8,7 @@ export function trackErrors(page: Page) {
 }
 
 export async function creatorJourney(page: Page, url: string, options: {
-  typed?: string; verified?: boolean; delay?: number; fits?: boolean
+  typed?: string; verified?: boolean; delay?: number; fits?: boolean; beforeConfirm?: () => Promise<void>
 } = {}) {
   const started = performance.now();
   page.setDefaultTimeout(5000);
@@ -22,6 +22,7 @@ export async function creatorJourney(page: Page, url: string, options: {
   await click("Review rule");
   await see(page.locator("main")).toContainText(typed);
   await see(page.getByLabel("At expiry")).toHaveValue("associated");
+  await options.beforeConfirm?.();
   if (options.fits) await see(page.getByRole("button", { name: "Confirm and replay" })).toBeInViewport({ratio:1});
   await click("Confirm and replay");
   const lifetime = page.locator('[data-grant="Lifetime → Course"]');
