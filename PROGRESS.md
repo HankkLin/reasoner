@@ -18,6 +18,7 @@
 | M12 | Passed | Independent input review, defect fixes and 5,000 generated gallery comparisons |
 | M13 | Passed | Ten consecutive full rehearsals including catalog recovery |
 | M14 | Passed | Two matching release builds, repeated regression, offline pitch and setup checks |
+| M15 | Technical checks passed | [Policy input, document review, repair and offline use](#m15--technical-release) across four browsers, with reproducible builds |
 
 ## M1
 
@@ -324,5 +325,20 @@ Tested [64cfea2](https://github.com/HankkLin/reasoner/commit/64cfea2a35fde1167c0
 - All 27 build files matched the clean snapshot, digest `d4e6ce0a3a66bcf611412fa1c7a19516f5770f75b62458073b10d16f436e19be`. Standalone SHA-256 was `581a1878734a1f71d2a101099c4dc290caee7a19f161163f212b41061ba41f45`. The 25 local pitch files matched the extracted archive. All 372 practice trials passed across six browser layouts in both modes. The standalone file made no network requests in those trials and reports Possible on repair. Verified requires the matching local Lean service. Windows WebKit still occasionally needs a retry on local file reads.
 
 Paused at the user’s request after completing document search. All M1–M14 checkpoints remain published. No required checks are outstanding. On explicit resume, compare develop with 64cfea2, check local feedback and open the pinned preview at `/v/64cfea2a35fde1167c0f5a7460e05ddbd2cfd940/#practice-01`. The next optional rehearsal is to check the short-screen search with the sample PDF and review the updated presenter links on a second display.
+
+## M15 · technical release
+
+Tested [47aa365](https://github.com/HankkLin/reasoner/commit/47aa36530c1d0adf6d54a59b85218e4440b0cd12) on develop on December 12, 2026. This checkpoint adds documentation and records the results. The [walkthrough](docs/HOW_IT_WORKS.md) covers the supported inputs, how a rule can fail and the scope of the proof.
+
+- All 426 tests in 46 suites passed twice in Chrome through `npm run release:check`, including the independent offline install from a Git archive. Edge, Firefox and WebKit each passed the same 426 tests with no skips. The 50 automated end-to-end runs had no console errors or failed assertions. Maximum recorded times were 49 ms for analysis, 246 ms for Lean and 4206 ms for recovery after an external failure.
+- The new browser regression starts with a question and a two-page PDF at 568 × 320. It checks that a search jump leaves the selection intact and that the file, file name and omitted text stay local. After resizing to 1280 × 720, it follows Office hours and Workshop through expiry, repair, comparison and undo. The same check passed with the server and with networking disabled in the standalone file.
+- The bounded tests compared 768,320 membership histories and 1,152,000 small graduation plans with independent calculations. Additional local checks covered 10,000 generated catalogs, 20,000 traces, 672 native Lean runs and 16,200 comparisons between the standalone calculations and the server without a proof service. The five smaller examples matched independent calculations in 7,475,167 synthetic cases, including invalid inputs.
+- Additional browser checks covered 96 ways of entering the policy, 144 delayed reads, 96 rejected files, 32 repeated reviews of 200 paragraphs and 500 local file reads. No native read error occurred in this run. Keep the recovery path for the earlier intermittent Windows WebKit issue. All 20 practice links opened with unconfirmed inputs in both Chrome modes. The walkthrough reproduced 96 losses in 128 synthetic purchase combinations and zero with the repair.
+- Type checking, clean Lean builds, both theorems, the negative control and the bundle review passed. The 27 build files matched between the tested checkout, fresh snapshot and staged preview. SHA-256 for this tested revision was `15f3dd1b1b58e8feac6f30814d77aaa24c9eb890d8aefaa5750cc173cec817af` for the release and `966e11d51d0f93d1c769cf47772a26dc8f5a9b1841e10957026da205600ce1a7` for the standalone HTML. A new revision embeds its own ID and has its own digests.
+- At 16:06 UTC the read-only public Whop check returned HTTP 200. Chrome matched four products and 12 experience labels. Authenticated and sandbox scenarios used fixtures. Only the matching local Lean operation can produce **Verified**. The standalone file reports **Possible** for a successful repair. A policy selection can omit relevant terms. The proof covers grant removal for one user.
+
+Human evaluation and pitch work are outside this milestone. No paid calls, production writes, public deployment or submission. No local feedback was pending at the checkpoint.
+
+For publication, repeat the cumulative check on this documentation commit, promote by fast-forward only and verify that `m15`, main and the default preview agree with `npm run release:status`. Check that the previous pinned build and its API still work. Stop at M15. No further implementation is scheduled.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.

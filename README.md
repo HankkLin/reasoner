@@ -6,6 +6,8 @@ A student buys lifetime course access, then adds Pro. Both purchases grant the c
 
 The creator policy is hypothetical. It makes no claim about a defect in Whop. The [three-minute pitch](docs/DEMO.md) includes the exact text to enter, a proposed subscription and an offline fallback.
 
+[How Asterisk works](docs/HOW_IT_WORKS.md) walks through a rule, the purchases that expose a conflict and the exact change that fixes it.
+
 ## Try it
 
 - Start with the membership example. Enter a short expiry rule such as “When Pro expires, remove all Pro benefits. Keep lifetime access.” Review the action and the benefits of each purchase. Confirm, step to expiry, choose **Repair rule** and open **View proof**.
