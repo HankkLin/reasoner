@@ -151,9 +151,9 @@ test("automated accessibility checks cover the editor, dialogs, all local exampl
 // Sample the actual drawn endpoints in viewport coordinates. Merely checking
 // the ids can miss a stale path when a label wraps or the layout stacks.
 async function observeMotion(page:Page, step:number, reduced:boolean, targets:number[]) {
-  const observations = await page.evaluate(async ({step,targets})=>{
+  const observations = await page.evaluate(async ({step,targets,reduced})=>{
     const issues = new Set<string>();
-    const phases = new Set<string>();
+    const phases = new Map(targets.map(i=>[i,new Set<string>()]));
     const sample = () => {
       const events = [...document.querySelectorAll<HTMLButtonElement>(".events button")];
       const active = events.findIndex(el=>el.getAttribute("aria-current")==="step");
@@ -164,21 +164,46 @@ async function observeMotion(page:Page, step:number, reduced:boolean, targets:nu
       const highlighted = grants.flatMap((g,i)=>g.hasAttribute("data-highlight") ? [i] : []);
       if (String(highlighted)!==String(targets) || String(lines.map(p=>Number(p.dataset.to)))!==String(targets)) issues.add("wrong targets");
       for (const line of lines) {
+        // A nonzero transition on "all" can interpolate the SVG path itself
+        // between events, even with an extremely short reduced-motion setting.
+        const css = getComputedStyle(line);
+        if (/\b(all|d)\b/.test(css.transitionProperty) && parseFloat(css.transitionDuration)>0)
+          issues.add("connector geometry can transition");
         const row = grants[Number(line.dataset.to)];
         const destination = row.getBoundingClientRect();
         const start = line.getPointAtLength(0).matrixTransform(line.getScreenCTM()!);
         const end = line.getPointAtLength(line.getTotalLength()).matrixTransform(line.getScreenCTM()!);
         const stacked = matchMedia("(max-width:740px)").matches;
         if (Number(line.dataset.from)!==step || Math.abs(start.x - (stacked ? source.left : source.right))>1 ||
-          Math.abs(start.y - (source.top+source.bottom)/2)>1) issues.add("detached event");
+          Math.abs(start.y - (source.top+source.bottom)/2)>1)
+          issues.add("detached event "+JSON.stringify({step,from:line.dataset.from,x:start.x,y:start.y,
+            expected:[stacked?source.left:source.right,(source.top+source.bottom)/2]}));
         if (Math.abs(end.x - destination.left)>1 || Math.abs(end.y - (destination.top+destination.bottom)/2)>1 ||
           line.parentElement?.dataset.state !== row.dataset.state) issues.add("detached grant");
         const tracer = line.nextElementSibling!;
         if (tracer.getAttribute("d")!==line.getAttribute("d")) issues.add("stale animation");
         const style = getComputedStyle(tracer);
-        if (style.display!=="none") phases.add(style.strokeDashoffset);
+        if (style.display!=="none") phases.get(Number(line.dataset.to))?.add(style.strokeDashoffset);
       }
     };
+    // Inspect what was actually displayed before touching the animation clock.
+    sample();
+    const traces=[...document.querySelectorAll<SVGPathElement>(".connectors .tracer")];
+    const animations=traces.flatMap(el=>el.getAnimations());
+    if (!reduced) {
+      if (traces.length!==targets.length || traces.some(el=>el.getAnimations().length!==1))
+        issues.add("missing connector motion");
+      for (const a of animations) {
+        if (!["running","finished"].includes(a.playState) || a.playbackRate<=0)
+          issues.add("connector did not start automatically");
+        // Replay the same CSS animation from the beginning for late observers.
+        a.currentTime=0;
+      }
+    } else if (animations.length) issues.add("animation during reduced motion");
+    const resetPhases=()=>phases.forEach(values=>values.clear());
+    const counts=()=>[...phases.values()].map(values=>values.size);
+    resetPhases();
+    sample();
     const t0 = performance.now();
     let frames=0;
     do {
@@ -186,11 +211,29 @@ async function observeMotion(page:Page, step:number, reduced:boolean, targets:nu
       sample();
       frames++;
     } while (frames<8 || performance.now()-t0<160);
-    return {issues:[...issues],phases:phases.size,frames};
-  }, {step,targets});
+    const live=counts();
+    resetPhases();
+    if (!reduced) {
+      // Sample every path again at known positions, including the end.
+      for(const ratio of [0,0.25,0.5,0.75,1]) {
+        for (const a of animations) {
+          a.pause();
+          a.currentTime=Number(a.effect!.getComputedTiming().endTime)*ratio;
+        }
+        await new Promise(requestAnimationFrame);
+        sample();
+        frames++;
+      }
+      for(const a of animations) a.finish();
+    }
+    return {issues:[...issues],live,positions:counts(),frames};
+  }, {step,targets,reduced});
   expect(observations.issues).toEqual([]);
-  if (reduced) expect(observations.phases).toBe(0);
-  else expect(observations.phases).toBeGreaterThan(1);
+  for (const phases of observations.live) {
+    if (reduced) expect(phases).toBe(0);
+    else expect(phases).toBeGreaterThan(1);
+  }
+  expect(observations.positions).toEqual(targets.map(()=>reduced?0:5));
   return observations.frames;
 }
 
@@ -206,6 +249,11 @@ test.each([[1366,768,false],[390,844,false],[1280,720,true],[390,844,true]] as c
       let sampled=0;
       for (const step of [0,1,2,3,2,1,0,1,2,3]) {
         await page.locator(".events button").nth(step).click();
+        // The first step is already selected. A late observer can arrive
+        // after its animation has ended, even when every frame was correct.
+        if (!sampled && !reduced) await page.locator(".tracer").first().evaluate(async el=>{
+          await Promise.all(el.getAnimations().map(animation=>animation.finished));
+        });
         sampled+=await observeMotion(page,step,reduced,step===0?[0]:step===3?[0,1,2]:[1,2]);
       }
       await click("Repair rule");
@@ -214,3 +262,20 @@ test.each([[1366,768,false],[390,844,false],[1280,720,true],[390,844,true]] as c
       console.log("Sampled frames",sampled,"at",width,"reduced",reduced);
     } finally {await page.close();}
   });
+
+test("arrow navigation stays connected when crossing the stacked layout boundary",async()=>{
+  const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:"reduce"});
+  try {
+    await start(page);
+    await button(page,"Review rule").click();
+    await button(page,"Confirm and replay").click();
+    await page.locator(".events button").first().focus();
+    for(const width of [390,740,741,1280,390]) {
+      await page.setViewportSize({width,height:800});
+      await page.keyboard.press("ArrowRight");
+      await observeMotion(page,1,true,[1,2]);
+      await page.keyboard.press("ArrowLeft");
+      await observeMotion(page,0,true,[0]);
+    }
+  } finally {await page.close();}
+});

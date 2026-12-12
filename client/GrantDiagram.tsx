@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { Event, Frame, Product } from "../server/membership.ts";
 import type { Grant } from "../server/proof.ts";
 import { Icon } from "./Controls.tsx";
@@ -9,8 +9,7 @@ export function eventTitle(event: Event) {
   return event.id + " expires";
 }
 
-type Connector = { d: string; index: number; state: string };
-function status(row: Grant, frame: Frame) {
+function status(row: Grant, frame: Frame): keyof typeof labels {
   if (frame.grants.some(g => g.membership === row.membership && g.benefit === row.benefit)) return "active";
   if (frame.active.includes(row.membership) && frame.lost.includes(row.benefit)) return "lost";
   return frame.removed.some(g => g.membership === row.membership && g.benefit === row.benefit) ? "ended" : "pending";
@@ -22,41 +21,44 @@ export function GrantDiagram({ frames, products, index, select }: {
 }) {
   const current = frames[index];
   const diagram = useRef<HTMLDivElement>(null);
-  const [lines, setLines] = useState<Connector[]>([]);
   const rows = frames.filter(f => f.event.type === "purchase").flatMap(f => {
     const p = products.find(item => item.id === f.event.id)!;
-    return p.benefits.map(benefit => ({ membership: p.id, benefit }));
+    return p.benefits.map(benefit => {
+      const row = { membership: p.id, benefit };
+      const state = status(row, current);
+      return { ...row, state, highlight: p.id === current.event.id || state === "lost" };
+    });
   });
 
-  // Re-anchor synchronously on every step. Only the trace on each path animates.
-  // Never interpolate between two different purchase rows during reverse playback.
+  // Render the active event and highlighted grants in the same commit. Write
+  // both paths before paint, without queuing positions from a previous step.
   useLayoutEffect(() => {
     const parent = diagram.current!;
-    const event = parent.querySelector<HTMLElement>('[aria-current="step"]')!;
-    const grants = [...parent.querySelectorAll<HTMLElement>("[data-grant]")];
     function position() {
+      if (!parent.getClientRects().length) return;
+      const event = parent.querySelector<HTMLElement>('[aria-current="step"]')!;
+      const grants = parent.querySelectorAll<HTMLElement>("[data-grant]");
       const area = parent.getBoundingClientRect();
       const from = event.getBoundingClientRect();
       const vertical = getComputedStyle(parent).getPropertyValue("--stack").trim() === "1";
       const x = (vertical ? from.left : from.right) - area.left;
       const y = from.top + from.height / 2 - area.top;
-      const segments: Connector[] = [];
-      for (const [i, row] of grants.entries()) {
-        if (!row.hasAttribute("data-highlight")) continue;
-        const to = row.getBoundingClientRect();
+      for (const path of parent.querySelectorAll<SVGPathElement>(".connectors [data-to]")) {
+        const to = grants[Number(path.dataset.to)].getBoundingClientRect();
         const endX = to.left - area.left;
         const endY = to.top + to.height / 2 - area.top;
         const mid = (x + endX) / 2;
         const d = vertical
           ? "M" + x + "," + y + "H5V" + endY + "H" + endX
           : "M" + x + "," + y + "C" + mid + "," + y + " " + mid + "," + endY + " " + endX + "," + endY;
-        segments.push({ d, index: i, state: row.dataset.state! });
+        path.setAttribute("d", d);
+        path.nextElementSibling!.setAttribute("d", d);
       }
-      setLines(segments);
     }
     position();
     const observer = new ResizeObserver(position);
-    [parent, event, ...grants].forEach(el => observer.observe(el));
+    observer.observe(parent);
+    parent.querySelectorAll(".events button, [data-grant]").forEach(el => observer.observe(el));
     return () => observer.disconnect();
   }, [current]);
 
@@ -80,15 +82,14 @@ export function GrantDiagram({ frames, products, index, select }: {
       </button>)}
     </div>
     <svg className="connectors" width="100%" height="100%" aria-hidden="true">
-      {lines.map(line => <g key={index + ":" + line.index + ":" + line.state + ":" + current.lost.length} data-state={line.state}>
-        <path d={line.d} data-from={index} data-to={line.index} />
-        <path d={line.d} className="tracer" />
+      {rows.map(({highlight, state},i) => highlight && <g key={index + ":" + i + ":" + state + ":" + current.lost.length} data-state={state}>
+        <path data-from={index} data-to={i} />
+        <path className="tracer" />
       </g>)}
     </svg>
     <div className="grants" aria-label="Benefits by purchase" role="list">
       {rows.map((row, i) => {
-        const state = status(row, current);
-        const highlight = row.membership === current.event.id || state === "lost";
+        const {state, highlight} = row;
         return <div role="listitem" key={i} data-grant={row.membership + " → " + row.benefit}
           data-highlight={highlight || undefined} data-state={state}>
           <span className="grant-name">{row.membership} <Icon name="arrow" size={16}/> <strong>{row.benefit}</strong></span>
