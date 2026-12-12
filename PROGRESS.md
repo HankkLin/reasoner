@@ -246,4 +246,17 @@ Tested [77e6ff9](https://github.com/HankkLin/reasoner/commit/77e6ff9745bbd85ac09
 
 Next, clarify cancellation questions without treating cancellation as expiry. When exactly one written list is present, retain it and ask for the missing list. Keep additions separate from selected source text and leave confirmation disabled until a complete review.
 
+## After m14 · cancellation questions and a missing purchase list
+
+Tested [3400c9f](https://github.com/HankkLin/reasoner/commit/3400c9fd43c6de126338d0871d7a04b2c2c77148) on develop. M14 remains the default preview.
+
+- At `ff8ad34`, two failing cases showed that a question about cancellation stopped without explaining the timing. Asterisk now distinguishes stopping renewal from ending the paid period. A policy that ends access immediately needs separate review. Chrome passed 175 targeted checks and Edge 115.
+- At `3400c9f`, six failing cases covered a missing purchase list. The review keeps the one supplied, labels the addition separately from selected policy text and requires review of the full draft. Undo restores the original. An additional case at 360×800 caught a hidden action. I inspected the repair and the cancellation message at eight viewport sizes in each browser. Smaller screens can require scrolling. Chrome passed 258 targeted checks and Edge 164.
+- `npm run release:check` passed all 375 tests in 43 suites twice, including the clean offline installation. All 26 staged files matched, digest `61cc294f3e734242dd32128cabfe452b890d0af67223d8c00ec1bc6155b1290c`. Edge passed all 375 tests. Across three ten-run streaks the maximum analysis took 28 ms, repair including Lean 429 ms and recovery 4,014 ms. The automated typed journey took 8.41 to 10.29 seconds.
+- Both [bounded comparisons](docs/VALIDATION.md#bounded-comparisons) passed. The extra run compared 20,000 histories for 10,000 catalogs and 672 executions of Lean. Offline wording checks covered 1,404 valid additions, 15,444 invalid additions, 5,616 combinations with other problems, 4,212 length boundaries and 1,170 cancellation questions. These are synthetic tests. The proof assumes accurate grants and expiry events for one user.
+- At 10:33 UTC the public Whop read returned HTTP 200. Chrome matched four products and 13 experience labels. Firefox passed 417 targeted checks at each of two sizes plus 40 file imports. Authenticated and sandbox reads used fixtures. WebKit and participant comprehension remain unverified.
+- The extracted offline presentation passed 124 trials covering 20 practice cases and 11 variations in Chrome and Edge at two sizes each. The four narrated videos played without dropped frames. Both browsers exercised the seven chapters, 32 cues, timer, keyboard path, emulated touch and five repair paths. With proof available, Shift+Tab reaches View proof from Undo repair. The local launcher passed cold, warm and missing-build checks. Both offline demos, all milestone references, both ports, proofs and `npm run release:status` passed. No feedback was pending.
+
+Next, stop exclusions and time limits such as “Workshop excludes weekends” from looking like separate benefits. In a follow-up review 15 of 36 examples could pass as names. Four new regression tests reproduced the problem. Recheck labels, documents, manual entries and proposals before using those clauses.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
