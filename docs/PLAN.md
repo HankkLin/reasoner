@@ -51,9 +51,11 @@ Schedule this pass after the core analysis and independent validation. Keep the 
 - **Start with the document.** Give the page one primary action. Make file upload prominent, offer paste as a quiet alternative and keep examples and manual tools out of the main path.
 - **Guide the next click.** After loading a document, show its name, an optional question and one prominent Analyze button. Explain in one line that leaving the question blank checks for contradictions. While checking, show progress and a single way to cancel.
 - **Lead with the answer.** Put the conclusion, its most important condition or limitation and a short reason first. Use one obvious follow-up action. Reveal citations, replay, changes to assumptions and advanced Lean code progressively. Keep material coverage warnings visible, even when details are collapsed.
+- **Give the verdict one meaning.** In the overnight guest test, a large “No” was followed by a smaller “Yes” confirming a premise. Replace that second label with the premise in plain language, such as “Your stay is four nights.” Distinguish an answer that depends on approval from a document that never says whether approval is sufficient. Put “Ask another question” within reach of the answer on a phone.
 - **Reduce visual noise.** Use whitespace, consistent type, plain labels and one accent for the next action. Remove competing calls to action and repeated instructions. Keep recovery steps close to the problem. Never ask readers to reconstruct the policy.
 
 Check the path from an empty tab to a result and a second question on desktop and phone. At each step, verify one obvious next action, keyboard order, visible focus, readable contrast, screen reader status, narrow-screen wrapping and a clear way back without losing the file. Track avoidable clicks and wrong turns separately from answer accuracy.
+Include a 390-pixel-wide screen with a negative answer and a true premise. The first screen should show one verdict and the scope warning. The reader should be able to ask a follow-up without scrolling through the proof.
 
 ## Work order and cutoff
 

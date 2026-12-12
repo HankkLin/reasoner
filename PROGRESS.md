@@ -19,6 +19,10 @@
 | M13 | Passed | Ten consecutive full rehearsals including catalog recovery |
 | M14 | Passed | Two matching release builds, repeated regression, offline pitch and setup checks |
 | M15 | Technical checks passed | [Policy input, document review, repair and offline use](#m15--technical-release) across four browsers, with reproducible builds |
+| M16–M21 | Integrated on develop | Document ingestion, automatic translation, local Lean reasoning, optional manual tools and plan changes |
+| M22 | Working development preview | [Upload a document](http://127.0.0.1:4183/) and choose Analyze. A question is optional. A long file receives a partial reading. |
+| M23 | Accuracy below target | [Independent panel D](#december-12--independent-panel-d) completed 42/50 and matched 17/50 reference labels on `d8af031`. The later written-number correction has regression tests and two new unscored PDF trials. |
+| M24 | Release withheld | [Development preview checks](#m24--development-preview) leave main and the stable listener on M15. |
 
 ## M1
 
@@ -479,3 +483,56 @@ The separate [PolicyQA](https://aclanthology.org/2020.findings-emnlp.66/) test u
 Repeat Apple PDF scans on this build completed for both refusal grounds and personal data treatment. The refusal and broad choices questions also completed. The switch example returned yes. These repeats do not enter the independent scores. Chrome, Edge, Firefox and WebKit each passed 22 interaction checks on this build. The later visual simplification is scheduled in [the plan](docs/PLAN.md#later--minimalist-redesign).
 
 The full M24 technical check for `e6671e2` passed all 482 tests in 55 suites twice, including the clean archive and an offline locked dependency installation. Server, web and native proof artifacts matched (`17c5e3064152c5230a6bd9b6988663c02b5576c0c4629cba0534a5f63981f459`), as did the standalone page (`37cec6df751d53d5fe5811d5411b9e634c6c441e95efbdede7960023237524af`). This leaves M23 open and M24 release withheld. The stable preview and main remain on M15. Next, check infeasible obligations, demonstrate the effect of a hypothetical one-choice limit, freeze a disjoint set of questions and repeat the cumulative run.
+
+## December 12 · Independent panel D
+
+**M23 remains open.** [d8af031](https://github.com/HankkLin/reasoner/commit/d8af031c1fb356738d56f0024e91c39f99459c72) completed 42 of 50 first attempts (84%). Seventeen matched the external labels (34%). The targets are 95% completion, 90% correctness and zero confidently wrong answers. Label agreement alone does not establish a faithful interpretation. Every attempt used the live upload path. Reference answers were kept out of requests. The [selection and digests](docs/VALIDATION.md#december-12--frozen-results-and-checks-for-the-next-evaluation) are fixed.
+
+| Independent cases | Completed | Matched | What happened on the other attempts |
+| --- | --- | --- | --- |
+| 30 questions in five new subject areas | 24 | 4 | Seven conditional, 12 undetermined, one opposite answer and six incomplete |
+| 10 labeled conflicts | 9 | 4 | Five missed and one incomplete |
+| 10 neutral pairs | 9 | 9 | One incomplete and no false alarms among completed pairs |
+
+The opposite answer was a vehicle case. The supplied passage stated a general restriction and lacked the exception needed for the reference answer. Keep that disagreement in the results. On two other cases, Lean showed that a required action was impossible under a reachable condition. Two additional pairs had a proof that *adding* a single-choice constraint would create a conflict. Their text did not establish that constraint, so the hypothetical results received no credit.
+
+All 42 completed proof downloads ran again with Lean, including 205 document-specific theorems. Median latency was 6.369 seconds. The 95 calls used 213,604 input and 20,787 output tokens. Estimated costs were $0.010610 median, $0.016110 maximum and $0.562443 total. Sol accounted for $0.489808 and Terra for $0.072635.
+
+The separate PolicyQA panel Q completed 12 of 18 attempts. Ten cited an annotated paragraph and nine included an annotated answer span. Six were incomplete. All 57 document theorems in the 12 downloads ran again. Median latency was 8.385 seconds. The 38 calls used 129,196 input and 11,190 output tokens, with an estimated median of $0.016302 and total of $0.286986. These figures measure evidence retrieval. They do not score the explanation.
+
+### Written quantities and complete file uploads
+
+The first attempts on three new residence policies all loaded their full PDFs and all three failed to produce a verified answer to the question about the length of an overnight stay. These are unscored first attempts. An observed failure was rejecting a cited whole-number threshold because the policy spelled out the limit.
+
+[The source check](https://github.com/HankkLin/reasoner/commit/f004602d8eb5ac845a72d742fc07fd0ff83a4d14) recognizes written English quantities from zero to ninety-nine in supported limits, assignments and questions. The regression checks that the cited count is present, rejects four when the question says fourteen or four hundred and reruns the Lean proof. All three files completed on an intermediate repeat. On the exact commit, two of three completed. A different model reading can still change the result.
+
+| Full PDF | Four consecutive nights in one week, asked twice with “four” and “4” |
+| --- | --- |
+| [Northeastern, 48 pages](https://housing.northeastern.edu/wp-content/uploads/2025/08/Guide-to-Residence-Hall-Living-AY25-26-Final.pdf#page=11) | Both returned no and cited the three-consecutive-night limit. |
+| [George Mason, 35 pages](https://webdocs.gmu.edu/wp-content/uploads/Resident_Student_Handbook_FINAL.pdf#page=17) | Both displayed “It depends” and cited two approvals. One interpretation treated them as sufficient, the other only as necessary. This difference in meaning remains unresolved. |
+| [UConn, 16 pages](https://campushousing.media.uconn.edu/wp-content/uploads/sites/3384/2026/05/2026-2027-Housing-Contract-draft-4.29.26.pdf#page=12) | Both withheld a checked answer. The source counts days and the question counts nights. |
+
+These six live regression attempts cost an estimated $0.090765 in total. Four returned proofs and all 26 case-specific theorems reran. The interpretations and evidence differed even when the visible verdict agreed. None of these repeats replaces a first attempt.
+
+Eight separate live regressions on the same commit completed six checks with 39 rerun theorems. They included the three open-ended guest questions, the Apple and Hawaiʻi scans, the plan switch, and two earlier public examples. UConn and the Hawaiʻi scan were withheld. In particular, the newer scan did not consistently recover the earlier conditional library conflict. Apple returned two checked topics within a partial reading. The Pro-to-Plus example traced continued registration to retained Chat access.
+
+A further Apple session used one file, a deletion question, a local change and undo, an exact repeat, and a second question about purchase notices. Two full analyses cost an estimated $0.017892 and $0.010524. Changing the premise used one local reasoning request. Undo and the exact repeat used no provider calls. Both downloads ran again with eight document-specific theorems between them. Reset removed the question and source. The upload boundary checks separately covered 500 versus 501 pages, the PDF byte limit and one extra byte, and the text byte limit and one extra byte.
+
+### Two fresh handbooks on the written-number build
+
+The question for both files was “May my overnight guest stay four consecutive nights in the same week?” The test selected two new housing handbooks by their URLs, submitted the complete PDFs through the browser before inspecting their content and supplied no reference answer. Both produced a partial reading. The six live calls cost an estimated $0.029221 in total. Both downloads reran, each checking feasibility, the conclusion and two arithmetic statements. Both trials are unscored.
+
+For a negative control, two private copies changed only the goal of the generated `derivedAnswer` theorem from a denial to an approval. Lean accepted both originals and rejected both reversed conclusions with a type mismatch. This tests the implication from the modeled premises. The omitted exception below illustrates why source fidelity must be evaluated separately.
+
+- The [Southern Connecticut guide, page 15](https://inside.southernct.edu/sites/default/files/inline-files/student-guide-to-living-on-campus.pdf#page=15) gave a negative answer in 7.445 seconds and correctly identified a two-night limit for a Sunday-through-Saturday week. The application retained source page numbers 2–28 from the 28-page PDF.
+- The [Texas A&M handbook, page 36](https://reslife.tamu.edu/wp-content/uploads/Res-Hall-and-Apartment-Handbook-Fall-2025.pdf#page=36) gave a negative answer in 10.196 seconds and cited the ordinary two-consecutive-night limit. Its explanation missed a nearby provision about possible exceptions in Gardens Apartments. In a separate question about helping after the birth of a child, the reader found that provision and withheld a definitive result. The policy did not settle whether this exception waived the duration limit. That later attempt cost an estimated $0.023715 and did not produce a checked answer. The original omission remains open.
+
+### M24 · Development preview
+
+On `d8af031`, the complete `npm run verify -- --through m24` command passed 484 tests in 55 suites twice with an independent offline installation. This includes the separate 10,000 generated policy comparisons. Browser, server and proof artifacts matched (`1492cd507a16a3c8df8bdd5f0c489d2267a55ef2443c2e21e49a74fe88f10187`). The standalone HTML also matched (`59deb89516d72f36504255c1f3f4a640d06584c45893c578286c6d6c67d3787e`). Chrome, Edge, Firefox and WebKit each passed 23 targeted interactions.
+
+The [development reader](http://127.0.0.1:4183/) now opens `f004602`. Open a new tab to use the updated revision. An isolated browser switch and rollback preserved the original tab, with matching API revisions throughout. On the actual development listener, opening the Apple PDF enabled Analyze at 1280, 390 and 320 pixels. Clearing the form sent no request. The [stable preview](http://127.0.0.1:4173/) remains on `6274311` (M15).
+
+On `f004602`, both the clean Git archive and a separate copy with all 184 tracked files identical passed the same 485 checks in 55 suites without skips. Each used an isolated installation and ran type checking, the production build, Lean compilation and the cumulative M24 tests. M20, M22 and M24 passed 23 interactions in each of Chrome, Edge, Firefox and WebKit on this version. All 45 browser, server and native proof files from the archive and the independently installed copy matched the running development build (`fedc0c9774b4dc57f429d48fba7eb6f2969a08b9788dfa60b73128985b4d5abc`). Both isolated builds produced the same standalone HTML (`b56ff9b6d264507cc745315947848f59b1371de6cfa268bfd4b6748c465c4929`).
+
+**Next action.** Before another independent evaluation, preserve an untouched set and reproduce the necessary-versus-sufficient approval discrepancy and omitted exception above. Require the translator to ground the reverse implication separately and include nearby exceptions in the scope check. Compare both readings with the original sources before changing a prompt. A future release still needs M23, the full clean checkout and archive command on its final code revision, and M24 promotion checks. The [minimalist redesign](docs/PLAN.md#later--minimalist-redesign) remains scheduled after validation.
