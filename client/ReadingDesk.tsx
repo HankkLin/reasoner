@@ -92,18 +92,18 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
         }
         result=data as DocumentAnswer;
       }
-      const {model,receipt,assumptions,uncited}=result;
-      if(!receipt.proof||!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
+      const answers=[result,...(result.others??[])];
+      if(answers.length>2||result.others?.some(a=>a.others))throw Error();
+      for(const {model,receipt} of answers){
+        if(!receipt.proof||!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
+      }
       if(controller.signal.aborted)return;
-      if(result.explanation&&!reused){
+      if(answers.every(a=>a.explanation)&&!result.unchecked?.length&&!reused){
         if(cache.size>=6)cache.delete(cache.keys().next().value!);
         cache.set(selected.question,result);
       }
-      const omitted=s.pages.length-selected.pages.length;
-      const note=[...(omitted?[`${omitted} pages excluded or unreadable.`]:[]),
-        ...(pdf&&s.pages.some(p=>p.edited&&!p.omit)?["Quotes reflect edited text."]:[]),
-        ...(pdf&&s.pages.some(p=>p.issue==="order"&&!p.omit&&!p.edited)?["The PDF layout may affect reading order."]:[]),
-        ...(uncited.length?["No cited clauses on pages "+uncited.join(", ")+"."]:[]),...assumptions].join(" ");
+      const {model}=result;
+      const note=readingNote(s,selected.pages.length,result);
       review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result,reused);
     }catch{
       if(!controller.signal.aborted)fail("The analysis could not be verified. Your document is still here. Try again.");
@@ -184,4 +184,13 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
       <pre>{"Final -> Notify\nNotify -> Give reason\nConfidential & !Consent -> !Give reason"}</pre>
     </details>
   </section>;
+}
+
+export function readingNote(s:Source,count:number,{uncited,assumptions}:DocumentAnswer){
+  const pdf=s.file==="pdf";
+  const omitted=s.pages.length-count;
+  return [...(omitted?[`${omitted} pages excluded or unreadable.`]:[]),
+    ...(pdf&&s.pages.some(p=>p.edited&&!p.omit)?["Quotes reflect edited text."]:[]),
+    ...(pdf&&s.pages.some(p=>p.issue==="order"&&!p.omit&&!p.edited)?["The PDF layout may affect reading order."]:[]),
+    ...(uncited.length?["No cited clauses on pages "+uncited.join(", ")+"."]:[]),...assumptions].join(" ");
 }

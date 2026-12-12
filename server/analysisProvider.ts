@@ -15,10 +15,10 @@ const charge=(model:Model,input:number,output:number)=>{
 };
 const cap=100_000;
 export const explanationSettings={model:"gpt-6.1-terra",reasoning:{effort:"low"},max_output_tokens:1500};
-export function translationSettings(input:string,retry=false){
+export function translationSettings(input:string,retry=false,secondary=false){
   const bytes=Buffer.byteLength(input);
-  if(bytes<15500&&!retry)return {model:"gpt-6.2-sol",reasoning:{effort:"low"},max_output_tokens:3300};
-  if(bytes<49000&&(!retry||bytes<28000))return {model:"gpt-6.1-terra",reasoning:{effort:"low"},max_output_tokens:4300};
+  if(bytes<(secondary?7000:13500)&&!retry)return {model:"gpt-6.2-sol",reasoning:{effort:"low"},max_output_tokens:3300};
+  if(bytes<(secondary?32000:49000)&&(!retry||bytes<28000))return {model:"gpt-6.1-terra",reasoning:{effort:"low"},max_output_tokens:4300};
   return {model:"gpt-6-luna",reasoning:{effort:retry?"low":"medium"},max_output_tokens:6200};
 }
 export function meteredProvider(send:Provider) {
@@ -50,7 +50,7 @@ export function meteredProvider(send:Provider) {
   return {request,usage};
 }
 
-// One translation and then one explanation per active analysis. Bound
+// Run a single provider stage at a time per analysis, including topics. Bound
 // concurrent requests independently of the number of analyses in an hour.
 export function withCapacity<T extends unknown[]>(run:(...args:T)=>Promise<Response>){
   const queue:(()=>void)[]=[];

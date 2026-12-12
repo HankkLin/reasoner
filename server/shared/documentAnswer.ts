@@ -7,6 +7,9 @@ export type Explanation={
 };
 export type Meter={model:string;input:number;output:number;microUsd:number};
 export type DocumentAnswer={
+  topic?:string;
+  others?:DocumentAnswer[];
+  unchecked?:string[];
   task?:"decision"|"criteria"|"scan";
   partial?:boolean;
   model:PolicyModel;

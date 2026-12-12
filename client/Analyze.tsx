@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from "react";
 import {Icon,Mark} from "./Controls.tsx";
 import {policyExamples,type PolicyCase} from "./policyExamples.ts";
 import {LogicReplay,ClauseText,Conditions} from "./LogicReplay.tsx";
-import {ReadingDesk} from "./ReadingDesk.tsx";
+import {ReadingDesk,readingNote} from "./ReadingDesk.tsx";
 import {ChangeFacts} from "./ExploreDocument.tsx";
 import {PolicyEditor} from "./PolicyEditor.tsx";
 import {emptySource,type Source} from "./policySource.ts";
@@ -33,6 +33,7 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
     link==="#analyze/school"?policyExamples.school:undefined);
   const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer;reused?:boolean}>();
   const [cache]=useState(()=>new Map<string,DocumentAnswer>());
+  const [scan,setScan]=useState<DocumentAnswer>();
   const [busy,setBusy]=useState(false);
   const [source,setSource]=useState<Source>(()=>sourceAtOpen?
     {...emptySource(),question:sourceAtOpen.question,pages:[{page:1,text:sourceAtOpen.text}]}:emptySource());
@@ -55,7 +56,7 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
   }
   function open(next?:PolicyCase,shouldEdit=false){
     current.current?.abort();
-    setBusy(false);setError("");setResult(undefined);setSession(next);
+    setBusy(false);setError("");setResult(undefined);setSession(next);setScan(undefined);
     edit(shouldEdit);
     history.replaceState(null,"","#analyze");
     reveal();
@@ -87,13 +88,32 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
     </div>
     {!session||!m?<><h1>What do the rules say?</h1>
       <p className="lead">Look for a conflict or ask a specific question. Follow each conclusion back to the words that support it.</p>
-      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} cache={cache} update={updateSource} review={(next,answer,reused)=>{open(next,next.origin==="Manual");if(answer)setResult({receipt:answer.receipt,model:next.model,answer,changed:false,reused});}}/>
+      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} cache={cache} update={updateSource} review={(next,answer,reused)=>{
+        open(next,next.origin==="Manual");
+        if(answer){
+          setResult({receipt:answer.receipt,model:next.model,answer,changed:false,reused});
+          if(answer.topic)setScan(answer);
+        }
+      }}/>
       <details className="pa-examples"><summary>Explore examples</summary><Samples choose={open}/>
       <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p></details>
     </>:<>
-      <h1>{result?.changed&&result.answer?"What if the circumstances change?":session.question||"Can every rule be followed?"}</h1>
+      <h1>{result?.changed&&result.answer?"What if the circumstances change?":session.question||(scan?"Findings in selected rules":"Can every rule be followed?")}</h1>
       {editing?<PolicyEditor session={session} save={open} close={()=>open(m.rules.length?session:undefined)}/>:
       result?<div className="pa-stack">
+        {scan?.others&&<div className="pa-topics" role="group" aria-label="Checked topics">
+          {[scan,...scan.others].map((answer,i)=><button key={i} disabled={busy}
+            aria-pressed={answer===result.answer} onClick={()=>{
+              if(result.answer===answer)return;
+              setError("");
+              setSession({...session,model:answer.model,note:readingNote(source,session.pages!.length,answer)});
+              setResult({answer,model:answer.model,receipt:answer.receipt,changed:false,reused:result.reused});
+            }}>
+            <strong>{answer.topic}</strong><span>{!answer.explanation?"Check incomplete":answer.receipt.answer.verdict==="clear"?
+              "No conflict in checked rules":verdicts[answer.receipt.answer.verdict]}</span>
+          </button>)}
+        </div>}
+        {!!scan?.unchecked?.length&&<div className="pa-warning">Could not verify a separate result for {scan.unchecked.join(", ")}.</div>}
         {result.changed&&result.answer?<div className="pa-warning pa-between" role="status">
           <span>Hypothetical case · Original answer was “{verdicts[result.answer.receipt.answer.verdict]}”</span>
           <button className="secondary" disabled={busy} onClick={()=>{setError("");setResult({receipt:result.answer!.receipt,model:m,changed:false,answer:result.answer});reveal();}}>Restore original answer</button>

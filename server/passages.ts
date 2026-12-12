@@ -71,13 +71,18 @@ export function indexPassages(input:Selection){
   }
   return {
     payload,partial,
-    restore(page:number,reference:string){
+    restore(page:number,reference:string,pages=payload.pages){
       const match=/^#?(\d{1,6})(?:\s*[-–]\s*#?(\d{1,6}))?$/.exec(reference);
-      if(!match)return reference; // exact text is still validated by readProposal
+      if(!match){
+        // Legacy literal citations are allowed for direct readings. Focused
+        // readings can reference only lines included in this particular topic.
+        if(!partial&&pages===payload.pages)return reference;
+        throw Error("Expected a line number");
+      }
       const source=indexed.find(p=>p.page===page);
       const first=Number(match[1]),last=Number(match[2]??first);
       if(!source||first<1||last<first||last>source.spans.length)throw Error("Invalid source position");
-      const sent=payload.pages.find(p=>p.page===page)?.lines;
+      const sent=pages.find(p=>p.page===page)?.lines;
       for(let i=first;i<=last;i++)if(!sent?.[i])throw Error("Unsent source position");
       const quote=source.text.slice(source.spans[first-1].start,source.spans[last-1].end);
       if(quote.length>limits.quote)throw Error("Passage too long");

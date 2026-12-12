@@ -334,3 +334,46 @@ test("a file needs one action, no provider UI or manual rules, and a failed serv
     expect(requests).toHaveLength(1);
   }finally{await browser.close();await pair.stop()}
 },40000);
+
+test("a long blank scan checks two independent topics, surfaces conflict first and retains a useful partial result",async()=>{
+  const pair=await testPreview(),dir=join(pair.root,"builds",pair.version);
+  try {
+    for(const omit of [false,true]){
+      const rules=["Borrowers must show their card.","Visitors must keep their badge on.","Visitors must remove their badge."];
+      const page={page:1,text:rules[0]+" "+"The building has an old door. ".repeat(800)+rules.slice(1).join(" ")};
+      const calls:string[]=[];
+      const run=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+        const data=JSON.parse(String(init.body)),name=data.text.format.name;
+        const input=JSON.parse(data.input);
+        calls.push(name);
+        if(name==="passage_selection"){
+          expect(input.lines[803]).toBe(rules[2]);
+          return provider({topics:[{title:"Loan cards",lines:[1]},{title:"Visitor badges",lines:[802,803]}]});
+        }
+        if(name==="explanation")return provider({...prose,verdict:input.verdict,sources:input.verdict==="clear"?[1]:[1,2]});
+        const lines=input.pages[0].lines;
+        const card=!!lines[1];
+        expect(!!lines[802]).toBe(!card);
+        return provider({facts:[],outcomes:[{id:"show",label:card?"Show card":"Keep badge on"}],
+          rules:(card?["1"]:["802","803"]).map((quote,i)=>({kind:"rule",when:[],then:i?"!show":"show",page:1,quote})),
+          given:[],ask:"",task:"scan",assumptions:[],unresolved:omit&&!card?["The badge type is unclear."]:[]});
+      }});
+      const response=await run(new Request("http://localhost/",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({pages:[page],question:"",consent:"analyze"})}),dir);
+      const data=await response.json();
+      expect(response.status).toBe(200);
+      expect(data.partial).toBe(true);
+      expect(calls).toEqual(["passage_selection","policy_reading","explanation","policy_reading",...(omit?[]:["explanation"])]);
+      expect(data.usage).toHaveLength(calls.length);
+      expect(data.topic).toBe(omit?"Loan cards":"Visitor badges");
+      expect(data.receipt.answer.verdict).toBe(omit?"clear":"conflict");
+      if(omit)expect(data.unchecked).toEqual(["Visitor badges"]);
+      else {
+        expect(data.others).toHaveLength(1);
+        expect(data.others[0].topic).toBe("Loan cards");
+        expect(data.others[0].receipt.answer.verdict).toBe("clear");
+        expect(await matchesReceipt(data.others[0].model,data.others[0].receipt)).toBe(true);
+      }
+    }
+  }finally{await pair.stop();}
+},45000);

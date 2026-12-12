@@ -1,11 +1,11 @@
 import {indexPassages} from "./passages.ts";
-import {focus} from "./focus.ts";
+import {focus,type DocumentScope} from "./focus.ts";
 import {parseEnv} from "node:util";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {z} from "zod";
 import {translationSettings} from "./analysisProvider.ts";
-import {proposalSchema,readProposal,selection} from "./shared/translation.ts";
+import {proposalSchema,readProposal,selection,type Selection} from "./shared/translation.ts";
 
 export type Provider=(url:string,init:RequestInit)=>Promise<Response>;
 const instructions=`Translate a policy into a finite Boolean model for a separate proof checker.
@@ -48,6 +48,60 @@ export async function localKey(){
   }catch{return "";}
 }
 
+export async function translateScope({source,scope,send,input,token,deadline,repair,secondary=false}:{
+  source:ReturnType<typeof indexPassages>;scope:DocumentScope;send:Provider;input:Selection;
+  token:string;deadline:AbortSignal;repair:()=>boolean;secondary?:boolean;
+}){
+  async function translate(retry:boolean):Promise<Response>{
+    deadline.throwIfAborted();
+    const body=JSON.stringify({pages:scope.pages,question:input.question});
+    const settings=translationSettings(body,retry,secondary);
+    const response=await send(endpoint,{
+      method:"POST",redirect:"error",signal:deadline,
+      headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
+      body:JSON.stringify({
+        ...settings,store:false,
+        instructions:instructions+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:body,
+        text:{format:{type:"json_schema",name:"policy_reading",strict:true,schema}}
+      })
+    });
+    if(!response.ok){
+      if(response.status===413)return problem(422,"This reading would exceed the cost limit. No conclusion has been drawn.");
+      if(response.status===401||response.status===403)return problem(502,"OpenAI rejected access. Check the project key and model permissions or continue locally.");
+      if(response.status===429)return problem(429,"OpenAI reached a usage or rate limit. Try later or review locally.");
+      return problem(502,"OpenAI could not process this request. Try later or continue locally.");
+    }
+    const raw=await response.json();
+    if(!retry&&raw.status==="incomplete"&&raw.incomplete_details?.reason==="max_output_tokens"&&repair())
+      return translate(true);
+    if(raw.status!=="completed"||!Array.isArray(raw.output))
+      return problem(422,"The document reading did not finish. No conclusion has been drawn.");
+    const parts=raw.output.filter((x:{type:string})=>x.type==="message")
+      .flatMap((x:{content:unknown[]})=>x.content);
+    if(parts.length!==1||parts[0]?.type!=="output_text")return problem(422,"The text could not be interpreted. No conclusion has been drawn.");
+    try{
+      const proposal=proposalSchema.parse(JSON.parse(parts[0].text));
+      if(!proposal.rules.length)return problem(422,proposal.unresolved[0]??"The provided text doesn’t state a rule that answers this question.");
+      for(const rule of proposal.rules)rule.quote=source.restore(rule.page,rule.quote,scope.pages);
+      const {model}=readProposal(input,proposal);
+      // Only a disjoint pair of circumstances may restrict the search space.
+      // A supposed "scope" restriction cannot override the claim being proved.
+      const n=model.facts.length;
+      for(const {kind,when,then} of model.rules.slice(0,proposal.rules.length)){
+        if(kind==="scope"&&(when.length!==1||when[0]<=0||when[0]>n||then>=0||-then>n||when[0]===-then))
+          throw Error("Invalid scope");
+      }
+      if(model.given.some(id=>Math.abs(id)>n)||(model.ask&&Math.abs(model.ask)<=n))
+        throw Error("The question cannot assume a policy outcome");
+      return Response.json({proposal,model:settings.model,partial:scope.partial});
+    }catch{
+      if(!retry&&!deadline.aborted&&repair())return translate(true);
+      return problem(422,unverified);
+    }
+  }
+  return translate(false);
+}
+
 export function createTranslator({key,send,repair=false}:{key:()=>Promise<string>;send:Provider;repair?:boolean}){
   return async (request:Request)=>{
     if(request.method!=="POST"||request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
@@ -61,57 +115,10 @@ export function createTranslator({key,send,repair=false}:{key:()=>Promise<string
     const token=await key();
     if(!token)return problem(503,"OpenAI is not connected. Review locally or configure the key on this device.");
     const deadline=AbortSignal.any([request.signal,AbortSignal.timeout(75000)]);
-    async function translate(retry:boolean):Promise<Response>{
-      deadline.throwIfAborted();
-      const body=JSON.stringify(source.payload);
-      const settings=translationSettings(body,retry);
-      const response=await send(endpoint,{
-        method:"POST",redirect:"error",signal:deadline,
-        headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
-        body:JSON.stringify({
-          ...settings,store:false,
-          instructions:instructions+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:body,
-          text:{format:{type:"json_schema",name:"policy_reading",strict:true,schema}}
-        })
-      });
-      if(!response.ok){
-        if(response.status===413)return problem(422,"This reading would exceed the cost limit. No conclusion has been drawn.");
-        if(response.status===401||response.status===403)return problem(502,"OpenAI rejected access. Check the project key and model permissions or continue locally.");
-        if(response.status===429)return problem(429,"OpenAI reached a usage or rate limit. Try later or review locally.");
-        return problem(502,"OpenAI could not process this request. Try later or continue locally.");
-      }
-      const raw=await response.json();
-      if(repair&&!retry&&raw.status==="incomplete"&&raw.incomplete_details?.reason==="max_output_tokens")
-        return translate(true);
-      if(raw.status!=="completed"||!Array.isArray(raw.output))
-        return problem(422,"The document reading did not finish. No conclusion has been drawn.");
-      const parts=raw.output.filter((x:{type:string})=>x.type==="message")
-        .flatMap((x:{content:unknown[]})=>x.content);
-      if(parts.length!==1||parts[0]?.type!=="output_text")return problem(422,"The text could not be interpreted. No conclusion has been drawn.");
-      try{
-        const proposal=proposalSchema.parse(JSON.parse(parts[0].text));
-        if(!proposal.rules.length)return problem(422,proposal.unresolved[0]??"The provided text doesn’t state a rule that answers this question.");
-        for(const rule of proposal.rules)rule.quote=source.restore(rule.page,rule.quote);
-        const {model}=readProposal(input,proposal);
-        // Only a disjoint pair of circumstances may restrict the search space.
-        // A supposed "scope" restriction cannot override the claim being proved.
-        const n=model.facts.length;
-        for(const {kind,when,then} of model.rules.slice(0,proposal.rules.length)){
-          if(kind==="scope"&&(when.length!==1||when[0]<=0||when[0]>n||then>=0||-then>n||when[0]===-then))
-            throw Error("Invalid scope");
-        }
-        if(model.given.some(id=>Math.abs(id)>n)||(model.ask&&Math.abs(model.ask)<=n))
-          throw Error("The question cannot assume a policy outcome");
-        return Response.json({proposal,model:settings.model,partial:source.partial});
-      }catch{
-        if(repair&&!retry&&!deadline.aborted)return translate(true);
-        return problem(422,unverified);
-      }
-    }
     try{
-      const status=await focus(source,send,token,deadline);
-      if(status)return problem(status===429?429:502,"The document could not be read by the analysis service.");
-      return await translate(false);
+      const scopes=await focus(source,send,token,deadline);
+      if(typeof scopes==="number")return problem(scopes===429?429:502,"The document could not be read by the analysis service.");
+      return await translateScope({input,source,scope:scopes[0],send,token,deadline,repair:()=>repair});
     }catch(e){
       if(e instanceof Error&&["AbortError","TimeoutError"].includes(e.name))
         return problem(504,"The translation timed out. Your document is still here.");

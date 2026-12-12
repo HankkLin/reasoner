@@ -1,5 +1,7 @@
 import {z} from "zod";
-import {createTranslator,localKey,type Provider} from "./translate.ts";
+import {translateScope,localKey,type Provider} from "./translate.ts";
+import {focus,type DocumentScope} from "./focus.ts";
+import {indexPassages} from "./passages.ts";
 import {readProposal,selection,type Selection} from "./shared/translation.ts";
 import {checkPolicy} from "./reason.ts";
 import {certify} from "./certify.ts";
@@ -81,59 +83,89 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
     const token=await key();
     if(!token)return error(503,"Automatic analysis is unavailable on this server. Your document has not been sent.");
     const {request:provider,usage}=meteredProvider(send);
-    // Even when there is no supported verdict, let the reader see the
-    // relevant passages. Only include quotes validated against this file.
-    let evidence:Pick<PolicyModel["rules"][number],"page"|"quote">[]|undefined;
-    const uncertain=(message:string)=>Response.json({error:message,evidence,usage},{status:422,headers:{"Cache-Control":"no-store"}});
-    const translate=createTranslator({key:async()=>token,send:provider,repair:true});
-    const translated=await translate(new Request(request.url,{method:"POST",signal:request.signal,headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({...input,consent:"send-selected-text"})}));
-    if(!translated.ok){
-      if(translated.status===422){
-        const issue=await translated.json();
-        return uncertain(issue.error);
+    const source=indexPassages(input);
+    const started=Date.now();
+    const deadline=AbortSignal.any([request.signal,AbortSignal.timeout(118000)]);
+    const scopes=await focus(source,provider,token,AbortSignal.any([deadline,AbortSignal.timeout(45000)])).catch(()=>502);
+    if(typeof scopes==="number")return error(scopes===429?429:502,"The document could not be read by the analysis service. Your file is still here.");
+    // The repair allowance and meter apply to the entire document, even
+    // when two separate sets of rules must be checked.
+    let repaired=false;
+    const repair=()=>{if(repaired)return false;repaired=true;return true;};
+    async function check(scope:DocumentScope,secondary:boolean):Promise<Response|DocumentAnswer>{
+      // Even when there is no supported verdict, let the reader see the
+      // relevant passages. Only include quotes validated against this file.
+      let evidence:Pick<PolicyModel["rules"][number],"page"|"quote">[]|undefined;
+      const uncertain=(message:string)=>Response.json({error:message,evidence,usage},{status:422,headers:{"Cache-Control":"no-store"}});
+      const translated=await translateScope({input,scope,source,send:provider,token,repair,secondary,
+        deadline:AbortSignal.any([deadline,AbortSignal.timeout(75000)])});
+      if(!translated.ok){
+        if(translated.status===422){
+          const issue=await translated.json();
+          return uncertain(issue.error);
+        }
+        return error(translated.status,translated.status===429?"The service is busy. Wait a moment before trying again.":
+          "The document could not be read by the analysis service. Try again shortly.");
       }
-      return error(translated.status,translated.status===429?"The service is busy. Wait a moment before trying again.":
-        "The document could not be read by the analysis service. Try again shortly.");
-    }
-    const {proposal,partial}=await translated.json();
-    const reading=readProposal(input,proposal);
-    let model=reading.model;
-    evidence=model.rules.filter(({page,quote},i,rules)=>rules.findIndex(r=>r.page===page&&r.quote===quote)===i)
-      .slice(0,3).map(({page,quote})=>({page,quote}));
-    if(model.unresolved.length)return uncertain("The document leaves an important point unclear. "+model.unresolved.join(" "));
-    if((input.question&&!model.ask&&proposal.task!=="scan")||model.ask&&Math.abs(model.ask)<=model.facts.length||
-        model.given.some(n=>Math.abs(n)>model.facts.length))
-      return uncertain("I couldn’t reliably connect this question to a specific outcome in the document.");
-    let receipt=await checkPolicy(model,dir);
-    if(!receipt)return error(503,unavailable);
-    if(request.signal.aborted)return error(499,"Analysis cancelled.");
-    // Compile only a deterministic theorem over the numeric input. The
-    // explanatory model cannot write tactics or fill in the proof.
-    const [proved,narrative]=await Promise.all([certify(receipt),
-      explain(provider,token,request.signal,input,model,receipt,reading.task).catch(()=>null)]);
-    if(!proved)return error(503,unavailable);
-    receipt=proved;
-    let explanation:Explanation|null=null;
-    if(narrative){
-      if(narrative.alignment==="uncertain"||narrative.verdict==="uncertain")
-        return uncertain("The extracted rules may not answer the question as written. "+narrative.text.slice(0,650));
-      if(narrative.alignment==="opposite"){
-        if(!model.ask)return uncertain("The policy could not be interpreted consistently.");
-        model={...model,ask:-model.ask};
-        const inverted=await checkPolicy(model,dir);
-        receipt=inverted&&await certify(inverted);
-        if(!receipt)return error(503,unavailable);
+      const {proposal,partial}=await translated.json();
+      const reading=readProposal(input,proposal);
+      let model=reading.model;
+      evidence=model.rules.filter(({page,quote},i,rules)=>rules.findIndex(r=>r.page===page&&r.quote===quote)===i)
+        .slice(0,3).map(({page,quote})=>({page,quote}));
+      if(model.unresolved.length)return uncertain("The document leaves an important point unclear. "+model.unresolved.join(" "));
+      if((input.question&&!model.ask&&proposal.task!=="scan")||model.ask&&Math.abs(model.ask)<=model.facts.length||
+          model.given.some(n=>Math.abs(n)>model.facts.length))
+        return uncertain("I couldn’t reliably connect this question to a specific outcome in the document.");
+      let receipt=await checkPolicy(model,dir);
+      if(!receipt)return error(503,unavailable);
+      if(request.signal.aborted)return error(499,"Analysis cancelled.");
+      // Compile only a deterministic theorem over the numeric input. The
+      // explanatory model cannot write tactics or fill in the proof.
+      const [proved,narrative]=await Promise.all([certify(receipt),
+        explain(provider,token,deadline,input,model,receipt,reading.task).catch(()=>null)]);
+      if(!proved)return error(503,unavailable);
+      receipt=proved;
+      let explanation:Explanation|null=null;
+      if(narrative){
+        if(narrative.alignment==="uncertain"||narrative.verdict==="uncertain")
+          return uncertain("The extracted rules may not answer the question as written. "+narrative.text.slice(0,650));
+        if(narrative.alignment==="opposite"){
+          if(!model.ask)return uncertain("The policy could not be interpreted consistently.");
+          model={...model,ask:-model.ask};
+          const inverted=await checkPolicy(model,dir);
+          receipt=inverted&&await certify(inverted);
+          if(!receipt)return error(503,unavailable);
+        }
+        const {verdict,text,sources}=narrative;
+        if(receipt.answer.verdict!==verdict||/^(?:yes\b|no\b)/i.test(text.trim())&&
+          (verdict==="yes"&&/^no\b/i.test(text.trim())||verdict==="no"&&/^yes\b/i.test(text.trim())))
+          return uncertain("The explanation disagreed with the checked conclusion. No answer has been assumed.");
+        if(text.trim()&&text.length<=1500&&sources.length&&sources.every(id=>id>0&&id<=model.rules.length))
+          explanation={text:text.trim(),sources:[...new Set(sources)]};
       }
-      const {verdict,text,sources}=narrative;
-      if(receipt.answer.verdict!==verdict||/^(?:yes\b|no\b)/i.test(text.trim())&&
-        (verdict==="yes"&&/^no\b/i.test(text.trim())||verdict==="no"&&/^yes\b/i.test(text.trim())))
-        return uncertain("The explanation disagreed with the checked conclusion. No answer has been assumed.");
-      if(text.trim()&&text.length<=1500&&sources.length&&sources.every(id=>id>0&&id<=model.rules.length))
-        explanation={text:text.trim(),sources:[...new Set(sources)]};
+      return {...reading,model,receipt,explanation,usage,partial,topic:scope.topic};
     }
-    const result:DocumentAnswer={...reading,model,receipt,explanation,usage,partial};
-    return Response.json(result,{headers:{"Cache-Control":"no-store"}});
+    const answers:DocumentAnswer[]=[],unchecked:string[]=[];
+    let failure:Response|undefined;
+    for(const [i,scope] of scopes.entries()){
+      if(request.signal.aborted)return error(499,"Analysis cancelled.");
+      if(i&&Date.now()-started>58000){unchecked.push(scope.topic??"Additional clauses");break;}
+      const answer=await check(scope,i>0).catch(()=>error(502,"The service could not finish reading these rules. Your document is still here."));
+      if(answer instanceof Response){
+        failure??=answer;
+        unchecked.push(scope.topic??"Additional clauses");
+        if(answer.status!==422)break;
+      }else{
+        const signature=(m:PolicyModel)=>[...new Set(m.rules.map(r=>r.page+" "+r.quote))].sort().join("\n");
+        if(answers.some(a=>signature(a.model)===signature(answer.model)))unchecked.push(scope.topic??"Additional clauses");
+        else answers.push(answer);
+      }
+    }
+    if(!answers.length)return failure??error(503,unavailable);
+    const priority=(a:DocumentAnswer)=>a.receipt.answer.verdict==="conflict"?0:a.explanation?1:2;
+    const [primary,...others]=answers.sort((a,b)=>priority(a)-priority(b));
+    return Response.json({...primary,...(others.length?{others}:{}),...(unchecked.length?{unchecked}:{})},
+      {headers:{"Cache-Control":"no-store"}});
   });
 }
 export const analyzeDocument=createDocumentAnalyzer({key:localKey,send:fetch});
