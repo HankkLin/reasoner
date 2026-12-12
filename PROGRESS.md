@@ -15,7 +15,8 @@
 | M9 | Passed | Editable six-term plan and independent schedule validation |
 | M10 | Passed | Interactive local cases and independent changed inputs across the gallery |
 | M11 | Passed | Responsive gallery, guided input, keyboard replay and motion audit |
-| M12–M14 | Pending | Independent review of unfamiliar inputs and defect fixes from a fresh state |
+| M12 | Passed | Independent input review, defect fixes and 5,000 generated gallery comparisons |
+| M13–M14 | Pending | Run ten uninterrupted complete rehearsals with external outage and recovery |
 
 ## M1
 
@@ -82,5 +83,11 @@ Agent inspected placement, refund, eligibility and renewal screens at 1280×720 
 Tested `031c7c3` with `npm run verify -- --through m11`. All 120 checks in 12 suites passed. Four viewport tests covered 1440×900, 1366×768, 1280×720 and 390×844. A separate 360px test retained typed text through the input guide. Keyboard checks covered arrows, Home, End, repair, undo, evidence at every step and focus on dismissal. No violations in the selected automated axe-core checks after correcting the version label. All seven examples fit at 720p, and the mobile guide tap target was enlarged. The browser sampled 1,731 frames including reverse playback and reduced motion. Path endpoints matched the selected event and highlighted grants within a pixel.
 
 Agent reviewed private screenshots at each required size and inspected moving and still traces. The axe-core development package is locked and installed in the isolated environment. These are automated and agent observations. No human accessibility or participant evaluation was performed. The public catalog source digests still match the M7 receipt. Next, try new typed scenarios and log and fix independent review findings.
+
+## M12
+
+Tested `5d0c514` with `npm run verify -- --through m12`. All 135 checks across 13 suites passed in a fresh build with isolated ports, profiles, storage and proof artifacts. See the [review log](docs/REVIEW.md) for reproductions and fixes. New tests found missed Unicode overlap, unresolved placeholders interpreted as plan names, lost mappings and drafts, and narrow-screen wrapping. Chrome now retains same-plan facts while requiring confirmation on edits and resets them when switching plans. The generated examples matched independent arithmetic and calendar checks, with 3,197 conflicts resolved by the suggested changes and 1,803 already valid.
+
+Agent reviewed fresh typed Atlas and Beacon cases, 320px wrapping and the primary action at intermediate heights. No participant sessions were conducted. Authenticated reads remain unverified. Next, rehearse the full local demo ten times with measured recovery, console and assertion checks.
 
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
