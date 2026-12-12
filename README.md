@@ -41,7 +41,7 @@ npm run preview
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). Its API runs on port 4174. Check `/api/health` on either port. A build creates an immutable version under `.preview/builds`. If the version is already built, skip the build step. If the server is already running, activation alone updates the default. Feedback is saved only under ignored `private/local`.
 
-Use `npm run activate -- rollback` to restore the previous default. Existing versioned tabs keep the same frontend and API. In an older tab choose **Preview version → Use latest preview** to change builds. Switching discards edits in that tab. Keep previous builds on disk.
+Use `npm run activate -- rollback` to restore the previous default. Existing versioned tabs keep the same frontend and API. Open **Preview version** to check the local server and the matching Lean runtime. Use **Recheck** to refresh their status without discarding your draft. Choose **Use default preview** (**Use latest preview** on m14) to return to the active build, which can be older than the one in your tab. Switching discards edits in that tab. Keep previous builds on disk.
 
 ### Verification
 

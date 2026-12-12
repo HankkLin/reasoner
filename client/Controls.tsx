@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { matchesReadiness } from "./receipts.ts";
+import { proofSource } from "../server/shared/entitlements.ts";
 
 declare const __REVISION__: string;
 export const revision = __REVISION__;
@@ -50,22 +52,62 @@ export function Dialog({ title, children, close }: { title: string; children: Re
   </dialog>;
 }
 
+async function localInfo(path: "./api/health" | "./api/verification" | "/versions", signal?: AbortSignal) {
+  try {
+    const timeout = AbortSignal.timeout(3200);
+    const response = await fetch(path, {
+      cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    });
+    if (!response.ok) return null;
+    const data: unknown = await response.json();
+    return data && typeof data === "object" ? data as Record<string, unknown> : null;
+  } catch { return null; }
+}
+
+function connection(health: Awaited<ReturnType<typeof localInfo>>) {
+  if (health?.ok !== true) return "Offline";
+  return health.version === revision ? "Connected" : "Version mismatch";
+}
+
+const dev = revision.startsWith("dev-");
+
 export function PreviewVersion() {
   const [status, setStatus] = useState("Connecting");
   const [show, setShow] = useState(false);
-  const [current, setCurrent] = useState<string>();
+  const [report, setReport] = useState<{ proof: boolean; current?: string }>();
+  const pending = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
-    fetch("./api/health").then(res => res.json()).then(data => {
-      setStatus(data.ok && data.version === revision ? "Connected" : "Version mismatch");
-    }).catch(() => setStatus("Offline"));
+    const initial = new AbortController();
+    localInfo("./api/health", initial.signal).then(data => {
+      if (!initial.signal.aborted) setStatus(old => old === "Connecting" ? connection(data) : old);
+    });
+    return () => { initial.abort(); pending.current?.abort(); };
   }, []);
-  function inspect() {
+
+  async function inspect() {
+    pending.current?.abort();
+    const request = new AbortController();
+    pending.current = request;
+    const { signal } = request;
     setShow(true);
-    setCurrent(undefined);
-    if (revision.startsWith("dev-")) return;
-    fetch("/versions").then(r => r.json()).then(state => setCurrent(state.current))
-      .catch(() => setCurrent("unavailable"));
+    setReport(undefined);
+    const [health, proof, defaults] = await Promise.all([
+      localInfo("./api/health", signal),
+      localInfo("./api/verification", signal),
+      dev ? null : localInfo("/versions", signal)
+    ]);
+    if (signal.aborted) return;
+    const state = connection(health);
+    const id = defaults?.current;
+    setStatus(state);
+    setReport({
+      proof: state === "Connected" && matchesReadiness(revision, proof),
+      current: typeof id === "string" && /^[a-z\d][a-z\d-]{0,63}$/.test(id) ? id : undefined
+    });
   }
+
+  const current = report?.current;
+  const canSwitch = current && current !== revision;
   return <>
     <button data-version={revision} aria-haspopup="dialog" title="Preview version" onClick={inspect} className="version">
       <span className="visually-hidden">Preview version </span>
@@ -73,14 +115,31 @@ export function PreviewVersion() {
       <span className="connection">{status} </span>
       <code>{revision.slice(0, 7)}</code><Icon name="down" size={15} />
     </button>
-    {show && <Dialog title="Preview version" close={() => setShow(false)}>
-      <p>You're using <code>{revision.slice(0, 12)}</code>. {status}.</p>
-      {revision.startsWith("dev-") ? <p>This is a development build.</p>
-        : current === "unavailable" ? <p>Couldn’t check for updates. Try again later.</p>
-        : !current ? <p>Checking for updates…</p>
-        : current === revision ? <p>This tab is on the latest preview. It will keep this version until you choose to switch.</p>
-        : <><p>Build <code>{current.slice(0, 12)}</code> is available. Switching resets this tab’s edits. Other tabs stay on their current version.</p>
-          <a className="primary" href={"/v/" + current + "/"}>Use latest preview</a></>}
+    {show && <Dialog title="Preview version" close={() => { pending.current?.abort(); setShow(false); }}>
+      <div className="readiness" role="status" aria-live="polite">
+        <p>This tab · <code>{revision.slice(0, 12)}</code> · {report ? status : "Checking…"}</p>
+        {!report ? <p>Checking the local server and Lean…</p> : <>
+          <div className="runtime">
+            {report.proof ? <>
+              <strong><Icon name="check" />Lean check ready</strong>
+              <p>For one user, removing a membership keeps benefits granted by another. Repeating the removal changes nothing.</p>
+              <small>Source <code>{proofSource.slice(0, 12)}</code> · Run a repair to check your example.</small>
+            </> : <>
+              <strong>Proof unavailable</strong>
+              <p>{status === "Connected" ? "We couldn’t confirm that the matching Lean program is ready. A replay alone covers one example."
+                : "Check the local server and recheck this tab before running a review."}</p>
+            </>}
+          </div>
+          {dev ? <p>This is a development build.</p>
+            : !current ? <p>Couldn’t check the default preview. This tab keeps its version.</p>
+            : !canSwitch ? <p>This is the default preview. This tab stays on this version until you switch.</p>
+            : <p>The default preview is <code>{current.slice(0, 12)}</code>. Switching resets edits in this tab. Other tabs stay on their current version.</p>}
+        </>}
+      </div>
+      <div className="check-actions">
+        <button className="secondary" aria-disabled={!report} onClick={() => { if (report) void inspect(); }}><Icon name="reset" />Recheck</button>
+        {canSwitch && <a className="primary" href={"/v/" + current + "/"}>Use default preview</a>}
+      </div>
     </Dialog>}
   </>;
 }

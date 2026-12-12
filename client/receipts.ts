@@ -30,3 +30,7 @@ export function matchesRepair(prior:Membership, reply:{scenario:Membership;resul
   const expected:Membership={...prior,rules:{...prior.rules,expiry}};
   return equal(expected,reply?.scenario) && matchesReplay(expected,reply.result);
 }
+
+export function matchesReadiness(version: string, info: unknown) {
+  return equal(info, { version, available: true, policy, scope, properties, source: proofSource });
+}

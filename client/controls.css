@@ -35,3 +35,14 @@ dialog::backdrop { background: #191e1aaa; }
 .modal-body h2 { margin: 0; font: 30px/1.1 var(--serif); letter-spacing: -.035em; }
 .modal-body p { color: #4b5046; }
 .modal-body > :last-child { margin-bottom: 0; }
+
+.readiness { display:grid; gap:16px; margin-block:12px 20px; }
+.readiness p { margin:0; }
+.runtime { padding:16px; display:grid; gap:9px; background:var(--paper); border-radius:12px; }
+.runtime strong { display:flex; gap:6px; align-items:center; }
+.runtime strong:has(svg) { color:var(--green); }
+.check-actions { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; }
+@media (max-width:430px) {
+  .check-actions > * { flex:1 0 100%; }
+  .runtime { padding:14px; }
+}

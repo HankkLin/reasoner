@@ -68,7 +68,7 @@ test("switch one pinned tab to a real new build, preserve the other tab, roll ba
     testBuild(pair.root, "next-build");
     activate(pair.root, "next-build");
     await a.getByRole("button", { name: "Preview version" }).click();
-    await a.getByRole("link", { name: "Use latest preview" }).click();
+    await a.getByRole("link", { name: "Use default preview" }).click();
     await see(a.locator("[data-version]")).toHaveAttribute("data-version", "next-build");
     await b.reload();
     await see(b.locator("[data-version]")).toHaveAttribute("data-version", pair.version);
@@ -80,7 +80,7 @@ test("switch one pinned tab to a real new build, preserve the other tab, roll ba
     await a.reload();
     await see(a.locator("[data-version]")).toHaveAttribute("data-version", "next-build");
     await a.getByRole("button", { name: "Preview version" }).click();
-    await a.getByRole("link", { name: "Use latest preview" }).click();
+    await a.getByRole("link", { name: "Use default preview" }).click();
     await see(a.locator("[data-version]")).toHaveAttribute("data-version", pair.version);
     expect(() => activate(pair.root, "absent")).toThrow();
   } finally { await browser.close(); await pair.stop(); }
