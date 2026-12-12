@@ -24,7 +24,7 @@ test("move a rejected PDF from the plan dialog into general review locally witho
     await see(p.getByRole("button",{name:"Analyze",exact:true})).toBeEnabled();
     await click("Next page");
     await see(p.getByLabel("Document text")).toHaveValue("Appeals allowed.");
-    await click("Clear");
+    await click("Remove");
     await click("Examples");await click("Back");
     await click("Use a document");
     await p.getByLabel("Policy text",{exact:true}).fill("Every term starts on a Friday.");

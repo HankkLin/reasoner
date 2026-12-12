@@ -100,7 +100,7 @@ test("selected policy → simulated translator → native Lean → linked eviden
     await see(p.locator("[data-explanation]")).toContainText("The recall requires the return.");
     await see(p.locator("[data-logic-quote]")).toHaveText(quote);
     await see(p.locator(".pa-evidence")).toContainText("Page 2");
-    await post("Back to document");
+    await post("Back");
     manual=true;
     // Explicit re-reading bypasses the local answer and invalidates it on error.
     await post("Read again · API charges apply");

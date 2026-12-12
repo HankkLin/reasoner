@@ -31,16 +31,18 @@ test("offline display control uses a native receipt for deduplicated evidence, w
     p.on("request",r=>{if(r.url().endsWith("/api/reason"))local.push(r.postDataJSON().mode)});
     await p.route("**/api/analyze-document",async route=>{
       analyses++;
-      await route.fulfill({json:{model,receipt,explanation:{text:"A hold prevents both renewal and extension.",sources:[1,2]},assumptions:[],uncited:[],usage:[]}});
+      await route.fulfill({json:{model,receipt,partial:true,explanation:{text:"A hold prevents both renewal and extension.",sources:[1,2]},assumptions:[],uncited:[],usage:[]}});
     });
     await p.goto(pair.url+"/#analyze");
     const button=(name:string)=>p.getByRole("button",{name,exact:true});
+    await button("Paste text").click();
     await p.getByLabel("Document text").fill(text);
     await p.getByLabel("Your question").fill("Can I renew my held loan?");
     await button("Analyze").click();
     const verdict=p.locator("[data-logic-verdict]");
     await see(verdict).toHaveText("No");
     expect(await p.locator(".pa-citations blockquote").count()).toBe(1);
+    await p.locator("[data-source-passages] > summary").click();
     await p.locator(".pa-citations").getByRole("button",{name:/View in document/}).first().click();
     await see(p.getByRole("dialog").locator("mark")).toHaveText(quoted);
     await see(p.getByRole("dialog")).toContainText("See your branch");
@@ -49,11 +51,14 @@ test("offline display control uses a native receipt for deduplicated evidence, w
     await p.getByLabel("The loan is on hold",{exact:true}).selectOption("no");
     await button("Check this change").click();
     await see(verdict).toHaveText("Not determined");
+    await see(p.getByText(/Partial reading/)).toBeVisible();
+    await see(p.locator("[data-explanation]")).toHaveCount(0);
+    await see(p.locator(".pa-citations blockquote")).toContainText(quoted);
     expect(local).toEqual(["hypothetical"]);
     await button("Restore original answer").first().click();
     await see(verdict).toHaveText("No");
     await scan(p,"answer with local tools");await layout(p,"answer with local tools");
-    await button("Back to document").click();
+    await button("Back").click();
     await button("Analyze").click();
     await see(verdict).toHaveText("No");
     expect(analyses).toBe(1);
@@ -64,13 +69,23 @@ test("offline display control uses a native receipt for deduplicated evidence, w
     await button("Analyze").click();
     await see(verdict).toHaveText("No");
     expect(analyses).toBe(2);
-    await button("New analysis").click();
+    await button("New document").click();
+    await button("Paste text").click();
     await see(p.getByLabel("Document text")).toHaveValue("");
     await p.getByLabel("Document text").fill(text);
     await p.getByLabel("Your question").fill("Can I renew my held loan?");
     await button("Analyze").click();
     await see(verdict).toHaveText("No");
     expect(analyses).toBe(3);
+    await button("Ask another question").click();
+    const editor=p.getByLabel("Document text");
+    await editor.focus();
+    await editor.press("End");
+    await editor.pressSequentially(" amended",{delay:50});
+    await see(editor).toBeFocused();
+    await see(editor).toHaveValue(/ amended/);
+    await see(button("Back")).toHaveCount(0);
+    await see(verdict).toHaveCount(0);
   }finally{await browser.close();await pair.stop();}
 },60000);
 test("the document preview opens the selected analysis page without replacing stable",async()=>{

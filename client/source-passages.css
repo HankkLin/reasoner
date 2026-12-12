@@ -1,0 +1,177 @@
+.pa-citations {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pa-citations [data-source-passages] > summary,
+.pa-citations .pa-excerpt blockquote[hidden] {
+  display: none;
+}
+.pa-pages {
+  position: relative;
+  isolation: isolate;
+}
+.pa-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 389px;
+  padding: 31px 10.6% 26px;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  border-radius: 4px;
+  box-shadow: 0 1px 2px #42331812, 0 12px 29px #42331812;
+}
+.pa-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 6px -6px -5px 4px;
+  z-index: -1;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  transform: skewY(1.25deg);
+}
+.pa-sheet::after {
+  content: "";
+  position: absolute;
+  right: 10%;
+  top: -1px;
+  width: 20px;
+  height: 41px;
+  background: var(--accent);
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 83%,0 100%);
+}
+.pa-imprint {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: .135em;
+  text-transform: uppercase;
+  padding: 1px 28px 17px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pa .pa-citations .pa-sheet h2 {
+  margin: 24px 0 17px;
+  font: 400 clamp(22px, 2.7vw, 29px)/1.15 var(--serif);
+  letter-spacing: -.04em;
+}
+.pa-excerpt {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 30px;
+}
+.pa .pa-citations .pa-excerpt :is(p, blockquote) {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-wrap: pretty;
+  color: color-mix(in srgb, var(--ink) 75%, var(--muted));
+  font: 400 clamp(15px,1.52vw,16px)/1.6 var(--serif);
+}
+.pa-excerpt blockquote .mark {
+  position: absolute;
+  left: -23px;
+  top: 5px;
+}
+.pa-excerpt mark {
+  color: var(--ink);
+  background: #ffe1b7;
+  padding: 2px 3px;
+  margin-inline: -3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.pa-folio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.pa-citations .pa-folio span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pa-turn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 17px;
+}
+.pa .pa-turn > button {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px;
+  text-decoration: none;
+}
+.pa .pa-turn > button:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.pa-citations .pa-coverage {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.pa-citations .pa-coverage > summary {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  padding-block: 8px;
+}
+.pa-citations .pa-coverage > p {
+  margin: 6px 0;
+}
+@media (max-width: 760px) {
+  .pa-citations [data-source-passages] {
+    border-block: 1px solid var(--line);
+  }
+  .pa-citations [data-source-passages] > summary {
+    display: flex;
+    align-items: center;
+    min-height: 49px;
+    gap: 11px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+    list-style: none;
+  }
+  .pa-citations [data-source-passages] > summary::-webkit-details-marker {
+    display: none;
+  }
+  .pa-citations [data-source-passages] > summary::after {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    margin: -3px 4px 0 auto;
+  }
+  .pa-citations [data-source-passages][open] > summary::after {
+    transform: rotate(225deg);
+    margin-top: 4px;
+  }
+  .pa-citations [data-source-passages] > summary :is(small, svg) {
+    color: var(--muted);
+    font-weight: 400;
+  }
+  .pa-pages {padding: 3px 9px 16px 1px}
+  .pa-sheet {padding-top: 26px; min-height: 0}
+  .pa-excerpt blockquote .mark {left: -19px; width: 12px}
+}
+@media (forced-colors: active) {
+  .pa-excerpt mark {text-decoration: underline}
+}

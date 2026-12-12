@@ -29,8 +29,6 @@
 .pa-count{font-size:14px;margin-top:8px}
 .pa-conditions{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
 .pa-conditions span{display:flex;align-items:baseline;gap:6px;background:#ffffffbc;border:1px solid #303d3026;border-radius:7px;padding:5px 10px;font-size:14px;color:var(--ink)}
-.pa-conditions b{color:var(--green);flex:0 0 auto;white-space:nowrap}
-.pa-conditions [data-negative] b{color:#9c3315}
 .pa-replay{margin-top:16px;display:grid;grid-template-columns:minmax(220px,4fr) minmax(0,5fr);gap:18px;align-items:start}
 .pa-replay button{width:100%;justify-content:start;gap:10px;font-size:16px;font-weight:500;text-align:left;padding:9px 12px}
 .pa-replay button>span{flex-shrink:0}
@@ -62,13 +60,7 @@
 .pa-desk .pa-preview>summary{margin-bottom:8px}
 .pa-desk .pa-preview>summary[hidden]{display:none}
 .pa-desk .pa-question textarea{font:16px/1.45 var(--sans,system-ui);min-height:48px;padding:10px 12px;margin:5px 0 0;display:block}
-.pa-file{background:#eff5ee;border:1px solid #b7caba;padding:12px 16px;border-radius:10px;margin-top:12px}
-.pa-file small{display:block}
 .pa-examples{margin-top:18px;font-size:15px}
-.pa .pa-citations blockquote{margin-top:14px;font-size:17px}
-.pa .pa-citations blockquote b{color:var(--green);font:600 14px var(--sans,system-ui)}
-.pa .pa-citations h2{font-size:25px}
-.pa-citations span{font-size:14px;color:var(--muted)}
 .pa .pa-desk .pa-controls>.primary{min-height:46px;font-size:16px;padding:10px 25px}
 @media(max-width:700px){.pa .pa-desk .pa-controls>.primary{width:100%;justify-content:center}.pa-desk h2{font-size:23px}.pa-desk>.pa-between{gap:6px}.pa-desk .pa-actions{gap:4px}}
 .pa-desk label:not(.pa-question){display:flex;align-items:flex-start;gap:9px;font-weight:500;font-size:14px}

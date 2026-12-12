@@ -1,8 +1,8 @@
 # Asterisk
 
-**Upload a document and ask what its rules mean.** Open the [document preview](http://127.0.0.1:4183/) and choose **Open a file**, or paste text. Leave the question blank to look for conflicts. A question can ask for a decision or an explanation, such as “What happens to my access after I change plans?” Choose **Analyze** once.
+**Upload a document and ask what its rules mean.** Open the [document reader](http://127.0.0.1:4183/). You can type your question before or after adding a document on the same page. Use **Choose a file**, drop a file, or select **Paste text**. **Try a sample** fills in a fictional handbook and a guest policy question. Leave the question blank to check for contradictions. Select **Analyze** when ready.
 
-Read the answer, then select **View in document** to check the passage. **Logic replay** steps through a case. **What Lean proved** shows the checked implications and counterexamples. **View Lean code** opens optional technical material and a downloadable proof. Ask another question without uploading again.
+Read the answer and its scope, then use **Back** to edit your question with the document still loaded. **Ask another question** starts a fresh question on the same document. From there, **Back** returns to the previous answer. Open **Supporting passage** on a phone to see the highlighted text. **How Asterisk reached this answer** includes the replay and checked implications. **View Lean code** includes a downloadable proof.
 
 This is a development preview. It reads text PDFs up to 50 MB and 500 pages, subject to text extraction limits, and UTF-8 TXT or Markdown up to 2 MB. Image-only pages need readable text. Analyze sends the extracted text and question to an external AI service and can incur charges. Keep sensitive documents out of the preview. The local checker verifies the interpretation of selected rules. A limited scan cannot establish that a whole document is consistent or determine legal rights beyond the supplied text.
 

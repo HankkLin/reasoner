@@ -86,21 +86,21 @@ function App() {
   }
   return <Drafts>
     <a className="skip" href="#review" tabIndex={0}>{analyzing?"Skip to analysis":"Skip to example"}</a>
-    <header className="masthead">
+    {!analyzing&&<header className="masthead">
       <div className="wrap">
         <div className="brand"><Mark size={29} />Asterisk</div>
         <nav>
           <button onClick={() => navigate(gallery ? id : undefined)}><Icon name={gallery ? "back" : "grid"}/>{gallery ? "Back" : "Examples"}</button>
           {portable ? <FileInfo /> : <>
-            {!analyzing && <button className="open-analysis" onClick={()=>analyze()} aria-label="Analyze a document">
-              Analyze<span className="optional"> a document</span></button>}
-            {!analyzing && <Feedback scenario={gallery ? "gallery" : id} />}
+            <button className="open-analysis" onClick={()=>analyze()} aria-label="Analyze a document">
+              Analyze<span className="optional"> a document</span></button>
+            <Feedback scenario={gallery ? "gallery" : id} />
             <PreviewVersion />
           </>}
         </nav>
       </div>
-    </header>
-    <main className="wrap" tabIndex={-1} ref={main} id="review">
+    </header>}
+    <main className={analyzing?"wrap reader-shell":"wrap"} tabIndex={-1} ref={main} id="review">
       {!portable && visited && <div hidden={!analyzing}>
         <Suspense fallback={<p role="status">Opening document review…</p>}>
           <Analyze key={entry.id} link={entry.link} sourceAtOpen={entry.source}
@@ -117,7 +117,10 @@ function App() {
         </ReviewTransfer.Provider>
       </div>
     </main>
-    <footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>
+    {!portable&&analyzing?<footer className="wrap reader-footer">
+      <button onClick={()=>navigate()}><Icon name="grid"/>Examples</button>
+      <PreviewVersion/>
+    </footer>:<footer className="wrap foot"><Mark size={15}/>Find the hidden condition that changes a decision.</footer>}
   </Drafts>;
 }
 // Publish the skip link and navigation before the browser's first Tab.

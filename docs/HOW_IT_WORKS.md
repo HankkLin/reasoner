@@ -1,6 +1,8 @@
 # How Asterisk reads a document
 
-Open the [document preview](http://127.0.0.1:4183/). Upload a readable PDF, TXT or Markdown file, or paste text. A blank question asks for a conflict scan. You can also ask a question in your own words. Choose **Analyze**. You do not need to know the relevant rules in advance.
+Open the [document reader](http://127.0.0.1:4183/). On the same page, add a readable PDF, TXT or Markdown file or paste text, and ask a question in your own words. The order is up to you. Leave the question blank for a conflict scan. Choose **Analyze** when ready.
+
+**Back** from an answer restores the document and question. **Ask another question** keeps the document and clears the question field. You can go back to the previous answer until you change the source or submit a new question. **Remove** keeps your question. **New document** clears both fields and the saved answers.
 
 1. **Read the text.** The browser extracts text and page numbers. Check a layout or unreadable-page warning before relying on the answer. Files containing only scans have no text to analyze. The application sends readable text and the question after you choose Analyze. The original filename and binary file stay in the browser.
 2. **Interpret the document.** For dense or long scans, a selection pass looks for connected passages, definitions and exceptions. Up to two topics receive separate checks. A language model maps statements to numbered conditions, outcomes and citations. The server restores the original wording from each reference, rejects invalid references and enforces the allowed structure. It keeps quantities, dates, actors and permissions separate when the translation identifies those distinctions.

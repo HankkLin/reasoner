@@ -44,9 +44,9 @@ Extend this to supported quantitative limits with Lean arithmetic. Preserve unit
 - Show the answer first, followed by authentic counterexamples and a coverage summary. Link each relevant step to its original passage. Offer reversible “What if?” checks on observed conditions. Prefer source text highlights when exact PDF coordinates are unavailable. Do not count blocked situations as distinct contradictions.
 - Remove the standalone translation endpoint, separate provider approval dialog, hourly throttle, mandatory document checkbox and obsolete styles. Retire the separate client translation workflow. Keep the old scenarios and offline manual tools reachable away from the main path.
 
-## Later · Minimalist redesign
+## Minimalist redesign
 
-Schedule this pass after the core analysis and independent validation. Keep the current preview usable while it is underway.
+Implemented on develop at the user's request while independent accuracy validation remains open. The document and optional question share one page and can be entered in either order. Back restores the previous question or answer without clearing the document. The stable preview remains on M15.
 
 - **Start with the document.** Give the page one primary action. Make file upload prominent, offer paste as a quiet alternative and keep examples and manual tools out of the main path.
 - **Guide the next click.** After loading a document, show its name, an optional question and one prominent Analyze button. Explain in one line that leaving the question blank checks for contradictions. While checking, show progress and a single way to cancel.

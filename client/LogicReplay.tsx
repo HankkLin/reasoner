@@ -1,16 +1,18 @@
-import { useState, useRef } from "react";
+import { useState, useRef, type ReactNode } from "react";
 import type { PolicyModel, Clause } from "../server/shared/policy.ts";
 import { statement, literalName, edge } from "../server/shared/policy.ts";
 import { holds, allows, type Receipt, type Report } from "../server/shared/evidence.ts";
 import { application, leanFile } from "../server/shared/leanFile.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import {SourceLink} from "./ExploreDocument.tsx";
+import {SourcePassages} from "./SourcePassages.tsx";
+import type {Source} from "./policySource.ts";
 import {certificate} from "../server/shared/certificate.ts";
 
 import {verdicts,type DocumentAnswer} from "../server/shared/documentAnswer.ts";
 export function Conditions({model,values}:{model:PolicyModel;values:number[]}) {
   return <div className="pa-conditions">{values.map(v=><span key={v} data-negative={v<0||undefined}>
-    <b>{v<0?"No":"Yes"}</b> {literalName(model,v)}
+    {statement(model,v)}
   </span>)}</div>;
 }
 export function ClauseText({r,model}:{r:Clause;model:PolicyModel}) {
@@ -159,7 +161,7 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
     setTimeout(()=>URL.revokeObjectURL(url),5000);
   }
   return <details className="pa-technical pa-panel">
-    <summary>View Lean code <span>Advanced · optional</span></summary>
+    <summary><Icon name="code"/>View Lean code <span>Advanced</span></summary>
     <p className="pa-warning"><strong>Technical details.</strong> This view uses formal logic and Lean syntax.
       You can follow the entire explanation in the replay without reading code.</p>
     <p>Lean 4.36.0 · Local checker <code>{receipt.source.slice(0,12)}</code> · Model <code>{receipt.modelId.slice(0,12)}</code></p>
@@ -175,24 +177,46 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
   </details>;
 }
 
-export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyModel;receipt:Receipt;automatic?:DocumentAnswer;note?:string;pages?:{page:number;text:string}[]}) {
+type Reader = {
+  answer:DocumentAnswer;
+  question:string;
+  name:string;
+  changed:boolean;
+  source:Source;
+  askAnother:()=>void;
+  changeFacts:ReactNode;
+  review:ReactNode;
+};
+
+// Keep the verdict tied to the receipt. Only a complete short sentence from
+// the explanation can share its typography. Never infer a headline from a quote.
+function ReaderAnswer({headline,reason,live}:{headline:string;reason:string;live:boolean}){
+  const direct=headline==="Yes"||headline==="No";
+  const prefixed=direct&&reason.startsWith(headline+". ");
+  const text=prefixed?reason.slice(headline.length+2):reason;
+  const first=direct&&live?text.match(/^([^.!?\n]{5,49}[.!?])(?:\s+|$)/u)?.[1]:undefined;
+  return <div className="reader-answer" role="status" aria-atomic="true" data-explanation={live&&prefixed?"live":undefined}>
+    <h1><span data-logic-verdict="">{headline}</span>{direct?".":null}</h1>{" "}
+    <span className="reader-reason" data-explanation={live&&!prefixed?"live":undefined}>
+      {first&&<span className="reader-key">{first}</span>}
+      {text!==first&&<span className="reader-rest">{first?text.slice(first.length):text}</span>}
+    </span>
+  </div>;
+}
+
+export function LogicReplay({model,receipt,reader,note,pages}:{model:PolicyModel;receipt:Receipt;reader?:Reader;note?:string;pages?:{page:number;text:string}[]}) {
   const [index,setIndex]=useState(0);
   const refs=useRef<(HTMLButtonElement|null)[]>([]);
   const {answer:a}=receipt;
   const items=frames(model,receipt,!!pages);
   const frame=items[index];
   const conflict=a.verdict==="conflict";
+  const automatic=reader?.answer;
   const incomplete=automatic&&!automatic.explanation;
-  const citations=new Map<string,Clause>();
-  const cited=[...a.core,...(automatic?.explanation?.sources??[])];
-  for(const id of cited.length?cited:model.rules.map((_,i)=>i+1)){
-    const rule=model.rules[id-1];
-    if(rule)citations.set(rule.page+"\n"+rule.quote,rule);
-  }
-  const covered=new Set(model.rules.map(r=>r.page)).size;
+  const explanation=reader?.changed?null:automatic?.explanation;
+  const cited=[...(explanation?.sources??[]),...a.core];
   const headline=incomplete?"Check incomplete":automatic?.task==="explain"&&a.verdict==="clear"?"What the rules say":
-    automatic&&a.verdict==="clear"?"No conflict in the rules checked":
-    automatic&&a.verdict==="undetermined"&&[...a.forYes,...a.forNo].some(i=>Math.abs(i)<=model.facts.length)?"It depends":verdicts[a.verdict];
+    automatic&&a.verdict==="clear"?"No conflict in the rules checked":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
   const assumesBoth=automatic?.task==="scan"&&!incomplete&&model.rules.filter(r=>r.kind==="rule").length===2&&
     receipt.proof?.names.some(name=>name.startsWith("ifExclusive"));
@@ -202,19 +226,13 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
     setIndex(i);
     if(focus)refs.current[i]?.focus();
   }
-  return <>
-    <div className="pa-verdict" data-kind={incomplete?"undetermined":a.verdict}>
-      {automatic?.task==="criteria"&&<p className="pa-qualifier">Based on the stated criteria · This does not guarantee approval.</p>}
-      <div className="pa-answer"><span data-logic-verdict>{headline}</span><p data-explanation={automatic?.explanation?"live":undefined}>
-        {incomplete?"The local rule check completed, but the explanation could not be verified. The evidence below applies only to the extracted rules.":
-          automatic?.explanation?.text??summary(model,receipt)}</p></div>
-      {assumesBoth&&<p className="pa-qualifier" data-assumes-both="">This assumes both outcomes can happen together. If only one is possible, the rules conflict.</p>}
-      {context.length>0&&<Conditions model={model} values={context}/>}
-      {more>0&&<p className="pa-qualifier">{more} more {more===1?"conflict":"conflicts"} verified. See “What Lean proved” below.</p>}
-      <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
-        {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
-          a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
-    </div>
+  const details=<>
+    {context.length>0&&<Conditions model={model} values={context}/>}
+    <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
+      {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
+        a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
+  </>;
+  const reasoning=<>
     {model.ranges?.map(({label,cuts},i)=><div className="pa-panel" key={"range"+i} data-thresholds="">
       <h2>{label}</h2>
       <p>{conflict?"These thresholds apply to the same quantity.":"The thresholds differ. The same value can meet one threshold and miss another."}</p>
@@ -224,19 +242,6 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
       </div>)}
       <p className="caption">These examples compare the numerical cutoffs. The cited rules show when each applies.</p>
     </div>)}
-    {automatic&&<>
-      {automatic.partial&&<p className="pa-warning">Partial reading · This long document was checked in selected sections. Other sections could change the answer.</p>}
-      <section className="pa-panel pa-citations">
-        <div className="pa-between"><h2>Supporting passages</h2>
-        <span>{model.rules.length} {model.rules.length===1?"rule":"rules"} checked · {covered} of {pages?.length??covered} {pages?.length===1?"page":"pages"} cited</span></div>
-        {[...citations.entries()].map(([key,r])=><div key={key}>
-          <blockquote><b>Page {r.page} · </b>{r.quote}</blockquote>
-          <SourceLink rule={r} pages={pages}/>
-        </div>)}
-        <p>Results apply to the interpreted clauses. Other conditions may affect this answer.</p>
-        {note&&<details><summary>Scope and assumptions</summary><p>{note}</p></details>}
-      </section>
-    </>}
     {frame && <section className="pa-panel" aria-label="Logic replay">
       <div className="pa-between"><h2>Logic replay</h2>
         <span className="eyebrow">{conflict?"Choice":"Step"} {index+1} of {items.length}</span></div>
@@ -274,6 +279,51 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
       {model.rules.map((r,i)=><article key={i}><b>{r.kind==="scope"?"Scope":"Rule"} {i+1} · Page {r.page}</b>
         <p><ClauseText r={r} model={model}/></p><blockquote>{r.quote}</blockquote></article>)}
     </details>
+  </>;
+  if(!reader)return <>
+    <div className="pa-verdict" data-kind={a.verdict}>
+      <div className="pa-answer"><span data-logic-verdict="">{headline}</span><p>{summary(model,receipt)}</p></div>
+      {details}
+    </div>
+    {reasoning}
     <Technical receipt={receipt} model={model}/>
   </>;
+
+  const skipped=reader.source.pages.length-(pages?.length??0);
+  const uncertainOrder=reader.source.pages.some(p=>p.issue==="order"&&!p.omit&&!p.edited);
+  const edited=reader.source.name&&reader.source.pages.some(p=>p.edited&&!p.omit&&p.text.trim());
+  const reason=incomplete?"The explanation could not be verified. The evidence below covers only the extracted rules.":
+    explanation?.text??summary(model,receipt);
+  return <div className="reader-result">
+    <div className="reader-lead">
+      <div className="reader-mobile-name">{reader.name}</div>
+      <p className="reader-question">{reader.changed?"What if the circumstances change?":reader.question||reader.answer.topic||"Conflict scan"}</p>
+      <div className="pa-verdict" data-kind={incomplete?"undetermined":a.verdict}>
+        <ReaderAnswer headline={headline} reason={reason} live={!!explanation}/>
+        {!reader.changed&&!conflict&&context.length===1&&context[0]>0&&
+          !reason.toLowerCase().includes(statement(model,context[0]).toLowerCase())&&
+          <p className="reader-premise">{statement(model,context[0])}</p>}
+        {reader.changed&&context.length>0&&<Conditions model={model} values={context}/>}
+        {automatic?.task==="criteria"&&<p className="pa-qualifier">Meeting the stated criteria does not guarantee approval.</p>}
+        {assumesBoth&&<p className="pa-qualifier" data-assumes-both="">This assumes both outcomes can happen together. If only one is possible, the rules conflict.</p>}
+        {more>0&&<p className="pa-qualifier">{more} more {more===1?"conflict":"conflicts"} verified. Open the reasoning to see them.</p>}
+      </div>
+      <p className="reader-limit"><Icon name="info" size={16}/><span>
+        {automatic?.partial||skipped>0?"Partial reading. Other sections could change the answer.":"This answer covers the rules checked."}
+        {skipped>0&&" "+skipped+(skipped===1?" page was":" pages were")+" excluded or unreadable."}
+        {uncertainOrder&&" The PDF layout may affect reading order."}
+        {edited&&" Quotes reflect your edits to the document."}
+      </span></p>
+      <button className="primary" onClick={reader.askAnother}>Ask another question<Icon name="arrow"/></button>
+    </div>
+    <SourcePassages model={model} pages={pages} cited={cited} name={reader.name} note={note}/>
+    <div className="reader-details">
+      <details className="reader-logic">
+        <summary><Icon name="steps"/>How Asterisk reached this answer</summary>
+        <div className="pa-stack">{details}{reasoning}{reader.review}</div>
+      </details>
+      {reader.changeFacts}
+      <Technical receipt={receipt} model={model}/>
+    </div>
+  </div>;
 }

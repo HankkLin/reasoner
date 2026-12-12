@@ -6,6 +6,10 @@ declare const __REVISION__: string;
 export const revision = __REVISION__;
 
 const glyphs = {
+  info: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 11v5M12 7.5v.4",
+  steps: "M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1",
+  sliders: "M4 7h4m4 0h8M4 17h8m4 0h4M8 5h4v4H8zM12 15h4v4h-4z",
+  code: "M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18",
   grid: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
   message: "M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4v-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM7 9h10M7 12h7",
   close: "M5 5l14 14M19 5 5 19",
@@ -60,7 +64,7 @@ function revealKeyboardFocus(dialog:HTMLDialogElement) {
   });
 }
 
-export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+export function Dialog({ title, children, close, back }: { title: string; children: ReactNode; close: () => void; back?: boolean }) {
   const modal = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -76,7 +80,11 @@ export function Dialog({ title, children, close }: { title: string; children: Re
     onKeyDown={event=>{if(event.key==="Tab") revealKeyboardFocus(event.currentTarget)}}
     onClick={event=>{if(event.target===modal.current) close()}}>
     <div className="modal-body">
-      <header><h2 id={id}>{title}</h2><button aria-label="Close" className="icon" onClick={close}><Icon name="close" /></button></header>
+      <header>
+        {back&&<button className="reader-back" onClick={close}><Icon name="arrow"/>Back</button>}
+        <h2 id={id}>{title}</h2>
+        {!back&&<button aria-label="Close" className="icon" onClick={close}><Icon name="close" /></button>}
+      </header>
       {children}
     </div>
   </dialog>;

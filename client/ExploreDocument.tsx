@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {setQuantity,type Clause,type PolicyModel} from "../server/shared/policy.ts";
-import {Dialog,Icon} from "./Controls.tsx";
+import {Dialog,DialogTrigger,Icon} from "./Controls.tsx";
 
 type Pages={page:number;text:string}[];
 function Passage({text,quote}:{text:string;quote:string}){
@@ -19,9 +19,9 @@ export function SourceLink({pages,rule}:{pages?:Pages;rule:Pick<Clause,"page"|"q
   const text=pages?.find(p=>p.page===rule.page)?.text;
   if(!text?.includes(rule.quote))return null;
   return <>
-    <button className="pa-see" onClick={()=>toggle(true)} aria-haspopup="dialog"
-      aria-label={"View in document · Page "+rule.page}>View in document <Icon name="arrow" size={15}/></button>
-    {show&&<Dialog title={"Page "+rule.page+" · Source text"} close={()=>toggle(false)}>
+    <DialogTrigger className="pa-see" onClick={()=>toggle(true)}
+      aria-label={"View in document · Page "+rule.page}>View in document <Icon name="arrow" size={15}/></DialogTrigger>
+    {show&&<Dialog back title={"Page "+rule.page+" · Source text"} close={()=>toggle(false)}>
       <p>The highlighted words support this step. Surrounding text is included for context.</p>
       <Passage text={text} quote={rule.quote}/>
     </Dialog>}
@@ -36,7 +36,7 @@ export function ChangeFacts({model,original,busy,apply}:{model:PolicyModel;origi
   const ordered=(ids:number[])=>[...ids].sort((a,b)=>Math.abs(a)-Math.abs(b));
   const unchanged=ordered(given).join()===ordered(model.given).join()&&JSON.stringify(draft.measures)===JSON.stringify(model.measures);
   return <details className="pa-panel pa-hypothesis">
-    <summary>What if? <span>Try a different situation</span></summary>
+    <summary><Icon name="sliders"/>What if? <span>Change a condition</span></summary>
     <p>Change a condition and check the same rules again. Your original answer stays available. This runs locally at no extra cost.</p>
     {draft.measures?.map((m,i)=><label key={m.label}>{m.label}
       <input type="number" inputMode="numeric" min={0} max={1000000000} step={1} placeholder="Unspecified"
