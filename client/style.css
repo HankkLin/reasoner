@@ -83,7 +83,7 @@ textarea { display: block; resize: vertical; }
 @media (max-width: 950px) {
   .gallery { grid-template-columns: 1fr 1fr; }
   .wrap { width: 92%; }
-  .connection { position: absolute; clip-path: inset(50%); }
+  .connection { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 }
 @media (max-width: 700px) {
   .masthead .wrap { min-height: 66px; }

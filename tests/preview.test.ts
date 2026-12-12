@@ -133,3 +133,24 @@ test("offline checks time out and a late response from a closed panel cannot ena
     await see(dialog).toContainText("Lean check ready");
   }finally{hold.resolve();await browser.close();await pair.stop()}
 });
+
+test("a pending connection keeps its accessible name and fits narrow phones before and after health returns",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve});
+  try{
+    const page=await browser.newPage({viewport:{width:320,height:568}});
+    await page.route("**/api/health",async route=>{await held;await route.continue()});
+    await page.goto(pair.url+"/#practice-05");
+    const version=page.locator("button[data-version]");
+    await see(version).toHaveAccessibleName(/Preview version Connecting/);
+    const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    expect.soft(await fits()).toBe(0);
+    release();
+    await see(version).toHaveAccessibleName(/Preview version Connected/);
+    expect(await fits()).toBe(0);
+    const draft=page.getByLabel("Proposed rule");
+    await see(draft).toHaveValue(/Will Studio stay when "Gold Plus" expires\?/);
+    expect(await draft.evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+  }finally{release();await browser.close();await pair.stop()}
+});
