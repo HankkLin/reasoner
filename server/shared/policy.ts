@@ -29,6 +29,12 @@ const field=z.strictObject({label,options:z.array(z.strictObject({
   id:z.number().int().positive().max(limits.symbols),value:whole
 })).min(2).max(4)});
 export type Fields=z.infer<typeof field>["options"][];
+const range=z.strictObject({label,cuts:z.array(z.strictObject({
+  id:z.number().int().positive().max(limits.symbols),bound:whole.positive(),strict:z.boolean()
+})).min(2).max(5)});
+export type Ranges=z.infer<typeof range>["cuts"][];
+export const thresholds=(p:{ranges?:z.infer<typeof range>[]}):Ranges|undefined=>p.ranges?.map(r=>r.cuts);
+export const edge=(cut:{bound:number;strict:boolean})=>2*cut.bound+Number(cut.strict);
 const role=index.refine(n=>n>=0);
 const action=z.strictObject({required:role,occurs:role,allowed:role});
 export type Action=z.infer<typeof action>;
@@ -55,6 +61,7 @@ export const policyModel = z.strictObject({
   ask:index,
   measures:z.array(measure).min(1).max(4).optional(),
   fields:z.array(field).min(1).max(3).optional(),
+  ranges:z.array(range).min(1).max(3).optional(),
   actions:z.array(action).min(1).max(4).optional(),
   unresolved:z.array(z.string().trim().min(1).max(400)).max(30)
 }).superRefine((value,ctx)=>{
@@ -68,6 +75,15 @@ export const policyModel = z.strictObject({
   if(value.ask && value.given.some(n=>Math.abs(n)===Math.abs(value.ask)))
     issue("Remove the answer from the starting assumptions.");
   const seen=new Set<number>();
+  for(const {cuts} of value.ranges??[]){
+    const external=cuts[0].id<=value.facts.length;
+    for(const [i,c] of cuts.entries()){
+      if((c.id<=value.facts.length)!==external||c.id>names.length||seen.has(c.id))issue("Use distinct thresholds for one quantity.");
+      seen.add(c.id);
+      if(i&&(edge(c)<=edge(cuts[i-1])||!value.rules.some(r=>r.kind==="scope"&&r.when.length===1&&
+        r.when[0]===c.id&&r.then===cuts[i-1].id)))issue("The order of the thresholds is missing.");
+    }
+  }
   for(const action of value.actions??[]){
     const order=actionOrder(action);
     if(order.length<2)issue("Link at least two distinct meanings of the action.");

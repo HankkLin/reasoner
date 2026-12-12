@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {z} from "zod";
 import {digest} from "./proof.ts";
 import {certify} from "./certify.ts";
-import {arithmetic,assignments,checkerInput,policyModel,type CheckerInput,type PolicyModel} from "./shared/policy.ts";
+import {arithmetic,assignments,checkerInput,policyModel,thresholds,type CheckerInput,type PolicyModel} from "./shared/policy.ts";
 import {logicSource, matchesReport,report,theorems,type Receipt} from "./shared/evidence.ts";
 
 export const reasonBinary=process.platform==="win32"?"reason.exe":"reason";
@@ -48,7 +48,7 @@ export async function checkPolicy(model:PolicyModel,dir:string,timeout=2000):Pro
     const build=await inspectBuild(dir);
     const [answer]=await execute(build.file,[input],timeout);
     return {answer,source:logicSource,modelId:digest(JSON.stringify(policyModel.parse(model))),input,logic:build.logic,
-      numeric:arithmetic(model),fields:assignments(model),actions:model.actions};
+      numeric:arithmetic(model),fields:assignments(model),actions:model.actions,ranges:thresholds(model)};
   }catch{return null;}
 }
 

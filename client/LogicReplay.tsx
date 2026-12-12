@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import type { PolicyModel, Clause } from "../server/shared/policy.ts";
-import { statement, literalName } from "../server/shared/policy.ts";
+import { statement, literalName, edge } from "../server/shared/policy.ts";
 import { holds, allows, type Receipt, type Report } from "../server/shared/evidence.ts";
 import { application, leanFile } from "../server/shared/leanFile.ts";
 import { Icon, Mark } from "./Controls.tsx";
@@ -122,7 +122,7 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
         <strong>Rules {left} and {right} · {forward&&backward?"Equivalent here":forward||backward?"One is stricter":"Different requirements"}</strong>
         <p>{forward&&backward?"Each rule implies the other under the checked conditions.":
           forward||backward?"Meeting rule "+stronger+" also satisfies rule "+weaker+". The reverse can fail.":
-          "Both can be followed together. Either one on its own leaves something the other requires."}</p>
+          "The two rules can be followed together. In this reading, neither rule alone implies the other."}</p>
         <ol>{[a,b].map((r,i)=><li key={i}><ClauseText model={model} r={r}/></li>)}</ol>
       </div>;
     })}
@@ -210,6 +210,15 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
         {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
           a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
     </div>
+    {model.ranges?.map(({label,cuts},i)=><div className="pa-panel" key={"range"+i} data-thresholds="">
+      <h2>{label}</h2>
+      <p>{conflict?"These thresholds apply to the same quantity.":"The thresholds differ. The same value can meet one threshold and miss another."}</p>
+      {cuts.slice(1).map((c,j)=><div key={j} className="pa-difference">
+        <strong>{edge(cuts[j])/2} meets “{cuts[j].strict?"above":"at least"} {cuts[j].bound}” and doesn’t meet “{c.strict?"above":"at least"} {c.bound}”</strong>
+        <p>Every value {c.strict?"above":"at least"} {c.bound} also meets the lower threshold.</p>
+      </div>)}
+      <p className="caption">These examples compare the numerical cutoffs. The cited rules show when each applies.</p>
+    </div>)}
     {automatic&&<>
       {automatic.partial&&<p className="pa-warning">Partial reading · This long document was checked in selected sections. Other sections could change the answer.</p>}
       <section className="pa-panel pa-citations">

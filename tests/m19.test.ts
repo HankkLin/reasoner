@@ -32,6 +32,11 @@ test("one explicit, text-only translation with no tools or model-supplied verdic
     expect(forwarded.question).toBe(selected.question);
     expect(Object.values(forwarded.pages[0].lines)).toEqual(["A pass is required to enter.","Visitors without a pass must stay outside."]);
     expect(payload.text.format.schema.properties.verdict).toBeUndefined();
+    for(const kind of ["facts","outcomes","measures","fields","ranges"]){
+      const pattern=new RegExp(payload.text.format.schema.properties[kind].items.properties.label.pattern);
+      expect(pattern.test("x".repeat(92)),kind).toBe(true);
+      expect(pattern.test("x".repeat(93)),kind).toBe(false);
+    }
     const cuts=payload.text.format.schema.properties.measures.items.properties.cuts.items;
     const activity=payload.text.format.schema.properties.actions.items;
     expect(activity.required).toEqual(["required","occurs","allowed"]);

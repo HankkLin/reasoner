@@ -1,4 +1,4 @@
-import type {CheckerInput} from "./policy.ts";
+import {edge,type CheckerInput} from "./policy.ts";
 import {allows,holds,type Receipt} from "./evidence.ts";
 
 type Rule=CheckerInput["rules"][number];
@@ -125,7 +125,7 @@ function otherConflicts(p:CheckerInput,a:Receipt["answer"]){
 
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
-export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Receipt,"input"|"answer"|"numeric"|"fields"|"actions">){
+export function certificate({input:p,answer:a,numeric,fields,actions,ranges}:Pick<Receipt,"input"|"answer"|"numeric"|"fields"|"actions"|"ranges">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
   const triggers:Trigger[]=[];
@@ -258,12 +258,14 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
         universal("rule"+x.id+"Implies"+y.id,"Satisfying rule "+x.id+" also satisfies rule "+y.id,conditions,rules,y.then);
         return true;
       };
-      for(const [i,x] of primary.entries()){
-        for(const y of primary.slice(i+1)){
-          if(comparisons.length>=2)break;
-          if(x.then===y.then?signature(x)===signature(y):!x.when.length||signature(x)!==signature(y))continue;
-          comparisons.push({left:x.id,right:y.id,forward:compare(x,y),backward:compare(y,x)});
-        }
+      const candidates=primary.flatMap((x,i)=>primary.slice(i+1).flatMap(y=>{
+        const linked=ranges?.some(cuts=>[x.then,y.then].every(n=>cuts.some(c=>c.id===Math.abs(n))));
+        const same=signature(x)===signature(y);
+        if(x.then===y.then?same:!same||!x.when.length&&!linked)return [];
+        return [{x,y,priority:linked?0:x.then===y.then?1:2}];
+      }));
+      for(const {x,y} of candidates.sort((a,b)=>a.priority-b.priority).slice(0,2)){
+        comparisons.push({left:x.id,right:y.id,forward:compare(x,y),backward:compare(y,x)});
       }
       break;
     }
@@ -341,6 +343,59 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
       add(label,title+" throughout the range for "+band.join(", "),
         [...signature,"    : "+goal+" := by","  exact "+specialized+" "+values.join(" ")],
         p.rules,target.values,target.goal);
+    }
+  }
+  if(ranges?.length){
+    // Represent any nonnegative rational value as units/subdivisions.
+    // Comparing the integer products preserves strict endpoints and does
+    // not assume that a day or percentage can only be a whole number.
+    const symbols=new Map<number,string>(),links=new Set<string>();
+    const names:string[]=[],positive:string[]=[];
+    for(const [j,cuts] of ranges.entries()){
+      const id=j+1;
+      names.push("units"+id,"subdivisions"+id);
+      positive.push("    (positive"+id+" : 0 < subdivisions"+id+")");
+      const term=(c:typeof cuts[number],s="")=>quote(c.bound+" * subdivisions"+s+(c.strict?" < ":" ≤ ")+"units"+s);
+      for(const [i,c] of cuts.entries()){
+        symbols.set(c.id,term(c,String(id)));
+        if(!i)continue;
+        const lower=cuts[i-1],tag=id+"_"+i;
+        links.add(c.id+"/"+lower.id);
+        add("orderedThreshold"+tag,"The higher threshold entails the lower one",[
+          " (units subdivisions : Nat) (positive : 0 < subdivisions)",
+          "    (higher : "+term(c)+") : "+term(lower)+" := by omega"],[],[c.id],lower.id);
+        add("separatingValue"+tag,"A value of "+edge(lower)/2+" distinguishes the two thresholds",[
+          " : ∃ units subdivisions : Nat, 0 < subdivisions ∧ "+term(lower)+" ∧ ¬ "+term(c)+" := by",
+          "  exact ⟨"+edge(lower)+", 2, by decide⟩"],[]);
+      }
+      // Every Boolean choice allowed by the ordering must represent
+      // a realizable quantity. Supply an exact rational for each interval.
+      const realized=cuts.map(c=>literal(c.id)+" ↔ "+term(c));
+      const choose=[...cuts].reverse().flatMap(c=>[
+        "  by_cases hit"+c.id+" : "+literal(c.id),
+        "  · exact ⟨"+edge(c)+", 2, by simp_all⟩"
+      ]);
+      add("allIntervals"+id,"Every allowed threshold combination has an actual value",[
+        args(cuts.map(c=>c.id)),...cuts.slice(1).map((c,i)=>
+          "    (ordered"+i+" : "+literal(c.id)+" → "+literal(cuts[i].id)+")"),
+        "    : ∃ units subdivisions : Nat, 0 < subdivisions ∧ "+conjunction(realized)+" := by",
+        ...choose,"  exact ⟨0, 2, by simp_all⟩"],[]);
+    }
+    const target=statements.find(s=>s.name==="incompatibleDuties");
+    if(target){
+      const symbol=(n:number)=>(n<0?"¬ ":"")+(symbols.get(Math.abs(n))??literal(Math.abs(n)));
+      const signature=[" ("+names.join(" ")+" : Nat)"+args(all.filter(n=>!symbols.has(n))),...positive];
+      const values=all.map(symbol);
+      for(const [i,n] of target.values.entries()){
+        signature.push("    (start"+i+" : "+symbol(n)+")");values.push("start"+i);
+      }
+      for(const id of target.rules){
+        const r=p.rules[id-1];
+        if(r.scope&&r.when.length===1&&links.has(r.when[0]+"/"+r.then))values.push("(by intro h; omega)");
+        else{signature.push("    (rule"+id+" : "+[...r.when,r.then].map(symbol).join(" → ")+")");values.push("rule"+id);}
+      }
+      add("noCommonAmount","No amount satisfies the conflicting duties in this case",
+        [...signature,"    : False := by","  exact incompatibleDuties "+values.join(" ")],core,target.values);
     }
   }
   if(fields?.length){

@@ -82,6 +82,47 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("numeric requirements can differ in strictness or be incompatible, including at a common endpoint",async()=>{
+  const pair=await testPreview();
+  try{
+    const run=async(mode:"notice"|"limit"|"mixed")=>{
+      const notice=mode==="notice",input=mode==="mixed";
+      const text=notice?["Request at least four days ahead.","Request at least two days ahead."]:
+        input?["Above 15 percent, notify.","Above 10 percent, notify."]:["Availability must be above 98 percent.","Availability must be below 98 percent."];
+      const terms=[{id:"high",label:"Higher threshold met"},{id:"low",label:"Lower threshold met"}];
+      const draft={facts:input?terms:[],outcomes:input?[{id:"notify",label:"Notify"}]:terms,
+        rules:[{kind:"rule",when:input?["high"]:[],then:input?"notify":"high",page:1,quote:text[0]},
+          {kind:"rule",when:input?["low"]:[],then:input?"notify":notice?"low":"!low",page:1,quote:text[1]}],
+        ranges:[{label:"Duration or percentage",cuts:[
+          {id:"high",bound:notice?4:input?15:98,strict:!notice},{id:"low",bound:notice?2:input?10:98,strict:input}]}],
+        given:[],ask:"",assumptions:[],unresolved:[]};
+      const selection={pages:[{page:1,text:text.join(" ")}],question:""};
+      if(mode==="limit"){
+        draft.ranges[0].cuts[1].bound=99;
+        expect(()=>readProposal(selection,draft)).toThrow();
+        draft.ranges[0].cuts[1].bound=98;
+      }
+      const model=readProposal(selection,draft).model;
+      const result=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(result?.proof?.names).toContain("orderedThreshold1_1");
+      expect(result?.proof?.names).toContain("allIntervals1");
+      expect(result?.proof?.names).toContain("separatingValue1_1");
+      expect(await matchesReceipt(model,result!)).toBe(true);
+      expect(await matchesReceipt(model,{...result!,ranges:[]})).toBe(false);
+      expect(leanFile(result!)).toContain("subdivisions");
+      return result!;
+    };
+    const notice=await run("notice");
+    expect(notice.answer.verdict).toBe("clear");
+    expect(certificate(notice).comparisons).toContainEqual({left:1,right:2,forward:true,backward:false});
+    const limit=await run("limit");
+    expect(limit.answer.verdict).toBe("conflict");
+    expect(limit.proof?.names).toContain("noCommonAmount");
+    const triggers=await run("mixed");
+    expect(certificate(triggers).comparisons).toContainEqual({left:1,right:2,forward:false,backward:true});
+  }finally{await pair.stop();}
+},35000);
+
 test("total witnesses and self-referential implications compile without class-search failures",async()=>{
   const pair=await testPreview();
   try{

@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {limits,policyModel,whole,actionOrder,type PolicyModel,type Clause} from "./policy.ts";
+import {limits,policyModel,whole,edge,actionOrder,type PolicyModel,type Clause} from "./policy.ts";
 
 export const payloadLimit=8*1024*1024;
 const literalName=z.string().regex(/^!?[A-Za-z][A-Za-z0-9_]{0,39}$/);
@@ -21,6 +21,8 @@ export const proposalSchema=z.strictObject({
     cuts:z.array(z.strictObject({id:z.string(),minimum:whole.positive()})).min(1).max(8)})).max(4).optional(),
   fields:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),
     options:z.array(z.strictObject({id:z.string(),value:whole})).min(2).max(4)})).max(3).optional(),
+  ranges:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),
+    cuts:z.array(z.strictObject({id:z.string(),bound:whole.positive(),strict:z.boolean()})).min(2).max(5)})).max(3).optional(),
   actions:z.array(z.strictObject({required:z.string(),occurs:z.string(),allowed:z.string()})).max(4).optional(),
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
@@ -38,6 +40,26 @@ export function quoteIn(text:string,quote:string) {
   // punctuation to occur contiguously and restore the original spacing.
   const pattern=quote.trim().split(/\s+/).map(s=>s.replace(/[.*+?^{}$()|[\]\\]/g,"\\$&")).join("\\s+");
   return new RegExp(pattern,"u").exec(text)?.[0];
+}
+
+// Recognize a spelled-out number only to check a claimed source value.
+// The reader still supplies the quantity, direction, units and time.
+function spellsNumber(text:string,n:number){
+  if(n<1||n>99)return false;
+  const units="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+  const tens="zero ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+  const words=text.toLowerCase().match(/[a-z]+/g)??[];
+  for(let i=0;i<words.length;i++){
+    let value=units.indexOf(words[i]);
+    const t=tens.indexOf(words[i]);
+    if(t>=2){
+      value=t*10;
+      const last=units.indexOf(words[i+1]);
+      if(last>0&&last<=9){value+=last;i++;}
+    }
+    if(value===n&&!["hundred","thousand","million"].includes(words[i+1]))return true;
+  }
+  return false;
 }
 
 export function readProposal(input:Selection,value:unknown) {
@@ -98,6 +120,16 @@ export function readProposal(input:Selection,value:unknown) {
     }
     return {label,options:list};
   });
+  const ranges=p.ranges?.map(({label,cuts})=>{
+    const ordered=cuts.map(c=>({...c,id:number(c.id)})).sort((a,b)=>edge(a)-edge(b));
+    for(const [i,c] of ordered.entries()){
+      const ref=rules.find(r=>r.kind==="rule"&&(c.id<=p.facts.length?r.when.some(n=>Math.abs(n)===c.id):Math.abs(r.then)===c.id)&&
+        (numbersIn(r.quote).has(c.bound)||spellsNumber(r.quote,c.bound)));
+      if(!ref)throw Error("A numeric limit is missing from the source.");
+      if(i)rules.push({kind:"scope",when:[c.id],then:ordered[i-1].id,quote:ref.quote,page:ref.page});
+    }
+    return {label,cuts:ordered};
+  });
   const actions=p.actions?.map(a=>{
     const id=(name:string)=>name?number(name):0;
     const action={required:id(a.required),occurs:id(a.occurs),allowed:id(a.allowed)};
@@ -113,7 +145,8 @@ export function readProposal(input:Selection,value:unknown) {
   });
   const model:PolicyModel=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
     given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,
-    ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{}),...(actions?.length?{actions}:{})});
+    ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{}),...(ranges?.length?{ranges}:{}),
+    ...(actions?.length?{actions}:{})});
   const uncited=input.pages.filter(page=>!rules.some(r=>page.page===r.page)).map(p=>p.page);
   return {model,assumptions:p.assumptions,uncited,task:p.task??(model.ask?"decision" as const:"scan" as const)};
 }
