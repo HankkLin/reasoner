@@ -73,10 +73,10 @@ export function snapshot(id:string) {
   return {copy,work,opts};
 }
 
-export async function reproduce(id:string,original:string,target:"m14"|"m15") {
+export async function reproduce(id:string,original:string,target:"m14"|"m15"|"m24") {
   if (cleanRevision()!==id) throw Error("Candidate changed while testing");
   const {copy,work,opts}=snapshot(id);
-  execFileSync(process.execPath,["scripts/gates.ts",id,target],opts);
+  execFileSync(process.execPath,["scripts/gates.ts",id,target],{...opts,timeout:1_500_000});
   const other=release(join(copy,".preview","snapshot"),id);
   const files=fingerprints(original);
   const sha256=checkIdentical(files,fingerprints(other));

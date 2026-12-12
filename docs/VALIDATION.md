@@ -31,13 +31,13 @@ Target at least 95% automatic completion and 90% correct among independently sco
 
 ### M24 · Release
 
-Run the cumulative checks on the exact candidate and record the corresponding live results separately. Confirm the local link, revision match, rollback and existing M15 preview. If a required check is missing or a known false conclusion remains, label the build as a development preview and leave main and the stable preview unchanged.
+Run `npm run verify -- --through m24` on a clean committed candidate. Repeat the cumulative checks on a Git archive with an offline install and compare both builds. Record live results separately. Check that topic titles describe the final interpretation, the associated evidence and downloaded proof change together, invalid secondary evidence invalidates the report, and cancellation cannot bring back an old answer. Test one step at a time on Chrome, Edge, Firefox and WebKit. Confirm the local link, revision match, rollback and existing M15 preview. If a required check is missing or a known false conclusion remains, label the build as a development preview and leave main and the stable preview unchanged.
 
 ## Automated scenarios
 
 ### Continuous acceptance checks
 
-M1 must add a single documented command, `npm run verify -- --through m01`, extending through `m15`. It must run all required checks up to the requested milestone, fail on missing suites, unexpected skips or failures, and report individual outcomes. Reject unknown targets. Test that a deliberately failing assertion causes a nonzero exit, then restore it. Use isolated local test ports and synthetic accounts. Keep screenshots, traces and raw logs private. Never reset the user's preview to run tests.
+M1 must add a single documented command, `npm run verify -- --through m01`, extending through `m24`. It must run all required checks up to the requested milestone, fail on missing suites, unexpected skips or failures, and report individual outcomes. Reject unknown targets. Test that a deliberately failing assertion causes a nonzero exit, then restore it. Use isolated local test ports and synthetic accounts. Keep screenshots, traces and raw logs private. Never reset the user's preview to run tests.
 
 Chrome is the default. To run the same browser tests in another browser, set `BROWSER_CHANNEL` to `msedge`, `firefox` or `webkit` in the test process. Use the Playwright binaries from the isolated project environment for Firefox and WebKit. M1 reports the engine and version and checks the requested engine. Use a separate run per channel. For example, in the project’s PowerShell environment, run `$env:BROWSER_CHANNEL="firefox"` followed by `npm test -- --silent=false tests/m01.test.ts tests/dialogs.test.ts`. Use `Remove-Item Env:BROWSER_CHANNEL` to return to the default. A Windows WebKit run measures the Playwright build on Windows and does not establish Safari device support.
 

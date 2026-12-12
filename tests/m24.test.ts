@@ -1,0 +1,136 @@
+import {test,expect} from "vitest";
+import {expect as see} from "@playwright/test";
+import {execFileSync} from "node:child_process";
+import {join} from "node:path";
+import {requiredSuites} from "../scripts/gates.ts";
+import {testPreview,openBrowser} from "./support.ts";
+import {layout,scan} from "./accessibility.ts";
+import {checkPolicy} from "../server/reason.ts";
+import {certify} from "../server/certify.ts";
+import {type PolicyModel} from "../server/shared/policy.ts";
+import {type DocumentAnswer} from "../server/shared/documentAnswer.ts";
+
+test("M24 verification includes both the old and document workflow checks",()=>{
+  expect(requiredSuites("m24")).toEqual(expect.arrayContaining(["tests/m01.test.ts","tests/m15.test.ts",
+    "tests/m19.test.ts","tests/m22.test.ts","tests/m23.test.ts","tests/m24.test.ts"]));
+  expect(()=>requiredSuites("m25")).toThrow("Unknown milestone");
+});
+
+// UI integrity checks use real proofs for controlled inputs. Live model
+// behavior is measured separately on previously withheld public cases.
+test("topic switching, proof downloads, source context and cached rescans stay aligned",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const clauses=["Staff must display a badge when on duty.","Staff must hide a badge when undercover.","Visitors must sign the register."];
+    const text=clauses.join("\n\n");
+    const clause=(when:number[],then:number,i:number)=>({kind:"rule" as const,when,then,page:1,quote:clauses[i]});
+    const models:PolicyModel[]=[
+      {facts:["Staff member on duty","Undercover assignment"],outcomes:["Badge displayed"],
+        rules:[clause([1],3,0),clause([2],-3,1)],ask:0,given:[],unresolved:[]},
+      {facts:["Visitor"],outcomes:["Register signed"],rules:[clause([1],2,2)],ask:0,given:[],unresolved:[]}
+    ];
+    const docs:DocumentAnswer[]=[];
+    for(const [i,model] of models.entries()){
+      const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(receipt?.proof).toBeDefined();
+      docs.push({task:"scan",topic:i?"Visitor register":"Identification badges",model,receipt:receipt!,
+        explanation:{text:i?"Visitors sign the register.":"Staff on duty undercover cannot both display and hide the badge.",sources:i?[1]:[1,2]},
+        partial:true,usage:[],assumptions:[i?"One visitor.":"One badge."],uncited:[]});
+    }
+    const p=await browser.newPage({viewport:{width:360,height:760}});
+    p.setDefaultTimeout(5000);
+    let posts=0,forge=false;
+    const errors:string[]=[];
+    p.on("pageerror",e=>errors.push(String(e)));
+    await p.route("**/api/analyze-document",async route=>{
+      posts++;
+      const extra=structuredClone(docs[1]);
+      if(forge)extra.receipt.proof!.sha256="0".repeat(64);
+      await route.fulfill({json:{...docs[0],others:[extra]}});
+    });
+    await p.goto(pair.url+"/#analyze");
+    const button=(name:string)=>p.getByRole("button",{name,exact:true});
+    await p.getByLabel("Open policy file").setInputFiles({name:"rules.txt",mimeType:"text/plain",buffer:Buffer.from(text)});
+    await button("Analyze").click();
+    const verdict=p.locator("[data-logic-verdict]"),topics=p.getByRole("group",{name:"Checked topics"}).getByRole("button");
+    await see(verdict).toHaveText("Conflict");
+    await see(topics.first()).toHaveAttribute("aria-pressed","true");
+    await see(p.getByText(/Partial reading/)).toBeVisible();
+    await see(p.locator("[data-combination=conflict]")).toContainText("Undercover assignment");
+    await scan(p,"narrow screen conflict");await layout(p,"narrow screen conflict");
+    await topics.last().focus();await p.keyboard.press("Enter");
+    await see(verdict).toHaveText("No conflict in the rules checked");
+    await see(p.locator(".pa-citations blockquote")).toContainText(clauses[2]);
+    await p.getByText("Scope and assumptions",{exact:true}).click();
+    await see(p.locator(".pa-citations")).toContainText("One visitor.");
+    await p.locator(".pa-citations").getByRole("button",{name:/View in document/}).first().click();
+    await see(p.getByRole("dialog").locator("mark")).toHaveText(clauses[2]);
+    await p.keyboard.press("Escape");
+    const code=p.locator(".pa-technical");
+    await see(code).not.toHaveAttribute("open","");
+    await code.locator("summary").click();
+    await see(code).toContainText("Technical details");
+    const download=p.waitForEvent("download");
+    await button("Download Lean file").click();
+    const file=join(pair.data,"second.lean");
+    await (await download).saveAs(file);
+    const report=execFileSync("lean",[file],{timeout:30000,encoding:"utf8",windowsHide:true});
+    expect(report).toContain("DocumentProof.allCasesCovered");
+    expect(report).not.toContain("DocumentProof.incompatibleDuties");
+    await scan(p,"expanded proof");await layout(p,"expanded proof");
+    await button("Back to document").click();
+    await button("Analyze").click();
+    await see(verdict).toHaveText("Conflict");
+    expect(posts).toBe(1);
+    await button("Back to document").click();
+    forge=true;
+    await button("Read again · API charges apply").click();
+    await see(p.getByRole("alert")).toContainText("could not be verified");
+    await see(verdict).toHaveCount(0);
+    expect(posts).toBe(2);expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop();}
+},75000);
+
+test("cancelling pending analysis preserves the source and prevents stale responses and duplicate requests",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  let resume!:()=>void;
+  const pending=new Promise<void>(resolve=>{resume=resolve;});
+  try{
+    const p=await browser.newPage();
+    p.setDefaultTimeout(5000);
+    const requests:unknown[]=[];
+    await p.route("**/api/analyze-document",async route=>{
+      requests.push(route.request().postDataJSON());
+      const first=requests.length===1;
+      if(first)await pending;
+      await route.fulfill({status:422,json:first?{error:"Stale response"}:
+        {error:"No applicable date.",evidence:[{page:1,quote:"Invented sentence."},{page:2,quote:"Other page."}]}}).catch(()=>{});
+    });
+    await p.goto(pair.url+"/#analyze");
+    const text="Members can renew before the expiration date.";
+    const button=(name:string)=>p.getByRole("button",{name,exact:true});
+    const q=p.getByLabel("Your question");
+    await p.getByLabel("Document text").fill(text);
+    await q.fill("Can I renew today?");
+    await q.press("Enter");
+    await see(button("Cancel analysis")).toBeVisible();
+    await see(button("Analyzing…")).toBeDisabled();
+    await q.press("Enter");
+    await see.poll(()=>requests.length).toBe(1);
+    await button("Cancel analysis").click();
+    await see(p.getByLabel("Document text")).toHaveValue(text);
+    await see(q).toHaveValue("Can I renew today?");
+    await q.fill("When can I renew?");
+    await button("Analyze").click();
+    await see(p.getByRole("alert")).toContainText("No applicable date.");
+    resume();
+    await see(p.getByRole("alert")).not.toContainText("Stale response");
+    await see(p.getByRole("alert").locator("blockquote")).toHaveCount(0);
+    await see(p.locator("[data-logic-verdict]")).toHaveCount(0);
+    expect(requests).toHaveLength(2);
+    await scan(p,"incomplete result");await layout(p,"incomplete result");
+    await button("Clear").click();
+    await see(q).toHaveValue("");
+    await see(p.getByRole("alert")).toHaveCount(0);
+  }finally{resume();await browser.close();await pair.stop();}
+},45000);

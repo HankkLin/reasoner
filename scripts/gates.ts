@@ -6,7 +6,7 @@ import { buildRelease } from "./build.ts";
 import { buildPortable } from "./portable.ts";
 
 // Use the same checks and reporting in the checkout and the isolated copy.
-export const latestStage=23;
+export const latestStage=24;
 export function requiredSuites(target:string) {
   if (!/^m\d{2}$/.test(target) || target<"m01" || Number(target.slice(1))>latestStage) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
@@ -30,7 +30,7 @@ export async function runGates(target:string, root:string, id:string) {
   function run(task: string, args: string[]) {
     const result = spawnSync(process.execPath, args, {
       stdio: "inherit", windowsHide:true, env: { ...process.env, CANDIDATE_ROOT: root, CANDIDATE_ID: id },
-      timeout: 600_000
+      timeout: 1_200_000
     });
     if (result.error) throw result.error;
     if (result.status !== 0) throw Error("FAIL " + task);
@@ -61,6 +61,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const id=process.argv[2];
   if (!/^[0-9a-f]{40}$/.test(id)) throw Error("Expected an exact commit");
   const target=process.argv[3];
-  if (target!=="m14" && target!=="m15") throw Error("Expected a release milestone");
+  if (target!=="m14" && target!=="m15" && target!=="m24") throw Error("Expected a release milestone");
   await runGates(target,resolve(".preview","snapshot"),id);
 }

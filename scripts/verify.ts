@@ -10,7 +10,7 @@ if (extra.length || flag !== "--through" || !target) {
 requiredSuites(target);
 
 const run="test-"+randomUUID();
-const release=target==="m14" || target==="m15";
+const release=target==="m14" || target==="m15" || target==="m24";
 const id=release ? cleanRevision() : run;
 const directory=await runGates(target,resolve(".preview","checks",run),id);
 if (release) await reproduce(id,directory,target);
