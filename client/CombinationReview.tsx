@@ -2,11 +2,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Membership } from "../server/membership.ts";
 import type { Combinations } from "../server/combinations.ts";
 import { benefitList, consistentLabels } from "../server/shared/benefits.ts";
+import { NameWarning, reviewNames } from "./NameWarning.tsx";
 import { Icon } from "./Controls.tsx";
 import { completeTable } from "./checkTable.ts";
 import { post } from "./api.ts";
 
 export function CombinationReview({scenario,back,standalone=false}:{scenario:Membership;back:()=>void;standalone?:boolean}) {
+  const [literal,acceptNames]=useState(false);
   const [extras,change]=useState<string[]>([]);
   const [answer,setAnswer]=useState<Combinations>();
   const [busy,setBusy]=useState(false);
@@ -31,17 +33,20 @@ export function CombinationReview({scenario,back,standalone=false}:{scenario:Mem
   const invalid=lists.some(list=>!list);
   const consistent=consistentLabels([...products.flatMap(p=>p.benefits),...lists.flatMap(r=>r??[])]);
   const valid=consistent&&!invalid;
+  const flagged=valid ? reviewNames(lists.flatMap(list=>list??[])) : [];
+  const ready=valid && (!flagged.length || literal);
   const total=2**(products.length+extras.length-1);
 
   function update(next:string[]) {
     change(next);
+    acceptNames(false);
     setAnswer(undefined);
     filter(false);
     setPage(0);
   }
 
   async function check(){
-    if(!valid||busy) return;
+    if(!ready||busy) return;
     setAnswer(undefined);
     setBusy(true);
     filter(false);
@@ -75,9 +80,10 @@ export function CombinationReview({scenario,back,standalone=false}:{scenario:Mem
       </div>)}
       <button disabled={products.length+extras.length>=8} onClick={()=>{added.current=extras.length;update([...extras,""]);}} className="secondary">Add purchase</button> <small>{products.length+extras.length} of 8 purchases</small>
     </fieldset>
+    <NameWarning names={flagged} agreed={literal} disabled={busy} onChange={checked=>{acceptNames(checked);setAnswer(undefined)}}/>
     {!valid && <p role="alert">{invalid?"List 1 to 8 distinct benefits per purchase, separated by commas.":"Use matching capitalization for shared benefits."}</p>}
     <div className="source-tools">
-      <button className="primary" disabled={busy||!valid} onClick={check}>{busy?"Checking…":"Check combinations"}</button>
+      <button className="primary" disabled={busy||!ready} onClick={check}>{busy?"Checking…":"Check combinations"}</button>
       <small>{total} possible sets</small>
     </div>
     {answer && !answer.ok && <p role="alert">{answer.message}</p>}

@@ -3,6 +3,7 @@ import {expect as see} from "@playwright/test";
 import {parseRule} from "../server/language.ts";
 import {analyzeMembership} from "../server/membership.ts";
 import {example as purchase} from "./member-cases.ts";
+import {reviewNames} from "../client/NameWarning.tsx";
 import {startsCondition} from "../client/document.ts";
 import {openBrowser,testPreview} from "./support.ts";
 
@@ -26,6 +27,12 @@ const forms:((extra:string)=>string)[]=[
   extra=>"When Gold expires, remove all Gold benefits "+extra+". Keep lifetime access.",
   extra=>"When Gold expires, remove all Gold benefits. Keep lifetime access "+extra+".",
 ];
+
+test("manual fields call attention to the same qualifiers, including renamed purchases",()=>{
+  const labels=additions.map(extra=>"Course "+extra);
+  expect(reviewNames([...labels,...labels])).toEqual(labels);
+  expect(reviewNames(["C++","Terms and conditions","Course","Office hours","On Demand","Spring 2027","Photo Lab"])).toEqual([]);
+});
 
 test("conditions cannot be treated as part of a written benefit name or the question",async()=>{
   expect(additions.length).toBe(55);
