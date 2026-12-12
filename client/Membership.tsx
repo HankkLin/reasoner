@@ -6,7 +6,7 @@ import { benefitList as benefits, consistentLabels } from "../server/shared/bene
 import { excerptQuestion, sourceNote, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { portable, post } from "./api.ts";
-import { Icon, Mark } from "./Controls.tsx";
+import { DialogTrigger, Icon, Mark } from "./Controls.tsx";
 import { spellingPairs } from "./spelling.ts";
 import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
 import { MissingList, RuleGuide } from "./RuleGuide.tsx";
@@ -190,8 +190,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     {excerpt && !excerpt.withQuestion && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {sourceNote(excerpt)}</span></p>}
     {review ? <Replay {...review} excerpt={excerpt} focus={focus} changes={changes} /> : <section className="workspace confirm">
       <Proposal draft={draft} questionOnly={!!start} excerpt={excerpt}>
-        {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
-          onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
+        {parsed?.supported && <DialogTrigger className="hint" disabled={busy}
+          onClick={()=>showReading(true)}><Mark size={16}/>How this was read</DialogTrigger>}
       </Proposal>
       {reading && parsed?.supported && <Reading parsed={parsed} addedList={excerpt?.addedList} unlisted={unlisted} changes={changes} close={()=>showReading(false)}/>}
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
@@ -199,8 +199,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         <h2>What happens when {start.target} expires?</h2>
         <p role="status">Enter the expiry rule and what Lifetime and {start.target} each unlock.</p>
         <div className="actions">
-          <button className="primary" aria-haspopup="dialog" onClick={()=>addDetails("fields")}>Add missing details<Icon name="arrow"/></button>
-          <button className="secondary" aria-haspopup="dialog" onClick={()=>addDetails("document")}>Use a document</button>
+          <DialogTrigger className="primary" onClick={()=>addDetails("fields")}>Add missing details<Icon name="arrow"/></DialogTrigger>
+          <DialogTrigger className="secondary" onClick={()=>addDetails("document")}>Use a document</DialogTrigger>
         </div>
       </div>}
       {parsed?.needsList && <MissingList draft={draft} purchase={parsed.needsList} message={parsed.issues[0]}
@@ -240,7 +240,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         </div>
         <div>
           <div className="mapping-head"><h2>Benefits by purchase</h2>
-            {!portable && <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>}
+            {!portable && <DialogTrigger className="secondary" onClick={() => showCatalog(true)}>Browse Whop</DialogTrigger>}
           </div>
           {written ? <p className="notice" role="status">{changed
             ? "These benefits differ from your rule. Confirm to use the edited lists."

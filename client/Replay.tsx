@@ -3,7 +3,7 @@ import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Excerpt } from "./document.ts";
 import { matchesRepair } from "./receipts.ts";
 import { post } from "./api.ts";
-import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, Mark } from "./Controls.tsx";
 import { CombinationReview } from "./CombinationReview.tsx";
 import { Comparison } from "./Comparison.tsx";
 import { sameHistory } from "./comparison.ts";
@@ -97,7 +97,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
           {answer && <div data-focus-answer={focusOutcome}>{answer}</div>}
         </div>}
       </div>
-      <button className="hint" aria-haspopup="dialog" disabled={busy} ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
+      <DialogTrigger className="hint" disabled={busy} ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</DialogTrigger>
     </section>
     {error && <p role="alert">{error}</p>}
     <div className="playback">
@@ -111,10 +111,10 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
         select(index + 1);
       }}>Next step<Icon name="next"/></button>
         : <div className="actions">
-          {changed && <button className="secondary compare-toggle" aria-haspopup="dialog" disabled={busy} onClick={()=>setModal("compare")}>Compare rules</button>}
-          {!changed && verdict!=="Conflict" && <button className="secondary" aria-haspopup="dialog" disabled={busy}
-            onClick={()=>setModal("more")}>Try more purchases</button>}
-          {proof && <button className="secondary" aria-haspopup="dialog" disabled={busy} onClick={() => setModal("proof")}>View proof</button>}
+          {changed && <DialogTrigger className="secondary compare-toggle" disabled={busy} onClick={()=>setModal("compare")}>Compare rules</DialogTrigger>}
+          {!changed && verdict!=="Conflict" && <DialogTrigger className="secondary" disabled={busy}
+            onClick={()=>setModal("more")}>Try more purchases</DialogTrigger>}
+          {proof && <DialogTrigger className="secondary" disabled={busy} onClick={() => setModal("proof")}>View proof</DialogTrigger>}
           {(changed || verdict === "Conflict") && <button ref={primary} className="primary" aria-disabled={busy} onClick={changePolicy}>
             {busy ? "Checking…" : changed ? "Undo repair" : "Repair rule"}<Icon name={changed ? "reset" : "arrow"}/>
           </button>}

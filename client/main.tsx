@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { Dialog, Icon, Mark, PreviewVersion, revision } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, Mark, PreviewVersion, revision } from "./Controls.tsx";
 import { portable } from "./api.ts";
 import type { Excerpt } from "./document.ts";
 import { Drafts } from "./Drafts.tsx";
@@ -14,8 +14,8 @@ import "./style.css";
 function FileInfo() {
   const [open, setOpen] = useState(false);
   return <>
-    <button aria-haspopup="dialog" aria-label="Offline copy" data-version={revision}
-      className="version" onClick={() => setOpen(true)}>Offline<span className="optional"> copy</span><Icon name="down" size={15}/></button>
+    <DialogTrigger aria-label="Offline copy" data-version={revision}
+      className="version" onClick={() => setOpen(true)}>Offline<span className="optional"> copy</span><Icon name="down" size={15}/></DialogTrigger>
     {open && <Dialog title="Offline copy" close={() => setOpen(false)}>
       <div className="readiness">
         <p>Build <code>{revision.slice(0,12)}</code> · This file works in your browser.</p>
@@ -52,7 +52,7 @@ function App() {
   }
   const edit = (text: string, excerpt?:Excerpt) => setDrafts(old => ({ ...old, [id]: {text,excerpt} }));
   return <Drafts>
-    <a className="skip" href="#review">Skip to example</a>
+    <a className="skip" href="#review" tabIndex={0}>Skip to example</a>
     <header className="masthead">
       <div className="wrap">
         <div className="brand"><Mark size={29} />Asterisk</div>

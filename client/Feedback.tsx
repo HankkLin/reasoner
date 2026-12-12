@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Dialog, Icon, revision } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, revision } from "./Controls.tsx";
 import { examples, type Scenario } from "./examples.ts";
 
 export function Feedback({ scenario }: { scenario: Scenario | "gallery" }) {
@@ -32,9 +32,9 @@ export function Feedback({ scenario }: { scenario: Scenario | "gallery" }) {
     } catch { if (session.current===saving) setStatus("error"); }
   }
   return <>
-    <button aria-label="Feedback" aria-haspopup="dialog" onClick={() => { setOpen(true); setStatus("idle"); }}>
+    <DialogTrigger aria-label="Feedback" onClick={() => { setOpen(true); setStatus("idle"); }}>
       <Icon name="message"/><span className="optional">Feedback</span>
-    </button>
+    </DialogTrigger>
     {open && <Dialog title="Feedback" close={close}>
       <p>{scenario === "gallery" ? "Examples" : examples[scenario].name} · <code>{revision.slice(0, 7)}</code></p>
       {status === "saved" ? <p role="status">Saved on this device. Thank you.</p> :

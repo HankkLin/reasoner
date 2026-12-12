@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import type { DegreePlan, DegreeResult, Requirement } from "../server/graduation.ts";
-import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { normalizeLabel, validLabel } from "../server/shared/labels.ts";
 import { ScheduleChoices } from "./ScheduleChoices.tsx";
 import { useScenario } from "./useScenario.ts";
@@ -91,8 +91,8 @@ function Schedule({ result, plan, compare }: { result: DegreeResult; plan: Degre
       </li>)}
     </ol>}
     <div className="plan-actions">
-      <button className="hint" aria-haspopup="dialog" onClick={() => setShow(true)}><Mark size={18}/>Why this date</button>
-      {verdict==="Conflict" && <button className="secondary" aria-haspopup="dialog" onClick={compare}>Compare schedules</button>}
+      <DialogTrigger className="hint" onClick={() => setShow(true)}><Mark size={18}/>Why this date</DialogTrigger>
+      {verdict==="Conflict" && <DialogTrigger className="secondary" onClick={compare}>Compare schedules</DialogTrigger>}
     </div>
     {show && <Dialog title="Schedule evidence" close={() => setShow(false)}>
       <p>{result.evidence}</p>
@@ -137,8 +137,8 @@ export function Graduation() {
             {Array.from({length:8},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
           </select></label>
         </div>
-        <div className="strip"><h2>Requirements</h2><button className="secondary" disabled={facts.courses.length >= 8}
-          onClick={() => setEditing(crypto.randomUUID().slice(0,16))}>Add course</button></div>
+        <div className="strip"><h2>Requirements</h2><DialogTrigger className="secondary" disabled={facts.courses.length >= 8}
+          onClick={() => setEditing(crypto.randomUUID().slice(0,16))}>Add course</DialogTrigger></div>
         {facts.courses.map(c => <div className="course-row" key={c.id}>
           <div>
             <label className="tick"><input type="checkbox" aria-label={c.name + " complete"} checked={c.completed}
@@ -148,7 +148,7 @@ export function Graduation() {
               !c.offered.length ? "No offerings" : c.offered.map(term).join(" · ")}</small>
             {!!c.requires.length && !c.completed && <small>After {c.requires.map(id=>facts.courses.find(x=>x.id===id)?.name).join(", ")}</small>}
           </div>
-          <button aria-label={"Edit " + c.name} onClick={()=>setEditing(c.id)}>Edit</button>
+          <DialogTrigger aria-label={"Edit " + c.name} onClick={()=>setEditing(c.id)}>Edit</DialogTrigger>
         </div>)}
         <p className="caption">Check a course to count it as completed. Edit it to change prerequisites or offerings.</p>
       </section>

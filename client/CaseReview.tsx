@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import type { GalleryResult, Illustration } from "../server/gallery.ts";
-import { Dialog, Icon, Mark, Interrupted } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, Mark, Interrupted } from "./Controls.tsx";
 import { examples, ids } from "./examples.ts";
 import { useDraft, type Fields as DraftFields } from "./Drafts.tsx";
 import { useScenario } from "./useScenario.ts";
@@ -102,7 +102,7 @@ function Outcome({result, change}:{result:GalleryResult; change:(input:Illustrat
       <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}
     <div className="actions">
       {repair && <button className="primary" onClick={()=>change(repair.input)}>{repair.label}<Icon name="arrow"/></button>}
-      <button className="hint" onClick={()=>inspect(true)}><Mark size={18}/>See evidence</button>
+      <DialogTrigger className="hint" onClick={()=>inspect(true)}><Mark size={18}/>See evidence</DialogTrigger>
     </div>
     {show && <Dialog title="How this was checked" close={()=>inspect(false)}>
       <p>{result.evidence}</p>

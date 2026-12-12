@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useDraft, useEditedExamples } from "./Drafts.tsx";
 import { Artwork } from "./Artwork.tsx";
-import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { Dialog, DialogTrigger, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { PolicyText } from "./PolicyText.tsx";
 import { excerptQuestion, sourceNote, type Excerpt } from "./document.ts";
@@ -78,15 +78,15 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
       <div>
         <h1>{custom ? excerptQuestion(excerpt ? mapping?.focus ?? excerpt.focus : undefined) : current.title}</h1>
         <p className="lead">{custom ? "Check a plan against a separate lifetime purchase. Confirm which benefits each one unlocks, then replay the expiry." : current.intro}</p>
-        <button className="hint" aria-haspopup="dialog" onClick={() => setShow("why")}><Mark size={18} />Why this matters</button>
+        <DialogTrigger className="hint" onClick={() => setShow("why")}><Mark size={18} />Why this matters</DialogTrigger>
       </div>
       <Artwork id={id} custom={custom} />
     </section>
     <section className="workspace">
       <div className="strip input-tools">
         <label htmlFor="proposed">Proposed rule</label>
-        <button className="guide" aria-haspopup="dialog" onClick={()=>setShow("guide")}>What can I enter?</button>
-        <button className="from-document" aria-haspopup="dialog" onClick={()=>setShow("document")}>Use a document</button>
+        <DialogTrigger className="guide" onClick={()=>setShow("guide")}>What can I enter?</DialogTrigger>
+        <DialogTrigger className="from-document" onClick={()=>setShow("document")}>Use a document</DialogTrigger>
         <button onClick={()=>{backup(undefined);save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
       {excerpt && <p className="selected-rule">{sourceNote(excerpt)}</p>}

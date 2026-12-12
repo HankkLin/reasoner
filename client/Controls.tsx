@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { matchesReadiness } from "./receipts.ts";
 import { proofSource } from "../server/shared/entitlements.ts";
 
@@ -30,6 +30,36 @@ export function Mark({ size = 22 }: { size?: number }) {
   </svg>;
 }
 
+// WebKit doesn't focus buttons on pointer activation. Make the opener
+// explicit so Escape and Close can hand keyboard navigation back to it.
+export function DialogTrigger({onClick,...props}:ComponentProps<"button">) {
+  return <button {...props} aria-haspopup="dialog" onClick={event=>{
+    event.currentTarget.focus({preventScroll:true});
+    onClick?.(event);
+  }}/>;
+}
+
+// WebKit may move the focus ring before scrolling a nested list. Keep the
+// whole field visible within the list and below the sticky dialog heading.
+function revealKeyboardFocus(dialog:HTMLDialogElement) {
+  requestAnimationFrame(()=>{
+    const field=document.activeElement;
+    if(!dialog.open || !(field instanceof HTMLElement) || !dialog.contains(field) || field.closest("header")) return;
+    const reveal=(parent:HTMLElement,header?:HTMLElement|null)=>{
+      const view=parent.getBoundingClientRect();
+      const box=field.getBoundingClientRect();
+      const top=Math.max(view.top,header?.getBoundingClientRect().bottom??view.top)+8;
+      if(box.top<top) parent.scrollTop+=box.top-top;
+      else if(box.bottom>view.bottom-8) parent.scrollTop+=box.bottom-view.bottom+8;
+    };
+    for(let parent=field.parentElement;parent && parent!==dialog;parent=parent.parentElement) {
+      if(parent.scrollHeight>parent.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(parent).overflowY))
+        reveal(parent);
+    }
+    reveal(dialog,dialog.querySelector("header"));
+  });
+}
+
 export function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
   const modal = useRef<HTMLDialogElement>(null);
   const id = useId();
@@ -42,9 +72,9 @@ export function Dialog({ title, children, close }: { title: string; children: Re
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
-  return <dialog ref={modal} aria-labelledby={id} onCancel={close} onClick={event => {
-    if (event.target === modal.current) close();
-  }}>
+  return <dialog ref={modal} aria-labelledby={id} onCancel={close}
+    onKeyDown={event=>{if(event.key==="Tab") revealKeyboardFocus(event.currentTarget)}}
+    onClick={event=>{if(event.target===modal.current) close()}}>
     <div className="modal-body">
       <header><h2 id={id}>{title}</h2><button aria-label="Close" className="icon" onClick={close}><Icon name="close" /></button></header>
       {children}
@@ -109,12 +139,12 @@ export function PreviewVersion() {
   const current = report?.current;
   const canSwitch = current && current !== revision;
   return <>
-    <button data-version={revision} aria-haspopup="dialog" title="Preview version" onClick={inspect} className="version">
+    <DialogTrigger data-version={revision} title="Preview version" onClick={inspect} className="version">
       <span className="visually-hidden">Preview version </span>
       <span className={status === "Connected" ? "dot online" : "dot"} />
       <span className="connection">{status} </span>
       <code>{revision.slice(0, 7)}</code><Icon name="down" size={15} />
-    </button>
+    </DialogTrigger>
     {show && <Dialog title="Preview version" close={() => { pending.current?.abort(); setShow(false); }}>
       <div className="readiness" role="status" aria-live="polite">
         <p>This tab · <code>{revision.slice(0, 12)}</code> · {report ? status : "Checking…"}</p>

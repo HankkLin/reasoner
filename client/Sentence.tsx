@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { Interpretation } from "../server/language.ts";
-import { Dialog } from "./Controls.tsx";
+import { Dialog, DialogTrigger } from "./Controls.tsx";
 import { post } from "./api.ts";
 import { guidance, reviewValues, wording, type Input } from "./sentences.ts";
 import "./sentence.css";
@@ -85,7 +85,7 @@ function ReadValues({plan,close,apply}:{plan:Input;close:()=>void;apply:(input:I
 export function Sentence({plan,disabled,apply}:{plan:Input;disabled?:boolean;apply:(next:Input)=>void}) {
   const [open,toggle]=useState(false);
   return <>
-    <button className="sentence-button" aria-haspopup="dialog" disabled={disabled} onClick={()=>toggle(true)}>Use a sentence</button>
+    <DialogTrigger className="sentence-button" disabled={disabled} onClick={()=>toggle(true)}>Use a sentence</DialogTrigger>
     {open && <ReadValues plan={plan} close={()=>toggle(false)} apply={next=>{toggle(false);apply(next)}}/>}
   </>;
 }
