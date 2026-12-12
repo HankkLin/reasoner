@@ -8,7 +8,7 @@ import { buildRelease } from "./build.ts";
 export async function runGates(target:string, root:string, id:string) {
   if (!/^m(0[1-9]|1[0-4])$/.test(target)) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
-  const extensions = ["inputs", "document", "receipts", "comparison", "combinations", "interpretation", "feedback", "preview", "questions", "requirements", "answers", "alternatives"];
+  const extensions = ["inputs", "document", "receipts", "comparison", "combinations", "interpretation", "feedback", "preview", "questions", "requirements", "answers", "alternatives", "sentences"];
   const suites = ["environment", ...Array.from({ length: n }, (_, i) => "m" + String(i + 1).padStart(2, "0")),
     ...(n === 14 ? extensions : [])]
     .map(id => "tests/" + id + ".test.ts");

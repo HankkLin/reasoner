@@ -3,7 +3,7 @@ import { benefitList, consistentLabels } from "./shared/benefits.ts";
 import { policy } from "./shared/entitlements.ts";
 
 const request = z.strictObject({
-  domain: z.enum(["membership", "graduation", "peri", "bilt", "vert"]),
+  domain: z.enum(["membership", "graduation", "peri", "bilt", "vert", "string", "netlify"]),
   text: z.string().min(1).max(1200)
 });
 
@@ -16,7 +16,7 @@ export type Interpretation = {
   question?: { target: string; benefit: string };
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
-  values: Record<string, string | number> & { target?: string; expiry?: Expiry };
+  values: Record<string, string | number | boolean> & { target?: string; expiry?: Expiry };
 };
 const unsupported = (text: string, issue: string): Interpretation =>
   ({ text, supported: false, issues: [issue], clauses: [], values: {} });
@@ -25,31 +25,68 @@ const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "e
 const quantity = (s: string) => /^\d{1,4}$/.test(s) ? Number(s) : words.indexOf(s);
 const months = "january february march april may june july august september october november december".split(" ");
 
+const validDate = z.iso.date().regex(/^20\d{2}-/);
+function monthKey(value:string) {
+  const [name,year]=value.split(" ");
+  const index=months.indexOf(name);
+  if (index >= 0) return year + "-" + String(index+1).padStart(2,"0");
+}
+
 function numericFacts(domain: string, text: string): Interpretation {
-  const raw = text.toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
+  const raw = text.toLowerCase().replace(/\s+/g, " ").trim().replace(/[.?]$/, "");
   const understood = (values: Interpretation["values"], meaning: string): Interpretation =>
     ({ text, supported: true, clauses: [{ original: text, meaning, kind:"facts" }], values, issues: [] });
   if (domain === "graduation") {
-    const match = /^(?:i (?:want|need) to )?(?:graduate|finish) by ([a-z]+) (20\d\d)$/.exec(raw);
-    if (match && months.includes(match[1])) return understood({ month: months.indexOf(match[1]) + 1, year: +match[2] }, "Graduation deadline");
+    const match = /^(?:(?:i (?:want|need) to|can i) )?(?:graduate|finish) by ([a-z]+) (20\d\d)(?: with (?:up to|at most) (\w+) courses? per term)?$/.exec(raw);
+    if (match && months.includes(match[1])) {
+      const deadline={ month: months.indexOf(match[1])+1, year:+match[2] };
+      if (!match[3]) return understood(deadline, "Graduation deadline");
+      const capacity=quantity(match[3]);
+      if (capacity>0 && capacity<=8) return understood({...deadline,capacity},"Graduation deadline and course limit");
+    }
+  }
+  if (domain === "string") {
+    const match = /^(?:i (?:will )?)?graduate in ([a-z]+ 20\d\d)\. the internship accepts graduates from ([a-z]+ 20\d\d) through ([a-z]+ 20\d\d)$/.exec(raw);
+    if (match) {
+      const [degree,first,last]=match.slice(1).map(monthKey);
+      if (first && last && first>last) return unsupported(text,"Put the first eligible month before or in the same month as the last.");
+      if (degree && first && last) return understood({degree,first,last},"Degree month and inclusive graduation window");
+    }
   }
   if (domain === "peri") {
-    const match = /^(?:place|assign) (\w+) students? (?:in|to) (\w+) slots?$/.exec(raw);
-    if (match && quantity(match[1]) > 0 && quantity(match[2]) >= 0) {
-      return understood({ students: quantity(match[1]), slots: quantity(match[2]) }, "One placement per student");
+    const match = /^(?:can (?:i|we) )?(?:place|assign) (\w+) students? (?:in|to) (\w+) slots?(?:, one student per slot)?$/.exec(raw);
+    if (match) {
+      const students=quantity(match[1]), slots=quantity(match[2]);
+      if (students>0 && students<=500 && slots>=0 && slots<=500)
+        return understood({ students, slots }, "One placement per student");
     }
   }
   if (domain === "bilt") {
-    const match = /^(?:split|divide) \$?(\d{1,6}(?:\.\d\d?)?) (?:equally|evenly) (?:among|between) (\w+) people with a \$?(\d{1,6}(?:\.\d\d?)?) cap$/.exec(raw);
-    if (match && quantity(match[2]) > 0 && +match[1] > 0) {
-      return understood({ total: +match[1], people: quantity(match[2]), cap: +match[3] }, "Equal shares with a per-person cap");
+    const match = /^(?:can we )?(?:split|divide) \$?(\d{1,6}(?:\.\d\d?)?) (?:equally|evenly) (?:among|between) (\w+) (?:people|person)(?: with a \$?(\d{1,6}(?:\.\d\d?)?) cap|\. each payment is capped at \$?(\d{1,6}(?:\.\d\d?)?))$/.exec(raw);
+    if (match && +match[1]>0) {
+      const people=quantity(match[2]);
+      if (people>0 && people<=500)
+        return understood({ total: +match[1], people, cap: Number(match[3] ?? match[4]) }, "Equal shares with a per-person cap");
     }
   }
-  if (domain === "vert") {
-    const match = /^(?:allow )?refunds within (\w+) days? of (purchase|delivery)$/.exec(raw);
-    if (match && quantity(match[1]) >= 0) return understood({ days: quantity(match[1]), basis: match[2] }, "Refund period");
+  if (domain === "netlify") {
+    const match = /^keep (?:a |an )?(\d{1,3})% discount on a \$?(\d{1,6}(?:\.\d\d?)?) plan\. the (?:new )?renewal rule (charges the full price|keeps the discount)$/.exec(raw);
+    if (match && +match[1]<=100 && +match[2]>0)
+      return understood({discount:+match[1],price:+match[2],preserve:match[3]==="keeps the discount"},"Promised discount and proposed renewal");
   }
-  return unsupported(text, "Check the number, unit and dates. The full sentence must describe one supported rule.");
+  if (domain === "vert") {
+    const match = /^(?:purchased (20\d\d-\d\d-\d\d)\. delivered (20\d\d-\d\d-\d\d)\. )?(?:allow )?refunds within (\w+) days? of (purchase|delivery)(?:\. the proposed check counts from (purchase|delivery))?$/.exec(raw);
+    if (match) {
+      const [,purchase,delivery,amount,first,proposal]=match;
+      const days=quantity(amount);
+      if (purchase && (!validDate.safeParse(purchase).success || !validDate.safeParse(delivery).success || purchase>delivery))
+        return unsupported(text,"Use real dates in YYYY-MM-DD format. Delivery must be on or after purchase.");
+      if (proposal && first!=="delivery") return unsupported(text,"The example promises a window from delivery. State the proposed start separately.");
+      if (days>=0 && days<=365)
+        return understood({...(purchase && {purchase,delivery}),days,basis:proposal ?? first},"Proposed refund period against a delivery promise");
+    }
+  }
+  return unsupported(text, "Check the numbers and dates. Use the complete example format, including each condition.");
 }
 
 const renewal = /^(?:cancell?ation (?:only )?stops renewal|keep (?:paid )?access until (?:the )?(?:paid |billing )?period ends|(?:disabling|stopping) renewal (?:does not|doesn't) (?:end|remove) (?:paid )?access)$/;
