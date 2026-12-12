@@ -3,36 +3,36 @@ import { possibleCondition } from "../server/shared/conditions.ts";
 import { Icon } from "./Controls.tsx";
 import { lineRange, type Paragraph } from "./document.ts";
 
-// These cues help the reader look for qualifiers. They never select,
-// exclude or approve any passage. The complete source remains visible.
-function conditionRange(text:string) {
-  const normalized=text.normalize("NFKC");
-  const match=possibleCondition.exec(normalized);
-  if(!match) return;
-  const end=match.index+match[0].length;
-  if(normalized===text) return {at:match.index,end};
-
-  // A ligature or combining mark can change the offsets. Highlight the
-  // original graphemes without rewriting or clipping the selected text.
-  let at=0, offset=0;
-  for(const item of new Intl.Segmenter("en").segment(text)) {
-    if(offset<=match.index) at=item.index;
-    offset+=item.segment.normalize("NFKC").length;
-    if(offset>=end) return {at,end:item.index+item.segment.length};
+// Map each normalized character back to its full source grapheme. A
+// ligature can expand before one match and an accent can shrink before
+// the next. Searching never rewrites the passage shown or sent for review.
+function forSearch(text:string,literal:boolean) {
+  if(literal || text.normalize("NFKC")===text) return {source:text};
+  const spans:{at:number;end:number}[]=[];
+  let source="";
+  for(const {index,segment} of new Intl.Segmenter("en").segment(text)){
+    const unit=segment.normalize("NFKC");
+    const span={at:index,end:index+segment.length};
+    for(let n=0;n<unit.length;n++) spans.push(span);
+    source+=unit;
   }
+  return {source,spans};
 }
 
+type Hit={index:number;at:number;end:number};
 function find(parts:Paragraph[],value:string) {
   if(value.length>120) return [];
-  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu") : undefined;
-  return parts.flatMap((part,index)=>{
-    if(!pattern) {
-      const range=conditionRange(part.text);
-      return range ? [{index,...range}] : [];
+  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu")
+    : new RegExp(possibleCondition,"giu");
+  const hits:Hit[]=[];
+  for(const [index,part] of parts.entries()){
+    const {source,spans}=forSearch(part.text,!!value);
+    for(const match of source.matchAll(pattern)){
+      const at=match.index, end=at+match[0].length;
+      hits.push({index,at:spans?.[at].at??at,end:spans?.[end-1].end??end});
     }
-    const match=pattern.exec(part.text);
-    return match ? [{index,at:match.index,end:match.index+match[0].length}] : [];
-  });
+  }
+  return hits;
 }
 
 type ListProps={
@@ -57,8 +57,13 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
   const matches=useMemo(()=>open ? needle ? find(parts,needle) : conditions : [],[open,parts,needle,conditions]);
   const active=matches[index];
   const some=selected.length<parts.length;
-  const outside=selected.length ? conditions.filter(row=>!selected.includes(row.index)) : [];
-  const next=outside.find(row=>row.index>(active?.index??-1)) ?? outside[0];
+  const outside=useMemo(()=>{
+    const chosen=new Set(selected);
+    const cues=chosen.size ? conditions.filter(hit=>!chosen.has(hit.index)) : [];
+    return {cues,paragraphs:new Set(cues.map(hit=>hit.index)).size};
+  },[conditions,selected]);
+  const next=outside.cues.find(hit=>!active || hit.index>active.index ||
+    (hit.index===active.index && hit.at>active.at)) ?? outside.cues[0];
 
   const line=next && parts[next.index].start+parts[next.index].text.slice(0,next.at).split("\n").length-1;
 
@@ -107,8 +112,8 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
     <div className="source-tools">
       <button className="secondary" onClick={edit}><Icon name="back"/>Edit text</button>
       <button onClick={()=>select(some?parts.map((_,i)=>i):[])}>{some?"Select all":"Clear selection"}</button>
-      {(parts.length>=5 || !!conditions.length) && <button className="find-toggle" ref={opener} aria-expanded={open}
-        onClick={()=>open ? close() : toggle(true)}>Find{open && <Icon name="close" size={13}/>}</button>}
+      <button className="find-toggle" ref={opener} aria-expanded={open}
+        onClick={()=>open ? close() : toggle(true)}>Find{open && <Icon name="close" size={13}/>}</button>
       <small role="status">{selected.length} of {parts.length} · {length.toLocaleString("en-US")} / 1,200 characters</small>
     </div>
     {open && <div className="find-bar" onKeyDown={e=>{
@@ -120,8 +125,8 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
       <button aria-label="Previous match" className="secondary" disabled={matches.length<2} onClick={()=>move(-1)}><Icon name="arrow"/></button>
       <button aria-label="Next match" className="secondary" disabled={matches.length<2} onClick={()=>move(1)}><Icon name="arrow"/></button>
       <small data-matches role="status">{needle.length>120 ? "Search for up to 120 characters." :
-        needle ? matches.length ? "Matching paragraph "+(index+1)+" of "+matches.length : "No matching paragraphs" :
-        matches.length ? "Possible condition "+(index+1)+" of "+matches.length+" · Type to search" : "Type to find a paragraph."}</small>
+        needle ? matches.length ? "Match "+(index+1)+" of "+matches.length : "No matching text" :
+        matches.length ? "Possible condition "+(index+1)+" of "+matches.length+" · Type to search" : "Type a word or phrase to find it."}</small>
     </div>}
     <div ref={list} className="paragraphs" role="group" aria-label="Policy paragraphs">
       {parts.map((p,i)=>{
@@ -137,7 +142,7 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
       })}
     </div>
     {next && <div data-omitted>
-      <span role="status">{outside.length} unselected {outside.length===1?"paragraph":"paragraphs"} may affect the rule.</span>
+      <span role="status">{outside.paragraphs} unselected {outside.paragraphs===1?"paragraph":"paragraphs"} may affect the rule.</span>
       <button onClick={review}>Review line {line}</button>
     </div>}
   </>;

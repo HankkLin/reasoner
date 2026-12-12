@@ -37,7 +37,7 @@ Keep lifetime access.
 Will Workshop stay when Gold expires?
 ```
 
-If a benefit name looks like a condition, the checker flags it. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
+The checker flags possible conditions in benefit names. For example, “Workshop once payment clears” and “Workshop for 30 days” need clarification because payment or a time limit could change access. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
 
 1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit. After editing or importing, **Use written lists** restores both lists from the proposal. **Undo list reset** brings back the edits and their sources.
 2. Check that **Workshop** is selected and choose **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.
@@ -48,7 +48,7 @@ For a longer policy, choose **Use a document**. Paste text or open a UTF-8 `.txt
 
 If an unselected paragraph contains a possible condition, **Review line** jumps to its wording. The jump leaves your selection unchanged. Include every relevant exception, even one far from the rule. These cues can miss qualifiers or flag text about a different purchase.
 
-**Find** is available for five or more paragraphs and for shorter documents with a recognized condition. An empty search highlights phrases such as “unless” or “except”. Type a phrase to find it literally. Enter and Shift+Enter step between matching paragraphs. Press Escape in the search field to close it. Every paragraph stays available.
+**Find** works even in a single paragraph. An empty search highlights possible conditions such as “unless” or “except”. Several clues can refer to the same exception. Type a phrase to search for it literally. Enter and Shift+Enter step between occurrences, including repeated words on the same line. Press Escape in the search field to close it. Your selection stays the same.
 
 Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
 

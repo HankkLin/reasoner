@@ -52,7 +52,8 @@ test.each([1280,390,320])("find literal phrases and signs of conditions without 
     const y=async (item:typeof row)=>(await item.boundingBox())!.y;
     expect(Math.abs(await y(row)-await y(edit))).toBeLessThan(8);
     await see(current).toContainText("Gift certificates");
-    await see(page.locator("[data-matches]")).toContainText("1 of 4");
+    // Four paragraphs contain five cues. "Unless" and "pending" share a line.
+    await see(page.locator("[data-matches]")).toContainText("1 of 5");
     await click("Previous match");
     await see(current.locator("mark")).toHaveText("ｓｕｂｊｅｃｔ ｔｏ");
     await click("Next match");
@@ -172,7 +173,10 @@ test.each([1280,390,320])("flag a separated condition before importing from a sh
   } finally {await browser.close();await pair.stop()}
 });
 
-test("a condition deep in a paragraph stays visible after repeated jumps on a short phone",async()=>{
+test.each([
+  {line:"Unless payment fails.",expected:["Unless","Unless"]},
+  {line:"Unless payment is pending.",expected:["Unless","pending","Unless"]}
+])("a condition deep in a paragraph stays visible after repeated jumps on a short phone · $line",async({line,expected})=>{
   const pair=await testPreview(),browser=await openBrowser();
   try {
     const page=await browser.newPage({viewport:{width:320,height:568}});
@@ -181,19 +185,94 @@ test("a condition deep in a paragraph stays visible after repeated jumps on a sh
     await page.goto(pair.url);
     await button("Use a document").click();
     const rule="When Gold expires, remove all Gold benefits.";
-    const extra=Array.from({length:30},(_,i)=>"Note "+i+".").join("\n")+"\nUnless payment is pending.";
+    const extra=Array.from({length:30},(_,i)=>"Note "+i+".").join("\n")+"\n"+line;
     await page.getByLabel("Policy text",{exact:true}).fill(rule+"\n\nHelp desk.\n\n"+extra);
     await button("Choose paragraphs").click();
     await page.locator(".paragraphs input").first().check();
     const cue=page.locator(".paragraphs mark");
-    for(let n=0;n<2;n++){
+    for(const word of expected){
       await button("Review line 35").click();
-      await see(cue).toHaveText("Unless");
+      await see(cue).toHaveText(word);
       await see(cue).toBeFocused();
       await see(cue).toBeInViewport({ratio:1});
       await see(page.locator(".paragraphs input:checked")).toHaveCount(1);
-      if(!n) await page.locator(".paragraphs").evaluate(el=>{el.scrollTop=0});
+      await page.locator(".paragraphs").evaluate(el=>{el.scrollTop=0});
     }
     await see(page.getByRole("checkbox",{name:/included all relevant/})).not.toBeChecked();
   }finally{await browser.close();await pair.stop()}
+});
+
+test.each([390,1280])("review each cue in the same paragraph without double-counting or changing the selection at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(4500);
+    const errors=trackErrors(page),posts:string[]=[];
+    page.on("request",r=>{if(r.method()!=="GET") posts.push(r.method())});
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const rule="When Gold expires, remove all Gold benefits.";
+    const extra="Once the ﬁrst bill is paid, Workshop opens.\nCafe\u0301 passes stay ｕｎｌｅｓｓ refunded. One per user.";
+    await page.goto(pair.url);
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill([rule,"Terms for Silver only",extra].join("\n\n"));
+    await button("Choose paragraphs").click();
+    const rows=page.getByRole("group",{name:"Policy paragraphs"}).getByRole("checkbox");
+    const count=page.locator("[data-matches]");
+    await rows.first().check();
+    const ack=page.getByRole("checkbox",{name:/included all relevant/});
+    await ack.check();
+    for(const [line,word,ordinal] of [[5,"Once",1],[6,"ｕｎｌｅｓｓ",2],[6,"per user",3],[5,"Once",1]] as const){
+      await see(page.locator("[data-omitted]")).toContainText("1 unselected paragraph may");
+      await button("Review line "+line).click();
+      await see(count).toContainText(ordinal+" of 3",{timeout:1200});
+      await see(page.locator(".paragraphs mark")).toHaveText(word);
+      await see(page.locator(".paragraphs mark")).toBeInViewport();
+      await see(rows.last()).not.toBeChecked();
+      await see(ack).toBeChecked();
+    }
+    await see(page.locator(".paragraphs label").last()).toContainText(extra);
+    await rows.last().check();
+    await see(ack).not.toBeChecked();
+    await see(page.locator("[data-omitted]")).toHaveCount(0);
+    await see(button("Use selected text")).toBeDisabled();
+    await rows.last().uncheck();
+    await ack.check();
+    await button("Use selected text").click();
+    await see(page.getByLabel("Proposed rule",{exact:true})).toHaveValue(rule);
+    expect(posts).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {await browser.close();await pair.stop()}
+});
+
+test.each([320,1280])("search every literal occurrence in one paragraph by keyboard at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height:width===320?568:720}});
+    page.setDefaultTimeout(4500);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const text="Lifetime grants: C++.\nGold grants: C++, Office hours.\nWhen Gold expires, remove all Gold benefits.\nWill C++ stay when Gold expires?";
+    await page.goto(pair.url);
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill(text);
+    await button("Choose paragraphs").click();
+    await see(button("Find")).toBeVisible({timeout:1100});
+    await button("Find").press("Enter");
+    const search=page.getByRole("searchbox",{name:"Find in policy"});
+    await search.fill("c++");
+    const mark=page.locator(".paragraphs mark");
+    for(const [key,n] of [["",1],["Enter",2],["Enter",3],["Enter",1],["Shift+Enter",3]] as const){
+      if(key) await search.press(key);
+      await see(page.locator("[data-matches]")).toContainText(n+" of 3");
+      await see(mark).toHaveText("C++");
+      expect(await mark.evaluate(node=>node.previousSibling?.textContent?.length)).toBe(text.split("C++").slice(0,n).join("C++").length);
+      await see(search).toBeFocused();
+      await see(page.locator(".paragraphs input")).toBeChecked();
+    }
+    await layout(page,"within-paragraph matches");
+    if(width===320) await scan(page,"within-paragraph matches");
+    await search.press("Escape");
+    await see(button("Find")).toBeFocused();
+    await button("Use selected text").click();
+    await see(page.getByLabel("Proposed rule",{exact:true})).toHaveValue(text);
+  } finally {await browser.close();await pair.stop()}
 });
