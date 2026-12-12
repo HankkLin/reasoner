@@ -17,7 +17,10 @@ test.each([true, false])("fresh creator journey under 90 seconds with Lean avail
     expect(status.available).toBe(verified);
     const page = await browser.newPage({viewport:{width:1280, height:720}});
     const errors = trackErrors(page);
-    const elapsed = await creatorJourney(page, pair.url, {verified, delay:verified ? 45 : 1, fits:verified});
+    const typed = "After the Pro subscription expires, revoke all Pro access. Keep access until the paid period ends. Preserve independently purchased access.";
+    const delay = verified ? 45 : 1;
+    const elapsed = await creatorJourney(page, pair.url, {typed, verified, delay, fits:verified});
+    expect(elapsed).toBeGreaterThanOrEqual(typed.length * delay);
     console.log("Typed journey (ms)", elapsed, "Lean", verified, "errors", errors.length);
     expect(errors).toEqual([]);
     expect(elapsed).toBeLessThan(90_000);

@@ -18,7 +18,11 @@ export async function creatorJourney(page: Page, url: string, options: {
   if (options.fits) await see(page.getByRole("button", { name: "Review rule" })).toBeInViewport({ ratio: 1 });
   const editor = page.getByRole("textbox", {name:"Proposed rule"});
   await editor.clear();
-  await editor.pressSequentially(typed, { delay: options.delay ?? 1 });
+  // Keep the five-second interaction budget in addition to the scripted
+  // keystroke delays. The end-to-end stopwatch includes every keystroke.
+  const delay = options.delay ?? 1;
+  await editor.pressSequentially(typed, { delay, timeout: 5000 + typed.length * delay });
+  await see(editor).toHaveValue(typed);
   await click("Review rule");
   await see(page.locator("main")).toContainText(typed);
   await see(page.getByLabel("At expiry")).toHaveValue("associated");
