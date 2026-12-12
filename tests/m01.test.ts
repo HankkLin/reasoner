@@ -9,9 +9,16 @@ test("independent frontend + API pairs match and stable survives development shu
   try {
     expect(dev.version).not.toEqual(stable.version);
     const tab = await browser.newPage();
+    const errors: string[] = [];
+    tab.on("pageerror", e => errors.push(e.message));
+    tab.on("response", r => {
+      if (r.status() >= 400) errors.push(r.status() + " " + new URL(r.url()).pathname);
+    });
     for (const pair of [dev, stable]) {
       await tab.goto(pair.url);
-      await tab.getByText("Connected", {exact: true}).waitFor();
+      expect(errors).toEqual([]);
+      await tab.getByText("Connected", {exact: true}).waitFor({ timeout: 5000 });
+      expect(errors).toEqual([]);
       expect(await tab.locator("[data-version]").getAttribute("data-version")).toBe(pair.version);
       expect(await (await fetch(pair.api + "/api/health")).json()).toEqual({version: pair.version, ok: true});
     }
@@ -20,6 +27,7 @@ test("independent frontend + API pairs match and stable survives development shu
     await expect(fetch(dev.api + "/api/health")).rejects.toThrow();
     await tab.reload();
     await tab.getByText("Connected", {exact: true}).waitFor();
+    expect(errors).toEqual([]);
     expect((await fetch(stable.api + "/api/health")).ok).toBe(true);
   } finally {
     await browser.close();
