@@ -5,6 +5,7 @@ import {Icon} from "./Controls.tsx";
 import {selection} from "../server/shared/translation.ts";
 import {matchesReceipt} from "../server/shared/evidence.ts";
 import type {DocumentAnswer} from "../server/shared/documentAnswer.ts";
+import {SourceLink} from "./ExploreDocument.tsx";
 
 type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase,answer?:DocumentAnswer,reused?:boolean)=>void;transferredFile?:File;
   cache:Map<string,DocumentAnswer>};
@@ -12,6 +13,9 @@ type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase,answer
 export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props) {
   const [index,go]=useState(0);
   const [error,fail]=useState("");
+  const [gap,setGap]=useState<{page:number;quote:string}[]>();
+  const issue=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(error)issue.current?.focus();},[error]);
   const [loading,reading]=useState(false);
   const [sending,send]=useState(false);
   const input=useRef<HTMLInputElement>(null);
@@ -30,6 +34,7 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
   const warning=!selectionCheck.success&&picked.length&&!empty.length ? s.question.trim().length>800?
     "Use a shorter question (up to 800 characters).":"The extracted document exceeds 8 MB. Try a smaller file." : "";
   function edit(patch:Partial<Source>){
+    setGap(undefined);
     request.current?.abort();
     reading(false);
     send(false);
@@ -40,6 +45,7 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
     edit({pages:s.pages.map(p=>p.page===current.page?{...p,...change}:p)});
   }
   async function read(f:File) {
+    setGap(undefined);
     request.current?.abort();
     send(false);
     const controller=new AbortController();
@@ -63,7 +69,7 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
   }
   async function analyze(refresh=false){
     if(incomplete||!selectionCheck.success||!readable.length||pending.current&&!pending.current.signal.aborted)return;
-    send(true);fail("");
+    setGap(undefined);send(true);fail("");
     const controller=new AbortController();
     request.current=controller;
     pending.current=controller;
@@ -79,6 +85,8 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
         const data=await response.json();
         if(controller.signal.aborted)return;
         if(!response.ok){
+          if(response.status===422)setGap(Array.isArray(data.evidence)?data.evidence.slice(0,3).filter((item:{page:number;quote:string})=>
+            typeof item?.quote==="string"&&item.quote&&selected.pages.some(p=>p.page===item.page&&p.text.includes(item.quote))):[]);
           fail(typeof data.error==="string"?data.error:"Analysis unavailable. Try again shortly.");
           return;
         }
@@ -118,8 +126,12 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
     {loading&&<p role="status">Reading locally…</p>}
     {sending&&<div role="status" className="pa-warning">Reading the policy and checking possible outcomes…
       <button onClick={()=>edit({})}>Cancel analysis</button></div>}
-    {error&&<div role="alert" className="pa-warning">{error}
-      <button onClick={()=>fail("")}>Dismiss</button></div>}
+    {error&&<div role="alert" tabIndex={-1} ref={issue} className="pa-warning pa-gap">
+      {gap&&<strong>No verified answer</strong>}<div>{error}</div>
+      {!!gap?.length&&<details open><summary>Related passages</summary>
+        {gap.map((r,i)=><blockquote key={i}>{r.quote}<footer>Page {r.page} <SourceLink rule={r} pages={readable}/></footer></blockquote>)}
+      </details>}
+      <button onClick={()=>{setGap(undefined);fail("");}}>Dismiss</button></div>}
     {s.name&&<div className="pa-file" data-pages="">
       <div><b>{s.name}</b><small>{s.pages.length} {s.pages.length===1?"page":"pages"} · {readable.reduce((n,p)=>n+p.text.length,0).toLocaleString()} characters</small></div>
       {empty.length>0&&<p className="pa-warning">{empty.length} unreadable {empty.length===1?"page":"pages"} will be excluded.</p>}

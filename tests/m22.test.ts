@@ -81,6 +81,31 @@ test("the document preview opens the selected analysis page without replacing st
   }finally{await app.stop();}
 });
 
+test("a scope-limited eligibility result is explicitly bounded, and a general request can trigger a scan",async()=>{
+  const pair=await testPreview();
+  try{
+    const dir=join(pair.root,"builds",pair.version);
+    async function submit(task:"criteria"|"scan",question:string){
+      const isScan=task==="scan";
+      const run=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+        const payload=JSON.parse(String(init.body));
+        if(payload.text.format.name==="explanation"){
+          const info=JSON.parse(payload.input);
+          expect(info.task).toBe(task);
+          return provider({...prose,verdict:isScan?"clear":"no"});
+        }
+        return provider({...translation,task,ask:isScan?"":"renew",given:isScan?[]:["hold"]});
+      }});
+      const res=await run(new Request("http://localhost/",{method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({pages,question,consent:"analyze"})}),dir);
+      expect(res.status).toBe(200);
+      return res.json();
+    }
+    expect(await submit("criteria","Is my held loan eligible for renewal?")).toMatchObject({task:"criteria",explanation:{text:prose.text}});
+    expect(await submit("scan","Please see if these rules can all be followed at once.")).toMatchObject({task:"scan",model:{ask:0}});
+  }finally{await pair.stop();}
+},30000);
+
 test("long documents travel in full and a late exception stays citable",async()=>{
   const exception="Tenants can opt out of rent reminders.";
   const doc={pages:[{page:1,text:"A tenant has an account. ".repeat(9000)+exception}],question:"Can I opt out of rent reminders?"};
@@ -141,7 +166,7 @@ test("a broken source link gets one automatic second reading, never an invented 
       expect(res.status).toBe(recover?200:422);
       expect(result.usage.length).toBe(calls.length);
       if(recover)expect(result.model.rules[0].quote).toBe(pages[0].text);
-      else expect(result.receipt).toBeUndefined();
+      else {expect(result.receipt).toBeUndefined();expect(result.evidence).toBeUndefined();}
     }
   }finally{await pair.stop();}
 });
@@ -242,7 +267,9 @@ test("integration controls cover polarity, missing evidence, stale proof and dis
     expect(inverse.data.usage).toHaveLength(2);
     expect(await run(translation,{...prose,verdict:"yes"})).toMatchObject({status:422,calls:2});
     expect(await run(translation,{...prose,text:"Yes, always."})).toMatchObject({status:422,calls:2});
-    expect(await run({...translation,unresolved:["The meaning of a hold is unclear."]},prose)).toMatchObject({status:422,calls:1});
+    const gap=await run({...translation,unresolved:["The meaning of a hold is unclear."]},prose);
+    expect(gap).toMatchObject({status:422,calls:1,data:{evidence:[{page:1,quote:pages[0].text}]}});
+    expect(gap.data.receipt).toBeUndefined();
     expect(await run(translation,prose,join(dir,"missing"))).toMatchObject({status:503,calls:1});
     expect(await run(translation,{...prose,sources:[999]})).toMatchObject({data:{explanation:null}});
   }finally{await pair.stop()}

@@ -103,6 +103,13 @@
   .pa-vocab{grid-template-columns:minmax(0,1fr)}
 }
 
+.pa-gap{display:block;overflow-wrap:anywhere}
+.pa-gap strong{display:block;margin-bottom:6px}
+.pa-gap blockquote{margin:12px 0;padding:0 12px;border-left:2px solid currentColor}
+.pa-gap footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+
+.pa .pa-qualifier{font-weight:600;font-size:14px;margin:0 0 12px}
+
 .pa-difference{background:#f5f4eb;border-left:3px solid #918756;border-radius:6px;padding:14px 16px;margin:14px 0}
 .pa .pa-difference p,.pa-difference li{margin:8px 0 0;font-size:15px}
 .pa-difference ol{padding-left:20px;margin:0}

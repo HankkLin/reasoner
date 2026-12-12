@@ -182,6 +182,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
   }
   return <>
     <div className="pa-verdict" data-kind={incomplete?"undetermined":a.verdict}>
+      {automatic?.task==="criteria"&&<p className="pa-qualifier">Based on the stated criteria · This does not guarantee approval.</p>}
       <div className="pa-answer"><span data-logic-verdict>{headline}</span><p data-explanation={automatic?.explanation?"live":undefined}>
         {incomplete?"The local rule check completed, but the explanation could not be verified. The evidence below applies only to the extracted rules.":
           automatic?.explanation?.text??summary(model,receipt)}</p></div>

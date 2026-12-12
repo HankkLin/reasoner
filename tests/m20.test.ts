@@ -105,6 +105,13 @@ test("selected policy → simulated translator → native Lean → linked eviden
     // Explicit re-reading bypasses the local answer and invalidates it on error.
     await post("Read again · API charges apply");
     await see(p.getByRole("alert")).toContainText("Which branch?");
+    await see(p.getByRole("alert")).toContainText("No verified answer");
+    await see(p.getByRole("alert").locator("blockquote")).toContainText(quote);
+    await p.getByRole("alert").getByRole("button",{name:/View in document/}).click();
+    await see(p.getByRole("dialog").locator("mark")).toHaveText(quote);
+    await p.keyboard.press("Escape");
+    await p.getByLabel("Your question").fill("Is the loan due now?");
+    await see(p.getByRole("alert")).toHaveCount(0);
     await see(p.getByText("Read again · API charges apply")).toHaveCount(0);
     await see(p.locator("[data-logic-verdict]")).toHaveCount(0);
     expect(inputs).toHaveLength(3);

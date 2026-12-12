@@ -14,7 +14,7 @@ function Passage({text,quote}:{text:string;quote:string}){
     {text.slice(0,offset)}<mark ref={highlight}>{quote}</mark>{text.slice(offset+quote.length)}
   </div>;
 }
-export function SourceLink({pages,rule}:{pages?:Pages;rule:Clause}){
+export function SourceLink({pages,rule}:{pages?:Pages;rule:Pick<Clause,"page"|"quote">}){
   const [show,toggle]=useState(false);
   const text=pages?.find(p=>p.page===rule.page)?.text;
   if(!text?.includes(rule.quote))return null;

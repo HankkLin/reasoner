@@ -7,6 +7,7 @@ const term=z.strictObject({id:z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),l
 const pageNo=z.number().int().min(1).max(1000);
 const note=z.string().trim().min(1).max(400);
 export const proposalSchema=z.strictObject({
+  task:z.enum(["decision","criteria","scan"]).optional(),
   facts:z.array(term).max(limits.facts),
   outcomes:z.array(term).max(limits.outcomes),
   rules:z.array(z.strictObject({
@@ -49,6 +50,8 @@ export function readProposal(input:Selection,value:unknown) {
     return key.startsWith("!")?-id:id;
   };
   if(!input.question&&(p.ask||p.given.length)) throw Error("A scan cannot assume the case to find.");
+  if(p.task==="scan"&&(p.ask||p.given.length))throw Error("A scan cannot contain a claim.");
+  if(p.task&&p.task!=="scan"&&(!input.question||!p.ask))throw Error("Missing claim");
   if(!p.ask&&p.given.length)throw Error("Unscoped assumptions");
   const rules:Clause[]=p.rules.map(r=>{
     const page=input.pages.find(s=>s.page===r.page);
@@ -97,5 +100,5 @@ export function readProposal(input:Selection,value:unknown) {
     given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,
     ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{})});
   const uncited=input.pages.filter(page=>!rules.some(r=>page.page===r.page)).map(p=>p.page);
-  return {model,assumptions:p.assumptions,uncited};
+  return {model,assumptions:p.assumptions,uncited,task:p.task??(model.ask?"decision" as const:"scan" as const)};
 }
