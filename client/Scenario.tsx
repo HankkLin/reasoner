@@ -5,7 +5,8 @@ import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { PolicyText } from "./PolicyText.tsx";
 import { excerptQuestion, type Excerpt } from "./document.ts";
-import { MembershipReview } from "./Membership.tsx";
+import { RuleGuide } from "./RuleGuide.tsx";
+import { MembershipReview, type MappingDraft } from "./Membership.tsx";
 import { Graduation } from "./Graduation.tsx";
 import { CaseReview } from "./CaseReview.tsx";
 
@@ -36,10 +37,30 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   const [show, setShow] = useState<"why" | "guide" | "document">();
   const [review, setReview] = useState(false);
   const [mapping, save] = useDraft("membership","purchases");
+  const [previous,backup]=useState<{text:string;source?:Excerpt;mapping?:MappingDraft}>();
   const tooLong=draft.length>1200;
   if (id === "graduation") return <Graduation/>;
   if (id !== "membership") return <CaseReview id={id}/>;
   const custom=!!excerpt || draft!==current.rule;
+  const replacing=!!(excerpt || mapping || (custom && draft.trim()));
+
+  function place(text:string,source?:Excerpt,values?:MappingDraft) {
+    setShow(undefined);
+    save(values);
+    edit(text,source);
+    requestAnimationFrame(()=>{
+      const area=document.querySelector<HTMLTextAreaElement>("#proposed");
+      area?.focus({preventScroll:true});
+      area?.setSelectionRange(0,0);
+      area?.scrollTo(0,0);
+      area?.closest(".workspace")?.scrollIntoView({block:"nearest"});
+    });
+  }
+  function replaceDraft(text:string,source?:Excerpt) {
+    backup(replacing ? {text:draft,source:excerpt,mapping} : undefined);
+    place(text,source);
+  }
+
   if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} remember={save} back={updated => {
     if (updated) {
       if (excerpt && updated.focus !== excerpt.focus) edit(draft,{lines:excerpt.lines,focus:updated.focus});
@@ -65,39 +86,26 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
         <label htmlFor="proposed">Proposed rule</label>
         <button className="guide" aria-haspopup="dialog" onClick={()=>setShow("guide")}>What can I enter?</button>
         <button className="from-document" aria-haspopup="dialog" onClick={()=>setShow("document")}>Use a document</button>
-        <button onClick={()=>{save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
+        <button onClick={()=>{backup(undefined);save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
       {excerpt && <p className="selected-rule">{excerpt.lines} · Selected text only</p>}
-      <textarea id="proposed" rows={excerpt?6:3} spellCheck={false} autoComplete="off" aria-invalid={tooLong} value={draft} onChange={e => edit(e.target.value)}
+      <textarea id="proposed" rows={excerpt?6:Math.max(3,draft.split("\n",6).length)}
+        data-expanded={draft.includes("\n") || draft.length>160 || undefined} spellCheck={false} autoComplete="off" aria-invalid={tooLong} value={draft} onChange={e=>{backup(undefined);edit(e.target.value)}}
         aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>
-      <div className="details"><span id="input-help" role={tooLong?"alert":undefined}>
+      <div className="details"><span><span id="input-help" role={tooLong?"alert":undefined}>
         {tooLong ? "This rule exceeds 1,200 characters. Shorten it without dropping any conditions."
           : excerpt ? "Confirm that this includes every relevant condition. Editing removes the source reference."
           : "Try the sample or enter one expiry rule. Next, confirm what each purchase unlocks."}</span>
+        {previous && <> <button className="restore" onClick={()=>{
+          backup(undefined);
+          place(previous.text,previous.source,previous.mapping);
+        }}>Undo replacement</button></>}
+      </span>
         <button className="primary" disabled={tooLong || !draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
       </div>
     </section>
-    {show === "document" && <PolicyText close={()=>setShow(undefined)} use={(text,source)=>{
-      setShow(undefined);
-      save(undefined);
-      edit(text,source);
-      requestAnimationFrame(()=>{
-        const area=document.querySelector<HTMLTextAreaElement>("#proposed");
-        area?.focus();
-        area?.setSelectionRange(0,0);
-        area?.scrollTo(0,0);
-      });
-    }}/>}
-    {show === "guide" && <Dialog title="What can I enter?" close={()=>setShow(undefined)}>
-      <p>This example asks one question. <strong>Which benefits should a customer keep when a membership expires?</strong></p>
-      <p>Enter the relevant clause. Name the plan, when it ends and what to remove. Put quotation marks around a longer name like “Gold Plus” each time you use it.</p>
-      <div className="quote"><Mark size={18}/>When Gold expires, remove all Gold benefits. Keep lifetime access.</div>
-      <p>You can include both lists in the rule, using commas between benefit names.</p>
-      <div className="quote"><Mark size={18}/>Lifetime grants: Course. Gold grants: Course, Chat.</div>
-      <p>You can add one question on its own line, such as “Will Course stay when Gold expires?” Or choose a benefit during review.</p>
-      <p>Next, confirm which benefits the purchases grant. If the rule breaks the promise, try a fix on the same purchases.</p>
-      <p className="caption">This field checks a short rule locally. You don’t need a full document or a separate question. To work from a longer policy, choose Use a document. Leave out customer details.</p>
-    </Dialog>}
+    {show === "document" && <PolicyText close={()=>setShow(undefined)} use={replaceDraft}/>}
+    {show === "guide" && <RuleGuide close={()=>setShow(undefined)} use={replaceDraft} replacing={replacing}/>}
     {show === "why" && <Dialog title="Why this matters" close={() => setShow(undefined)}>
       <p>{custom ? "An expiry rule can accidentally remove access from a separate purchase. Check which purchase still grants each benefit before ending access. Here is the original local example." : current.note}</p><div className="quote"><Mark size={18}/><span>{current.rule}</span></div>
       <p className="caption">Source · {current.source} example, synthetic data</p>

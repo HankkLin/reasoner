@@ -25,6 +25,8 @@ Each example supplies a focused question. The offline parser understands a limit
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits.
 
+For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
+
 You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule. For a multiword plan, use double quotes every time you mention it, as in `When "Gold Plus" expires, remove all "Gold Plus" benefits.`
 
 ```text
@@ -34,6 +36,8 @@ When Gold expires, remove all Gold benefits.
 Keep lifetime access.
 Will Workshop stay when Gold expires?
 ```
+
+If a benefit name looks like a condition, the checker flags it. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
 
 1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit.
 2. Check that **Workshop** is selected and choose **Confirm and replay**. At expiry, Gold removes Workshop even though Lifetime still covers it. **Repair rule** removes only Gold’s grants. The customer keeps Workshop and loses access to Office hours.

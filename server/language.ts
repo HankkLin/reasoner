@@ -158,7 +158,7 @@ const ambiguousNames=new Set([
   "where","while","with","within","without"
 ]);
 
-function writtenBenefits(raw:string) {
+export function writtenBenefits(raw:string) {
   const labels=benefitList(raw);
   if(!labels) return;
   for(const label of labels) {
