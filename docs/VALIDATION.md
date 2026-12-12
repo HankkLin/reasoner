@@ -19,6 +19,8 @@ For documents above the direct translation threshold, include the automatic pass
 
 ### M23 · Independent evaluation
 
+First validate the generated Lean program for each verdict, including direct chains, non-chain consequences, minimal conflicting groups, isolated conditions, infeasible assumptions, qualified cases and open outcomes. Check that a forged theorem fingerprint is rejected. Re-run the complete downloaded file with Lean. Distinguish native enumeration, generated proofs and fidelity to the source. No axiom may be supplied by a user or provider. Only the standard Lean foundations are permitted.
+
 1. Separate development examples from validation before selecting the evaluation documents. Exclude all material already used to tune the product, including the Pro switch, school notice, Apple, Duke and Bronx Community College trials. Preserve a separate untouched reserve for any later build.
 2. Freeze the revision, model, prompts, selection criteria and scoring rubric. Select documents independently of results, aiming for 30 across five domains. Use externally authored public policy excerpts or independently labeled public cases within authorization. Prefer existing questions and reference answers from independent authors. Where a trustworthy reference is unavailable, report the result as unscored. Unseen means withheld from this project's development and tuning.
 3. Keep reference answers and annotations outside both model requests. Pass only the permitted source and question through the actual upload page. Capture the first result before revealing the reference. Any intervention to choose clauses, fix rules or provide an answer fails the automatic journey.

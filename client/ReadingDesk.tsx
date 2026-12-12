@@ -85,7 +85,7 @@ export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props
         result=data as DocumentAnswer;
       }
       const {model,receipt,assumptions,uncited}=result;
-      if(!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
+      if(!receipt.proof||!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
       if(controller.signal.aborted)return;
       if(result.explanation&&!reused){
         if(cache.size>=6)cache.delete(cache.keys().next().value!);

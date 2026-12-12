@@ -5,6 +5,7 @@ import { holds, allows, type Receipt, type Report } from "../server/shared/evide
 import { application, leanFile } from "../server/shared/leanFile.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import {SourceLink} from "./ExploreDocument.tsx";
+import {certificate} from "../server/shared/certificate.ts";
 
 import {verdicts,type DocumentAnswer} from "../server/shared/documentAnswer.ts";
 export function Conditions({model,values}:{model:PolicyModel;values:number[]}) {
@@ -86,6 +87,25 @@ function frames(m:PolicyModel,{answer:a,input}:Receipt,document=false):Frame[] {
   });
 }
 
+function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
+  if(!receipt.proof)return null;
+  const proof=certificate(receipt);
+  return <section className="pa-panel pa-proved" aria-label="What Lean proved">
+    <div className="pa-between"><h2>What Lean proved</h2>
+      <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
+    <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {proof.statements.map((s,i)=><details key={s.name} data-proof={s.name}>
+      <summary>{i+1}. {s.title}</summary>
+      {s.goal!==undefined&&<p><strong>{statement(model,s.goal)}</strong></p>}
+      {s.values.length>0&&<><p>{s.values.length===model.facts.length+model.outcomes.length?
+        "One concrete case that satisfies this statement":"Starting conditions for this statement"}</p>
+        <Conditions values={s.values} model={model}/></>}
+      {s.rules.length>0&&<div>{s.rules.map(id=><p key={id}><b>Rule {id} · Page {model.rules[id-1].page}</b>
+        <br/><ClauseText r={model.rules[id-1]} model={model}/></p>)}</div>}
+      <small>Lean theorem · <code>{s.name}</code></small>
+    </details>)}
+  </section>;
+}
 function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
   const [full,setFull]=useState(false);
   function download(){
@@ -101,6 +121,7 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
     <p className="pa-warning"><strong>Technical details.</strong> This view uses formal logic and Lean syntax.
       You can follow the entire explanation in the replay without reading code.</p>
     <p>Lean 4.36.0 · Local checker <code>{receipt.source.slice(0,12)}</code> · Model <code>{receipt.modelId.slice(0,12)}</code></p>
+    {receipt.proof&&<p>The theorem block for this document was checked by Lean. Proof fingerprint <code>{receipt.proof.sha256.slice(0,16)}</code>.</p>}
     <p>The compiled checker evaluated the numbered input below. The download includes the checked general theorems and the input to replay.
       {receipt.answer.steps.length>0?" The implication chain is reconstructed from the rule IDs for independent checking.":""}</p>
     <ol>{[...model.facts,...model.outcomes].map((name,i)=><li key={i}><code>p{i+1}</code> · {name}</li>)}</ol>
@@ -189,6 +210,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
       </div>}
     </section>}
     <Observations model={model} answer={a}/>
+    <ProvenClaims receipt={receipt} model={model}/>
     <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} rules</summary>
       <p>These findings cover the modeled rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>
       {model.rules.map((r,i)=><article key={i}><b>{r.kind==="scope"?"Scope":"Rule"} {i+1} · Page {r.page}</b>

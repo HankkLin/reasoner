@@ -1,6 +1,7 @@
 import type { CheckerInput, PolicyModel } from "./policy.ts";
 import { checkerInput,policyModel } from "./policy.ts";
 import { z } from "zod";
+import {certificate} from "./certificate.ts";
 
 export const logicSource="b7e4ec028a655acca909ffa838cc0019409c523fda0cf8a53299aed89c78a1db";
 export const logicText="0d3f98f34dc20cdffe98fc8ec2b8efd08f8e170ae0141e335d8bead55e423b7d";
@@ -13,7 +14,8 @@ export const report=z.strictObject({
   forYes:z.array(z.number().int()).max(26),forNo:z.array(z.number().int()).max(26)
 });
 export type Report=z.infer<typeof report>;
-export type Receipt={answer:Report;source:string;modelId:string;input:CheckerInput;logic:string};
+export type Receipt={answer:Report;source:string;modelId:string;input:CheckerInput;logic:string;
+  proof?:{names:string[];sha256:string}};
 
 export function holds(w:number,literal:number) {
   return Boolean(w & (2**(Math.abs(literal)-1))) === (literal>0);
@@ -98,8 +100,11 @@ export async function matchesReceipt(model:PolicyModel,receipt:Receipt) {
   try {
     const checked=checkerInput(model);
     const fingerprint=await hashText(JSON.stringify(policyModel.parse(model)));
-    return receipt.modelId===fingerprint && receipt.source===logicSource && await hashText(receipt.logic)===logicText &&
-      JSON.stringify(checked)===JSON.stringify(receipt.input) &&
-      matchesReport(checked,report.parse(receipt.answer));
+    if(receipt.modelId!==fingerprint||receipt.source!==logicSource||await hashText(receipt.logic)!==logicText||
+      JSON.stringify(checked)!==JSON.stringify(receipt.input)||!matchesReport(checked,report.parse(receipt.answer)))return false;
+    if(!receipt.proof)return true;
+    const {code,statements}=certificate(receipt);
+    return receipt.proof.sha256===await hashText(code)&&
+      JSON.stringify(receipt.proof.names)===JSON.stringify(statements.map(s=>s.name));
   } catch { return false; }
 }

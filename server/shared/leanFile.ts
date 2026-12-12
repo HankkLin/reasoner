@@ -1,4 +1,5 @@
 import type { Receipt } from "./evidence.ts";
+import {certificate} from "./certificate.ts";
 
 // No document text or names are interpolated, even as comments. The variable
 // key is shown alongside the file. Executed reviews use only fixed binaries.
@@ -6,7 +7,7 @@ function prop(n:number) {
   return (n<0?"¬ ":"")+"p"+Math.abs(n);
 }
 
-export function application({input:p,answer:a}:Receipt) {
+export function application({input:p,answer:a,proof}:Receipt) {
   const rows=p.rules.map(r=>"    ⟨"+[r.id,JSON.stringify(r.when),r.then,r.scope].join(", ")+"⟩").join(",\n");
   const lines=[
     "open Asterisk",
@@ -28,7 +29,8 @@ export function application({input:p,answer:a}:Receipt) {
       "#eval (Asterisk.inspect confirmed).forYes",
       "#eval (Asterisk.inspect confirmed).forNo");
   }
-  if(a.steps.length) {
+  if(proof)lines.push("",certificate({input:p,answer:a}).code);
+  else if(a.steps.length) {
     const known=new Map<number,string>();
     const variables=Array.from({length:p.facts+p.outcomes},(_,i)=>"p"+(i+1));
     const args=p.given.map((n,i)=>{

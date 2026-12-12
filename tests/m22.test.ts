@@ -11,6 +11,7 @@ import {selection} from "../server/shared/translation.ts";
 import {listen} from "../scripts/http.ts";
 import {startPreview} from "../scripts/preview.ts";
 import {checkPolicy} from "../server/reason.ts";
+import {certify} from "../server/certify.ts";
 import {layout,scan} from "./accessibility.ts";
 
 test("offline display control uses a native receipt for deduplicated evidence, what-if checks and repeat questions",async()=>{
@@ -19,7 +20,7 @@ test("offline display control uses a native receipt for deduplicated evidence, w
   const text="Renewals\n\n"+quoted+"\n\nSee your branch for details.";
   const model={facts:["The loan is on hold"],outcomes:["Renewal is allowed","An extension is allowed"],
     rules:[-2,-3].map(then=>({when:[1],then,page:1,kind:"rule" as const,quote:quoted})),given:[1],ask:2,unresolved:[]};
-  const receipt=await checkPolicy(model,join(pair.root,"builds",pair.version));
+  const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
   expect(receipt?.answer.verdict).toBe("no");
   try{
     const p=await browser.newPage({viewport:{width:390,height:844}});
@@ -235,6 +236,7 @@ test("integration controls cover polarity, missing evidence, stale proof and dis
       return {calls,status:res.status,data:await res.json()};
     };
     const inverse=await run({...translation,ask:"!renew"},{...prose,alignment:"opposite"});
+    expect(inverse.data.receipt?.proof?.names).toContain("derivedAnswer");
     expect(inverse).toMatchObject({calls:2,status:200,data:{receipt:{answer:{verdict:"no"}},model:{ask:2}}});
     expect(await matchesReceipt(inverse.data.model,inverse.data.receipt)).toBe(true);
     expect(inverse.data.usage).toHaveLength(2);

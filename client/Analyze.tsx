@@ -70,7 +70,7 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
         body:JSON.stringify(answer?{model,mode:"hypothetical"}:{model,confirmed:true}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8500)])});
       if(!response.ok)throw Error();
       const receipt:Receipt=await response.json();
-      if(!await matchesReceipt(model,receipt))throw Error();
+      if((answer&&!receipt.proof)||!await matchesReceipt(model,receipt))throw Error();
       if(controller.signal.aborted)return;
       setResult({receipt,model,changed,answer});reveal();
     }catch{

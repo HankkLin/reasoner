@@ -3,6 +3,7 @@ import {readFile} from "node:fs/promises";
 import {join} from "node:path";
 import {z} from "zod";
 import {digest} from "./proof.ts";
+import {certify} from "./certify.ts";
 import {checkerInput,policyModel,type CheckerInput,type PolicyModel} from "./shared/policy.ts";
 import {logicSource, matchesReport,report,theorems,type Receipt} from "./shared/evidence.ts";
 
@@ -58,7 +59,8 @@ export async function reasonRequest(raw:unknown,dir:string){
       model.given.every(lit=>Math.abs(lit)<=model.facts.length)&&(!model.ask||Math.abs(model.ask)>model.facts.length))]).safeParse(raw);
   if(!request.success||request.data.model.unresolved.length)
     return Response.json({error:"Review the conditions and confirm all material clauses."},{status:400});
-  const receipt=await checkPolicy(request.data.model,dir);
+  const native=await checkPolicy(request.data.model,dir);
+  const receipt=native&&"mode" in request.data?await certify(native):native;
   return receipt ? Response.json(receipt) :
     Response.json({error:"No verified result. The local Lean checker could not complete this review."},{status:503});
 }

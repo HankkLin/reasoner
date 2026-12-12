@@ -2,6 +2,7 @@ import {z} from "zod";
 import {createTranslator,localKey,type Provider} from "./translate.ts";
 import {readProposal,selection,type Selection} from "./shared/translation.ts";
 import {checkPolicy} from "./reason.ts";
+import {certify} from "./certify.ts";
 import {statement,type PolicyModel} from "./shared/policy.ts";
 import {type Receipt,holds} from "./shared/evidence.ts";
 import {isScan,type DocumentAnswer,type Explanation} from "./shared/documentAnswer.ts";
@@ -101,7 +102,12 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
     let receipt=await checkPolicy(model,dir);
     if(!receipt)return error(503,unavailable);
     if(request.signal.aborted)return error(499,"Analysis cancelled.");
-    const narrative=await explain(provider,token,request.signal,input,model,receipt).catch(()=>null);
+    // Compile only a deterministic theorem over the numeric input. The
+    // explanatory model cannot write tactics or fill in the proof.
+    const [proved,narrative]=await Promise.all([certify(receipt),
+      explain(provider,token,request.signal,input,model,receipt).catch(()=>null)]);
+    if(!proved)return error(503,unavailable);
+    receipt=proved;
     let explanation:Explanation|null=null;
     if(narrative){
       if(narrative.alignment==="uncertain"||narrative.verdict==="uncertain")
@@ -109,7 +115,8 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
       if(narrative.alignment==="opposite"){
         if(!model.ask)return uncertain("The policy could not be interpreted consistently.");
         model={...model,ask:-model.ask};
-        receipt=await checkPolicy(model,dir);
+        const inverted=await checkPolicy(model,dir);
+        receipt=inverted&&await certify(inverted);
         if(!receipt)return error(503,unavailable);
       }
       const {verdict,text,sources}=narrative;

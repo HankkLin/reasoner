@@ -29,6 +29,16 @@ Lean establishes consequences of the extracted model. It cannot certify that eve
 
 ## Speed, cost and exploration
 
+### Case-specific Lean proofs
+
+The [Taiwan law formalization](https://github.com/madeyexz/taiwan-law-lean/tree/d6cf2d947faa5e824f0b3e023c284a3a4b74eaa1) separates lookup, a translated interpretation and a theorem over the cases satisfying an interpretation. Apply that distinction to arbitrary policies. The user supplies no proofs. Only fixed templates and locally validated numbers can enter the Lean process.
+
+After the native check, generate and kernel-check new theorems for the uploaded case. For a definite answer, prove both feasibility and the implication. For a conflict, prove the example is reachable, derive a contradiction and exhibit a way to satisfy the remaining conflicting rules when each one is omitted. For a clear finding, supply a choice of compliant outcomes for every allowed starting situation in the extracted model. For uncertainty, construct two possible outcomes and prove sufficient conditions when available. A contradictory premise proves no substantive answer. Show theorem summaries, assumptions, decisions, rule IDs, linked text and the exact proof in the optional technical download.
+
+Extend this to supported quantitative limits with Lean arithmetic. Preserve units, actor and effective time. Do not let a point estimate or a few boundary examples stand in for a quantified claim. Support other clause structures incrementally and surface unsupported interpretations.
+
+### Reuse and request cost
+
 - Reuse the extracted document and its last validated interpretation within the current tab. Reuse exact matches and check a changed premise locally when the symbols and scope match. For a new topic or necessary exception, read the source again. Clear the session on reset or reload.
 - Keep the second request compact. Send only the question, checked outcomes and numbered evidence. Measure cost and latency from actual provider usage. Target a median below $0.02 with a conservative $0.10 estimate limit for an analysis. Allow at most two concurrent provider requests, suppress duplicate clicks and respect service rate limits. No total test budget or hourly quota.
 - Show the answer first, followed by authentic counterexamples and a coverage summary. Link each relevant step to its original passage. Offer reversible “What if?” checks on observed conditions. Prefer source text highlights when exact PDF coordinates are unavailable. Do not count blocked situations as distinct contradictions.

@@ -103,6 +103,14 @@
   .pa-vocab{grid-template-columns:minmax(0,1fr)}
 }
 
+.pa-proved>p{color:var(--muted);font-size:15px}
+.pa-proved h2{font-size:26px}
+.pa-proved details{border-top:1px solid var(--line);padding:13px 0}
+.pa-proved details:last-child{padding-bottom:0}
+.pa-proved summary{line-height:1.5}
+.pa-proved details p{font-size:15px}
+.pa-proved small{color:var(--muted);overflow-wrap:anywhere}
+
 .pa .pa-see{color:var(--green);font-size:14px;padding:6px 0;display:inline-flex;gap:6px;align-items:center;text-decoration:underline;text-underline-offset:4px}
 .pa .pa-original{white-space:pre-wrap;overflow-wrap:anywhere;max-height:52vh;overflow:auto;padding:14px;font:18px/1.6 var(--serif);background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
 .pa .pa-original mark{color:#272411;background:#ffdf89;box-decoration-break:clone}
