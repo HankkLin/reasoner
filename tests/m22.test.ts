@@ -7,6 +7,7 @@ import {meteredProvider,withCapacity,translationSettings} from "../server/analys
 import {join} from "node:path";
 import {matchesReceipt} from "../server/shared/evidence.ts";
 import {indexPassages} from "../server/passages.ts";
+import {focus} from "../server/focus.ts";
 import {selection} from "../server/shared/translation.ts";
 import {listen} from "../scripts/http.ts";
 import {startPreview} from "../scripts/preview.ts";
@@ -334,6 +335,20 @@ test("a file needs one action, no provider UI or manual rules, and a failed serv
     expect(requests).toHaveLength(1);
   }finally{await browser.close();await pair.stop()}
 },40000);
+
+test("a single short page can still contain more clauses than fit in one check",async()=>{
+  const page={page:1,text:Array.from({length:51},(_,i)=>"Clause "+(i+1)+" applies.").join(" ")};
+  let calls=0;
+  const providerForDensePage=async()=>{
+    calls++;
+    return provider({topics:[{title:"Start",lines:[1]},{title:"Last",lines:[51]}]});
+  };
+  const groups=await focus(indexPassages({pages:[page],question:""}),providerForDensePage,"offline",new AbortController().signal);
+  expect(groups).toHaveLength(2);
+  expect(calls).toBe(1);
+  await focus(indexPassages({pages:[page],question:"Is clause 1 applicable?"}),providerForDensePage,"offline",new AbortController().signal);
+  expect(calls).toBe(1);
+});
 
 test("a long blank scan checks two independent topics, surfaces conflict first and retains a useful partial result",async()=>{
   const pair=await testPreview(),dir=join(pair.root,"builds",pair.version);

@@ -1,5 +1,15 @@
 # Asterisk
 
+**Upload a document and ask what its rules mean.** Open the [document preview](http://127.0.0.1:4183/) and choose **Open a file**, or paste text. Leave the question blank to look for conflicts. A question can ask for a decision or an explanation, such as “What happens to my access after I change plans?” Choose **Analyze** once.
+
+Read the answer, then select **View in document** to check the passage. **Logic replay** steps through a case. **What Lean proved** shows the checked implications and counterexamples. **View Lean code** opens optional technical material and a downloadable proof. Ask another question without uploading again.
+
+This is a development preview. It reads text PDFs up to 50 MB and 500 pages, subject to text extraction limits, and UTF-8 TXT or Markdown up to 2 MB. Image-only pages need readable text. Analyze sends the extracted text and question to an external AI service and can incur charges. Keep sensitive documents out of the preview. The local checker verifies the interpretation of selected rules. A limited scan cannot establish that a whole document is consistent or determine legal rights beyond the supplied text.
+
+[How document analysis works](docs/HOW_IT_WORKS.md) explains the stages, assumptions and boundaries. [Progress](PROGRESS.md) separates live results from offline checks.
+
+## Earlier offline examples
+
 **Find the hidden condition that changes a decision.** Asterisk checks a proposed rule against a promise, finds an example where it breaks and lets you try a repair on the same facts.
 
 A student buys lifetime course access, then adds Pro. Both purchases grant the course. Turning off renewal keeps access until the paid period ends. At expiry, removing every benefit in Pro also removes a course the student still owns. Step through the purchases and change one action to see which benefits stay.
@@ -8,7 +18,7 @@ The creator policy is hypothetical. It makes no claim about a defect in Whop. Th
 
 [How Asterisk works](docs/HOW_IT_WORKS.md) walks through a rule, the purchases that expose a conflict and the exact change that fixes it.
 
-## Try it
+### Try the original examples
 
 - Start with the membership example. Enter a short expiry rule such as “When Pro expires, remove all Pro benefits. Keep lifetime access.” Review the action and the benefits of each purchase. Confirm, step to expiry, choose **Repair rule** and open **View proof**.
 - Choose **Examples → Graduation plan**. Mark **Foundations** complete and watch the earliest finish move from spring 2028 to spring 2027. The exact search supports eight courses over six terms, then independently validates the schedule.
@@ -23,7 +33,7 @@ Each example supplies a focused question. The offline parser understands a limit
 | Verified | The matching Lean operation ran successfully. Its scope is described below. |
 | Unknown | A required input is missing or the checker reached its limit. |
 
-## Policy input
+## Membership example input
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits. You can also ask “Will I lose access to Workshop when Gold expires?” or “What happens to Workshop when Gold ends?” with a rule for Gold.
 
@@ -111,6 +121,10 @@ In a new checkout run `npm ci` once to populate the local installation and npm c
 
 Run `npm run dev` for development at [127.0.0.1:5173](http://127.0.0.1:5173) with the API on port 5174. Restart on server changes.
 
+### Document preview on develop
+
+With the isolated environment active, use a local ignored `private/openai.env` file with a single `OPENAI_API_KEY` entry. Keep the key out of browser settings and Git. Build a clean commit once with `npm run build`, then use `npm run preview:documents`. The local reader opens at [127.0.0.1:4183](http://127.0.0.1:4183/) with the API on 4184. The default revision comes from `.preview/documents.txt` if present, otherwise the current commit at startup. Existing tabs stay on their pinned revision. Reopen the root link to load the selected build.
+
 ### Stable preview
 
 From a clean checkout, build once per commit. In PowerShell run the following commands.
@@ -138,6 +152,8 @@ Open **Offline copy** for the build number and third-party notices. A successful
 Run `npm test` during editing or `npm run verify -- --through m13` for cumulative development checks. Targets start at m01. Each uses fresh loopback ports, independent browser profiles and private logs. Missing suites, skips, failed assertions and invalid milestone names block promotion.
 
 Run `npm run verify -- --through m15` or its alias `npm run release:check` from a clean commit for the complete technical release check. The earlier `npm run verify -- --through m14` target remains available. Both targets repeat their checks in a Git archive with a separate offline `npm ci` from the populated cache. The comparison covers browser assets, API files, the native Lean executable, its manifest and the standalone HTML file. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
+
+For document analysis, `npm run verify -- --through m24` includes the prior suites and repeats them in the isolated archive. These checks use no paid services. Assess the live document journey separately under the [validation protocol](docs/VALIDATION.md#document-analysis-acceptance).
 
 After publication, `npm run release:status` checks the remote m15 tag and main branch, local main, both stable ports, matching proof and the scripted demonstration with external browser requests blocked. This command requires Git remote access. It makes no publication or account changes.
 

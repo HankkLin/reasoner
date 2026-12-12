@@ -82,6 +82,26 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("independent incompatible duties in the same or different circumstances get separate proofs",async()=>{
+  const pair=await testPreview();
+  try{
+    for(const separate of [false,true]){
+      const model:PolicyModel={facts:["Junior member"],outcomes:["Wear badge","Share email"],
+        rules:[r([1],2),r([1],-2),r([separate?-1:1],3),r([separate?-1:1],-3)],given:[],ask:0,unresolved:[]};
+      const proof=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(proof?.answer.verdict).toBe("conflict");
+      expect(await matchesReceipt(model,proof!)).toBe(true);
+      const {additional}=certificate(proof!);
+      expect(additional).toHaveLength(1);
+      const first=proof!.answer.core.join();
+      expect([first,additional[0].rules.join()].sort()).toEqual(["1,2","3,4"]);
+      expect(additional[0].values).toEqual([separate&&first==="1,2"?-1:1]);
+      expect(leanFile(proof!)).toContain("theorem additionalConflict1");
+      expect(proof?.proof?.names.filter(n=>n.startsWith("additionalConflict1Without"))).toHaveLength(2);
+    }
+  }finally{await pair.stop();}
+},30000);
+
 test("Lean proves sufficient combinations and the consequence of dropping each condition",async()=>{
   const pair=await testPreview();
   try{

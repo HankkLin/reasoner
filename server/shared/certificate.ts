@@ -76,12 +76,57 @@ function smallestGroup(ids:number[],seeds:number[],opposite:number[]){
   }
 }
 
+// The native checker supplies every blocked situation and the first minimal
+// conflict. Search for up to two more distinct groups, including those that
+// arise in that very same situation. Rule masks fit the 20-clause bound.
+function otherConflicts(p:CheckerInput,a:Receipt["answer"]){
+  const bit=(r:Rule)=>1<<(r.id-1);
+  const mask=(group:Rule[])=>group.reduce((m,r)=>m|bit(r),0);
+  const scope=p.rules.filter(r=>r.scope),duties=p.rules.filter(r=>!r.scope);
+  const found=[mask(duties.filter(r=>a.core.includes(r.id)))];
+  const groups:{rules:Rule[];context:number;example:number;without:number[]}[]=[];
+  for(const context of a.blocked){
+    const choices:{w:number;broken:number}[]=[];
+    for(let w=context;w<2**(p.facts+p.outcomes);w+=2**p.facts){
+      if(!p.given.every(n=>holds(w,n))||!scope.every(r=>allows(w,r)))continue;
+      choices.push({w,broken:mask(duties.filter(r=>!allows(w,r)))});
+    }
+    if(!choices.length)throw Error("A conflict must be reachable");
+    const feasible=(subset:number)=>choices.find(c=>!(c.broken&subset));
+    function another(subset:number):number{
+      if(feasible(subset))return 0;
+      // A genuinely different minimal conflict must omit at least one
+      // rule from every still-active conflict we have already proved.
+      const known=found.find(group=>(group&subset)===group&&!feasible(group));
+      if(known){
+        for(const rule of duties)if(known&bit(rule)){
+          const candidate=another(subset&~bit(rule));
+          if(candidate)return candidate;
+        }
+        return 0;
+      }
+      for(const rule of duties)if(!feasible(subset&~bit(rule)))subset&=~bit(rule);
+      return subset;
+    }
+    while(groups.length<2){
+      const conflict=another(mask(duties));
+      if(!conflict)break;
+      found.push(conflict);
+      const rules=duties.filter(r=>conflict&bit(r));
+      groups.push({rules,context,example:choices[0].w,without:rules.map(r=>feasible(conflict&~bit(r))!.w)});
+    }
+    if(groups.length===2)break;
+  }
+  return groups;
+}
+
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
 export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Receipt,"input"|"answer"|"numeric"|"fields"|"actions">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
   const triggers:Trigger[]=[];
+  const additional:{values:number[];rules:number[]}[]=[];
   const comparisons:{left:number;right:number;forward:boolean;backward:boolean}[]=[];
   const facts=nums(p.facts),all=nums(p.facts+p.outcomes),outcomes=all.slice(p.facts);
   const scope=p.rules.filter(r=>r.scope);
@@ -163,6 +208,18 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
         const w=a.examples.find(w=>rest.every(r=>allows(w,r)));
         if(w===undefined)throw Error("Missing minimality witness");
         example("withoutRule"+rule.id,"The other rules in this conflict can coexist without rule "+rule.id,w,premises,rest);
+      }
+      for(const [i,group] of otherConflicts(p,a).entries()){
+        const id="additionalConflict"+(i+1);
+        const values=[...new Set([...witnesses(group.context,facts),...p.given])];
+        const ids=group.rules.map(r=>r.id);
+        additional.push({rules:ids,values});
+        example(id+"Reachable","The other conflict has a possible starting situation",group.example,values,scope);
+        universal(id,"Another conflict involves rules "+ids.join(", "),values,[...scope,...group.rules]);
+        for(const [j,rule] of group.rules.entries()){
+          example(id+"Without"+rule.id,"This group allows a decision without rule "+rule.id,
+            group.without[j],values,[...scope,...group.rules.filter(r=>r!==rule)]);
+        }
       }
       break;
     }
@@ -337,5 +394,5 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
     if(!occurs)possible("optionalAction","An action can be allowed without being required",allowed,-required);
   }
   lines.push("","end DocumentProof","");
-  return {code:lines.join("\n"),statements,comparisons,triggers};
+  return {code:lines.join("\n"),statements,comparisons,triggers,additional};
 }

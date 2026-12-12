@@ -1,6 +1,7 @@
 import {z} from "zod";
 import type {Provider} from "./translate.ts";
 import type {indexPassages} from "./passages.ts";
+import {limits} from "./shared/policy.ts";
 
 type Source=ReturnType<typeof indexPassages>;
 const scope=z.strictObject({lines:z.array(z.number().int()).min(1).max(16)});
@@ -19,7 +20,10 @@ export async function focus(source:Source,send:Provider,token:string,signal:Abor
   const scan=!source.payload.question;
   const full=[{pages:source.payload.pages,partial:source.partial}];
   const originalSize=Buffer.byteLength(JSON.stringify(source.payload));
-  if(originalSize<15500)return full;
+  // A dense one-page list can exceed the model's rule capacity while
+  // still being cheap to read in full for a particular question.
+  const count=source.payload.pages.reduce((n,p)=>n+Object.keys(p.lines).length,0);
+  if(originalSize<15500&&(!scan||count<=limits.rules))return full;
   const locations=source.payload.pages.flatMap(({page,lines})=>Object.entries(lines).map(([id,text])=>({page,id:Number(id),text})));
   const input=JSON.stringify({question:source.payload.question,lines:Object.fromEntries(locations.map((entry,i)=>[i+1,entry.text]))});
   const response=await send("https://api.openai.com/v1/responses",{

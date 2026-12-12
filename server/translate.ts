@@ -5,6 +5,7 @@ import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {z} from "zod";
 import {translationSettings} from "./analysisProvider.ts";
+import {limits} from "./shared/policy.ts";
 import {proposalSchema,readProposal,selection,type Selection} from "./shared/translation.ts";
 
 export type Provider=(url:string,init:RequestInit)=>Promise<Response>;
@@ -57,12 +58,15 @@ export async function translateScope({source,scope,send,input,token,deadline,rep
     deadline.throwIfAborted();
     const body=JSON.stringify({pages:scope.pages,question:input.question});
     const settings=translationSettings(body,retry,secondary);
+    const compactScan=!input.question&&!scope.partial&&
+      scope.pages.reduce((n,p)=>n+Object.keys(p.lines).length,0)<=limits.rules;
     const response=await send(endpoint,{
       method:"POST",redirect:"error",signal:deadline,
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
       body:JSON.stringify({
         ...settings,store:false,
-        instructions:instructions+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:body,
+        instructions:instructions+(compactScan?
+          "\nThis is a short whole-document scan. Include every operative rule that fits safely within the limits, including separate groups of duties on distinct actions, people or times. Keep the groups separate with correct triggers. Never drop an independent group merely to focus on a single decision. If a group cannot fit, name the missing coverage in assumptions.":"")+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:body,
         text:{format:{type:"json_schema",name:"policy_reading",strict:true,schema}}
       })
     });

@@ -1,4 +1,18 @@
-# How Asterisk checks a rule
+# How Asterisk reads a document
+
+Open the [document preview](http://127.0.0.1:4183/). Upload a readable PDF, TXT or Markdown file, or paste text. A blank question asks for a conflict scan. You can also ask a question in your own words. Choose **Analyze**. You do not need to know the relevant rules in advance.
+
+1. **Read the text.** The browser extracts text and page numbers. Check a layout or unreadable-page warning before relying on the answer. Files containing only scans have no text to analyze. The application sends readable text and the question after you choose Analyze. The original filename and binary file stay in the browser.
+2. **Interpret the document.** For dense or long scans, a selection pass looks for connected passages, definitions and exceptions. Up to two topics receive separate checks. A language model maps statements to numbered conditions, outcomes and citations. The server restores the original wording from each reference, rejects invalid references and enforces the allowed structure. It keeps quantities, dates, actors and permissions separate when the translation identifies those distinctions.
+3. **Check the logic.** The local [Lean program](../formal/reason/Logic.lean) searches the allowed starting situations and choices. In a conflict there is a reachable situation in which every choice breaks a requirement. A rule group is minimal if removing any one member allows the others to hold. Several groups can conflict independently. For a yes/no question the checker explores both possibilities. For an open question it identifies consequences common to every compliant outcome.
+4. **Prove the finding.** The [proof generator](../server/shared/certificate.ts) builds Lean statements from checked numbers. It can prove sufficient combinations of circumstances, exhibit counterexamples when a condition is removed and prove whole-number bounds across a range. A local Lean process checks the generated code. The browser checks the evidence and proof fingerprint. Document text and model output cannot supply Lean tactics.
+5. **Explain it.** A second model request describes the result using the cited rules. The app checks the verdict and source references and withholds an answer when the reading is disputed. A person can follow the replay, open highlighted passages or download the proof from **View Lean code**. The download uses numbered propositions. Its key is in the technical view.
+
+**What can change the answer?** A different date, eligibility condition or exception can change which rules apply. When available, **What if?** rechecks the current interpretation locally. Restore the original answer to undo the change. Reopening a completed answer in the same tab reuses it. A new question, a different source or an explicit re-read can incur another charge. Clearing the source or reloading ends the tab's cache.
+
+**Where the check ends.** Each group can use up to 8 independent facts, 10 outcomes, 13 total statements and 20 rules. The search can display up to three distinct conflict groups per interpretation. A result applies to the modeled clauses. The translation can miss a qualification, conflate two events or choose the wrong topic. A Lean proof certifies the consequences of the interpretation. It cannot certify that the interpretation captures the entire document or all relevant law.
+
+## The separate membership example
 
 You can start with a rule, a question or a policy excerpt. You do not need the full document and a separate question.
 

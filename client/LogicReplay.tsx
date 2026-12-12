@@ -94,6 +94,12 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     <div className="pa-between"><h2>What Lean proved</h2>
       <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
     <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {proof.additional.map(({values,rules},i)=><div className="pa-difference" key={"conflict"+i} data-other-conflict="">
+      <strong>Another conflict · Rules {rules.join(", ")}</strong>
+      {!!values.length&&<Conditions model={model} values={values}/>}
+      <p>These rules cannot all be followed in this situation. Removing any one from this group makes the others compatible.</p>
+      <ol>{rules.map(n=><li key={n}><ClauseText model={model} r={model.rules[n-1]}/></li>)}</ol>
+    </div>)}
     {proof.triggers.map(({kind,values,conditional})=><div key={kind} data-combination={kind} className="pa-difference">
       <strong>{kind==="conflict"?"What forces the conflict":kind==="yes"?"When the answer is yes":"When the answer is no"}</strong>
       {values.length?<><p>{conditional?"Given your starting facts, ":"In the rules checked, "}
@@ -186,6 +192,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
     automatic&&a.verdict==="clear"?"No conflict in the rules checked":
     automatic&&a.verdict==="undetermined"&&[...a.forYes,...a.forNo].some(i=>Math.abs(i)<=model.facts.length)?"It depends":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
+  const more=conflict&&receipt.proof?receipt.proof.names.filter(n=>/^additionalConflict\d+$/.test(n)).length:0;
   function select(i:number,focus=false){
     if(i<0||i>=items.length)return;
     setIndex(i);
@@ -198,6 +205,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
         {incomplete?"The local rule check completed, but the explanation could not be verified. The evidence below applies only to the extracted rules.":
           automatic?.explanation?.text??summary(model,receipt)}</p></div>
       {context.length>0&&<Conditions model={model} values={context}/>}
+      {more>0&&<p className="pa-qualifier">{more} more {more===1?"conflict":"conflicts"} verified. See “What Lean proved” below.</p>}
       <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
         {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
           a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
