@@ -75,7 +75,7 @@ export default function Analyze(){
     </div>
     {!session||!m?<><h1>What do the rules allow?</h1>
       <p className="lead">Look for a conflict or ask a specific question. Follow each conclusion back to the words that support it.</p>
-      <ReadingDesk source={source} update={updateSource} review={next=>open(next,true)}/>
+      <ReadingDesk source={source} update={updateSource} review={next=>open(next,next.origin==="Manual")}/>
       <Samples choose={open}/>
       <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p>
     </>:<>
@@ -95,13 +95,16 @@ export default function Analyze(){
       </div>:<section className="pa-panel">
         <div className="pa-between"><h2>Review the rules</h2><span className="eyebrow">{m.ask?"Question":"Conflict scan"}</span></div>
         {session.note&&<p>{session.note}</p>}
+        {session.origin==="OpenAI"&&<p>Check the source and interpretation side by side below. Only the listed rules are included. Correct missing terms or exceptions before continuing.</p>}
+        {m.unresolved.length>0&&<div className="pa-warning"><strong>Edit rules to resolve these points</strong>
+          <ul>{m.unresolved.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
         <div className="pa-actions">
           <button className="secondary" onClick={()=>open(session,true)}>Edit rules</button>
           {session.pages&&<button onClick={()=>open()}>Back to document</button>}
         </div>
         {m.given.length>0&&<Conditions model={m} values={m.given}/>}
         <div className="pa-review">{m.rules.map((r,i)=><article key={i}>
-          <span>{i+1}</span><div><div>{r.kind==="scope"&&<b>Scope · </b>}{r.quote}</div>
+          <span>{i+1}</span><div><div>{session.pages&&<b>Page {r.page} · </b>}{r.kind==="scope"&&<b>Scope · </b>}{r.quote}</div>
           <small><ClauseText r={r} model={m}/></small></div>
         </article>)}</div>
         <div className="pa-between pa-controls">

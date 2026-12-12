@@ -54,6 +54,10 @@
 .pa-desk textarea{margin:12px 0;background:#fbfaf6;font:19px/1.5 var(--serif);min-height:120px}
 .pa-desk details{font-size:14px;margin-top:12px}
 .pa-desk pre{white-space:pre-wrap}
+dialog:has(.pa-consent){width:min(94vw,680px)}
+.pa-consent .pa-source{max-height:32vh;overflow-wrap:anywhere}
+.pa-consent>p{font-size:15px}
+.pa-desk .pa-controls .pa-actions{gap:8px}
 .pa-desk label:not(.pa-question){display:flex;align-items:flex-start;gap:9px;font-weight:500;font-size:14px}
 .pa-desk input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--green);margin:2px 0 0}
 .pa-desk .pa-question{margin-top:18px}
