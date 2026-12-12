@@ -191,7 +191,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
             setRecurring(e.target.value); setSubSource(undefined);
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
-          <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
+          <small>Enter names separated by commas. Keep any conditions in the proposed rule.</small>
           {!valid && <p role="alert">{absent && oneTime && subscription
             ? "“" + focus + "” is missing from the lists. Check the spelling or choose a different benefit."
             : lifetime.length>1200 || recurring.length>1200

@@ -1,14 +1,35 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { possibleCondition } from "../server/shared/conditions.ts";
 import { Icon } from "./Controls.tsx";
 import { lineRange, type Paragraph } from "./document.ts";
 
 // These cues help the reader look for qualifiers. They never select,
 // exclude or approve any passage. The complete source remains visible.
-const condition=/\b(?:unless|except|exceptions?|excluding|only (?:if|when)|provided (?:that|however)|subject to|otherwise|even if|notwithstanding|however|if)\b/iu;
+function conditionRange(text:string) {
+  const normalized=text.normalize("NFKC");
+  const match=possibleCondition.exec(normalized);
+  if(!match) return;
+  const end=match.index+match[0].length;
+  if(normalized===text) return {at:match.index,end};
+
+  // A ligature or combining mark can change the offsets. Highlight the
+  // original graphemes without rewriting or clipping the selected text.
+  let at=0, offset=0;
+  for(const item of new Intl.Segmenter("en").segment(text)) {
+    if(offset<=match.index) at=item.index;
+    offset+=item.segment.normalize("NFKC").length;
+    if(offset>=end) return {at,end:item.index+item.segment.length};
+  }
+}
+
 function find(parts:Paragraph[],value:string) {
   if(value.length>120) return [];
-  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu") : condition;
+  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu") : undefined;
   return parts.flatMap((part,index)=>{
+    if(!pattern) {
+      const range=conditionRange(part.text);
+      return range ? [{index,...range}] : [];
+    }
     const match=pattern.exec(part.text);
     return match ? [{index,at:match.index,end:match.index+match[0].length}] : [];
   });

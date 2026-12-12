@@ -31,6 +31,7 @@ test.each([1280,390,320])("find literal phrases and signs of conditions without 
     parts[75]="Keep lifetime access.";
     parts[76]="Section 2.1 Exceptions";
     parts[77]="Unless a refund is pending.";
+    parts[110]="Another source of ﬁne print, ｓｕｂｊｅｃｔ ｔｏ approval.";
     parts[199]="Other mention of ATLAS and [C++].";
     await page.goto(pair.url);
     await click("Use a document");
@@ -51,7 +52,10 @@ test.each([1280,390,320])("find literal phrases and signs of conditions without 
     const y=async (item:typeof row)=>(await item.boundingBox())!.y;
     expect(Math.abs(await y(row)-await y(edit))).toBeLessThan(8);
     await see(current).toContainText("Gift certificates");
-    await see(page.locator("[data-matches]")).toContainText("1 of 3");
+    await see(page.locator("[data-matches]")).toContainText("1 of 4");
+    await click("Previous match");
+    await see(current.locator("mark")).toHaveText("ｓｕｂｊｅｃｔ ｔｏ");
+    await click("Next match");
     await click("Next match");
     await see(current).toContainText("Section 2.1 Exceptions");
     await see(current).toBeInViewport();

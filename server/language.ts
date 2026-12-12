@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { benefitList, consistentLabels } from "./shared/benefits.ts";
+import { possibleCondition } from "./shared/conditions.ts";
 import { policy } from "./shared/entitlements.ts";
 
 const request = z.strictObject({
@@ -145,8 +146,10 @@ function writtenBenefits(raw:string) {
   const labels=benefitList(raw);
   if(!labels) return;
   for(const label of labels) {
+    const normalized=label.normalize("NFKC");
     if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M}'’+ -]*$/u.test(label) ||
-      label.toLowerCase().split(/[ -]+/).some(word=>ambiguousNames.has(word))) return;
+      possibleCondition.test(normalized) ||
+      normalized.toLowerCase().split(/[ -]+/).some(word=>ambiguousNames.has(word))) return;
   }
   return labels;
 }
@@ -171,6 +174,12 @@ function readQuestion(line:string) {
   return {target,benefit};
 }
 
+function clarifyName(original:string,source:string,fallback:string) {
+  return possibleCondition.test(source.normalize("NFKC"))
+    ? "Check “" + original + "”. This may include a condition. Asterisk can’t decide access that depends on it. If it’s just a name, enter it in the benefit fields during review."
+    : fallback;
+}
+
 export function parseRule(data: unknown): Interpretation {
   const validated = request.safeParse(data);
   if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
@@ -179,6 +188,7 @@ export function parseRule(data: unknown): Interpretation {
   const parts = text.split(/[.;!\n]+|(?<=\?)\s+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
   const clauses: Clause[] = [];
   const grants=new Map<string,string[]>();
+  let invalidList=false;
   const issues: string[] = [];
   let question: Interpretation["question"];
   let target: string | undefined;
@@ -189,7 +199,9 @@ export function parseRule(data: unknown): Interpretation {
       const name=named[1], key=name.toLowerCase();
       const names=writtenBenefits(named[2]);
       if (!names) {
-        issues.push("Check “" + original + "”. List 1 to 8 distinct benefit names with commas. Put any conditions in separate sentences.");
+        invalidList=true;
+        issues.push(clarifyName(original,named[2],
+          "Check “" + original + "”. List 1 to 8 distinct benefit names with commas. Put any conditions in separate sentences."));
       } else if (grants.has(key)) {
         issues.push("Give one complete benefit list for " + name + ".");
       } else {
@@ -203,7 +215,8 @@ export function parseRule(data: unknown): Interpretation {
     if (line.includes("?")) {
       const query=readQuestion(original.replace(/\p{Zs}+/gu," "));
       if (!query) {
-        issues.push("Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires.");
+        issues.push(clarifyName(original,original,
+          "Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires."));
       } else if (question) {
         issues.push("Use one question at a time. You can still check all benefits.");
       } else {
@@ -236,7 +249,7 @@ export function parseRule(data: unknown): Interpretation {
   if (target && question && question.target.toLowerCase()!==target.toLowerCase())
     issues.push("Your question names " + question.target + " but the rule ends " + target + ". Use the same plan in both.");
   let mappings: Interpretation["mappings"];
-  if (target && grants.size) {
+  if (target && grants.size && !invalidList) {
     const lifetime=grants.get("lifetime");
     const recurring=grants.get(target.toLowerCase());
     if (!lifetime || !recurring) issues.push("Provide both lists, such as “Lifetime grants: Course. " + target + " grants: Course, Chat.” You can also remove both lines and enter the benefits in review.");

@@ -1,3 +1,5 @@
+import { possibleCondition } from "../server/shared/conditions.ts";
+
 // Keep the entire source in the dialog. Only the requested paragraphs and
 // their line numbers can pass the boundary into the rule editor.
 export const byteLimit=64*1024;
@@ -43,10 +45,10 @@ export function excerptQuestion(focus?:string) {
 // Catch obvious continuations, including Markdown list items and headings.
 // This cue supplements the reader's review of every omitted paragraph.
 export function startsCondition(text:string) {
-  const body=text.replace(/^[\s*#_>+~•-]+/u,"")
+  const body=text.normalize("NFKC").replace(/^[\s*#_>+~•-]+/u,"")
     .replace(/^(?:(?:section|clause)\s+)?(?:\d+(?:\.\d+)*(?:[.)]\s*|\s+)|[a-z][.)]\s*)/iu,"")
     .replace(/^[*_]+/u,"");
-  return /^(?:unless|except|exceptions?|excluding|but|only (?:if|when)|provided (?:that|however)|subject to|however|otherwise|if|even if|notwithstanding)\b/i.test(body);
+  return /^but\b/i.test(body) || possibleCondition.exec(body)?.index===0;
 }
 
 export type SourceText={text:string;starts?:number[]};
