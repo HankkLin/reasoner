@@ -48,7 +48,7 @@ export async function checkPolicy(model:PolicyModel,dir:string,timeout=2000):Pro
     const build=await inspectBuild(dir);
     const [answer]=await execute(build.file,[input],timeout);
     return {answer,source:logicSource,modelId:digest(JSON.stringify(policyModel.parse(model))),input,logic:build.logic,
-      numeric:arithmetic(model),fields:assignments(model)};
+      numeric:arithmetic(model),fields:assignments(model),actions:model.actions};
   }catch{return null;}
 }
 

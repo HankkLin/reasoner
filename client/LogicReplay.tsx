@@ -94,6 +94,7 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     <div className="pa-between"><h2>What Lean proved</h2>
       <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
     <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {!!model.actions?.length&&<p className="pa-qualifier">In a compliant case, a required action happens and a performed action must be permitted. An allowed action can still be optional.</p>}
     {model.fields?.map((f,i)=><div className="pa-scale" key={"field"+i}>
       <strong>{f.label} · one value at a time</strong>
       <div>{f.options.map(v=><span key={v.id}>{v.value}</span>)}</div>
@@ -124,7 +125,7 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
       {s.values.length>0&&<><p>{s.values.length===model.facts.length+model.outcomes.length?
         "One concrete case that satisfies this statement":"Starting conditions for this statement"}</p>
         <Conditions values={s.values} model={model}/></>}
-      {s.rules.length>0&&<div>{s.rules.map(id=><p key={id}><b>Rule {id} · Page {model.rules[id-1].page}</b>
+      {s.rules.length>0&&<div>{s.rules.map(id=><p key={id}><b>{model.rules[id-1].kind==="scope"?"Scope":"Rule"} {id} · Page {model.rules[id-1].page}</b>
         <br/><ClauseText r={model.rules[id-1]} model={model}/></p>)}</div>}
       <small>Lean theorem · <code>{s.name}</code></small>
     </details>)}

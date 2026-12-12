@@ -42,7 +42,7 @@ function choices(p:CheckerInput){
 
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
-export function certificate({input:p,answer:a,numeric,fields}:Pick<Receipt,"input"|"answer"|"numeric"|"fields">){
+export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Receipt,"input"|"answer"|"numeric"|"fields"|"actions">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
   const comparisons:{left:number;right:number;forward:boolean;backward:boolean}[]=[];
@@ -227,6 +227,26 @@ export function certificate({input:p,answer:a,numeric,fields}:Pick<Receipt,"inpu
       add("noSingleValue","No single whole-number entry meets both requirements",
         [...signature,"    : False := by","  exact incompatibleDuties "+values.join(" ")],core,target.values);
     }
+  }
+  for(const [i,{required,occurs,allowed}] of (actions??[]).entries()){
+    const possible=(name:string,title:string,first:number,second:number)=>{
+      if(!first||!second)return;
+      const given=[...new Set([...p.given,first,second])];
+      // Prefer a witness in which the cited clauses apply together over
+      // an arbitrary world in which the action is left unconstrained.
+      const support=[first,second].map(n=>p.rules.filter(r=>!r.scope&&r.then===n));
+      let best:number|undefined,score=-1;
+      for(let w=0;w<2**all.length;w++){
+        if(!given.every(n=>holds(w,n))||!p.rules.every(r=>allows(w,r)))continue;
+        const hits=support.filter(group=>group.some(r=>r.when.every(n=>holds(w,n)))).length;
+        if(hits>score){best=w;score=hits;}
+        if(score===2)break;
+      }
+      if(best!==undefined)example(name+(i+1),title,best,given,p.rules);
+    };
+    possible("voluntaryAction","An action can happen without being required",occurs,-required);
+    possible("unusedPermission","A permitted action can be left undone",allowed,-occurs);
+    if(!occurs)possible("optionalAction","An action can be allowed without being required",allowed,-required);
   }
   lines.push("","end DocumentProof","");
   return {code:lines.join("\n"),statements,comparisons};

@@ -147,3 +147,41 @@ test("each verdict produces a kernel-checked theorem with no document text in Le
     expect(output).toContain("incompatibleDuties");
   }finally{await pair.stop();}
 },100000);
+
+test("an action can happen voluntarily but a requirement conflicts with a prohibition",async()=>{
+  const pair=await testPreview();
+  try{
+    const check=async(first:string,second:string,premise:string,conclusion:string)=>{
+      const input={pages:[{page:1,text:first+" "+second}],question:""};
+      const terms={need:"The station has a duty to send a reminder",send:"The station sends a reminder",may:"The station is allowed to send a reminder"};
+      const draft={facts:[],outcomes:Object.entries(terms).map(([id,label])=>({id,label})),
+        rules:[{kind:"rule",when:[],then:premise,quote:first,page:1},{kind:"rule",when:[],then:conclusion,quote:second,page:1}],
+        actions:[{required:"need",occurs:"send",allowed:"may"}],given:[],ask:"",assumptions:[],unresolved:[]};
+      expect(()=>readProposal(input,{...draft,actions:[{required:"send",occurs:"send",allowed:"may"}]})).toThrow();
+      const {model}=readProposal(input,draft);
+      expect(model.rules.slice(2).map(r=>[r.when[0],r.then])).toEqual([[1,2],[2,3]]);
+      const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(await matchesReceipt(model,receipt!)).toBe(true);
+      expect(await matchesReceipt(model,{...receipt!,actions:[]})).toBe(false);
+      return receipt!;
+    };
+    const waiver=await check("The station has no duty to send a reminder.","The station will send it.","!need","send");
+    expect(waiver.answer.verdict).toBe("clear");
+    expect(waiver.proof?.names).toContain("voluntaryAction1");
+    expect(leanFile(waiver)).toContain("theorem voluntaryAction1");
+    // The selected example should actually trigger both provisions if
+    // possible, not just choose voluntary action in an unrelated case.
+    const conditions={facts:["Late request","Accepted address"],outcomes:["Reminder required","Reminder sent"],
+      rules:[{when:[1],then:-3,kind:"rule",page:1,quote:"Late requests require no reminder."},
+        {when:[2],then:4,kind:"rule",page:1,quote:"We send reminders to accepted addresses."},
+        {when:[3],then:4,kind:"scope",page:1,quote:"We send reminders to accepted addresses."}],
+      given:[],ask:0,unresolved:[],actions:[{required:3,occurs:4,allowed:0}]} satisfies PolicyModel;
+    const checked=await checkPolicy(conditions,join(pair.root,"builds",pair.version));
+    expect(certificate(checked!).statements.find(t=>t.name==="voluntaryAction1")?.values).toEqual([1,2,-3,4]);
+    const option=await check("The station may send a reminder.","The station will not send it.","may","!send");
+    expect(option.proof?.names).toContain("unusedPermission1");
+    const conflict=await check("The station must send a reminder.","The station is forbidden to send it.","need","!may");
+    expect(conflict.answer.verdict).toBe("conflict");
+    expect(conflict.answer.core).toEqual([1,2]);
+  }finally{await pair.stop()}
+},30000);

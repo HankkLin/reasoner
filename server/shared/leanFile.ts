@@ -7,7 +7,7 @@ function prop(n:number) {
   return (n<0?"¬ ":"")+"p"+Math.abs(n);
 }
 
-export function application({input:p,answer:a,proof,numeric,fields}:Receipt) {
+export function application({input:p,answer:a,proof,numeric,fields,actions}:Receipt) {
   const rows=p.rules.map(r=>"    ⟨"+[r.id,JSON.stringify(r.when),r.then,r.scope].join(", ")+"⟩").join(",\n");
   const lines=[
     "open Asterisk",
@@ -29,7 +29,7 @@ export function application({input:p,answer:a,proof,numeric,fields}:Receipt) {
       "#eval (Asterisk.inspect confirmed).forYes",
       "#eval (Asterisk.inspect confirmed).forNo");
   }
-  if(proof)lines.push("",certificate({input:p,answer:a,numeric,fields}).code);
+  if(proof)lines.push("",certificate({input:p,answer:a,numeric,fields,actions}).code);
   else if(a.steps.length) {
     const known=new Map<number,string>();
     const variables=Array.from({length:p.facts+p.outcomes},(_,i)=>"p"+(i+1));

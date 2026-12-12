@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {limits,policyModel,whole,type PolicyModel,type Clause} from "./policy.ts";
+import {limits,policyModel,whole,actionOrder,type PolicyModel,type Clause} from "./policy.ts";
 
 export const payloadLimit=8*1024*1024;
 const literalName=z.string().regex(/^!?[A-Za-z][A-Za-z0-9_]{0,39}$/);
@@ -21,6 +21,7 @@ export const proposalSchema=z.strictObject({
     cuts:z.array(z.strictObject({id:z.string(),minimum:whole.positive()})).min(1).max(8)})).max(4).optional(),
   fields:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),
     options:z.array(z.strictObject({id:z.string(),value:whole})).min(2).max(4)})).max(3).optional(),
+  actions:z.array(z.strictObject({required:z.string(),occurs:z.string(),allowed:z.string()})).max(4).optional(),
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
 export const selection=z.strictObject({
@@ -96,9 +97,22 @@ export function readProposal(input:Selection,value:unknown) {
     }
     return {label,options:list};
   });
+  const actions=p.actions?.map(a=>{
+    const id=(name:string)=>name?number(name):0;
+    const action={required:id(a.required),occurs:id(a.occurs),allowed:id(a.allowed)};
+    const order=actionOrder(action);
+    const find=(n:number)=>rules.find(r=>r.kind==="rule"&&Math.abs(r.then)===n);
+    const cited=order.map(find).find(Boolean);
+    if(!cited)throw Error("No cited action");
+    for(let i=1;i<order.length;i++){
+      const source=find(order[i-1])??find(order[i])??cited;
+      rules.push({page:source.page,quote:source.quote,kind:"scope",when:[order[i-1]],then:order[i]});
+    }
+    return action;
+  });
   const model:PolicyModel=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
     given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,
-    ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{})});
+    ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{}),...(actions?.length?{actions}:{})});
   const uncited=input.pages.filter(page=>!rules.some(r=>page.page===r.page)).map(p=>p.page);
   return {model,assumptions:p.assumptions,uncited,task:p.task??(model.ask?"decision" as const:"scan" as const)};
 }

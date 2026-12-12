@@ -29,6 +29,12 @@ const field=z.strictObject({label,options:z.array(z.strictObject({
   id:z.number().int().positive().max(limits.symbols),value:whole
 })).min(2).max(4)});
 export type Fields=z.infer<typeof field>["options"][];
+const role=index.refine(n=>n>=0);
+const action=z.strictObject({required:role,occurs:role,allowed:role});
+export type Action=z.infer<typeof action>;
+// Only compliant outcomes are considered. No converse follows. A zero
+// represents a distinction not made in the document or question.
+export const actionOrder=(a:Action)=>[a.required,a.occurs,a.allowed].filter(Boolean);
 export const assignments=(m:{fields?:z.infer<typeof field>[]}):Fields|undefined=>m.fields?.map(f=>f.options);
 export type NumericCase=Omit<Measure,"label">[];
 export function arithmetic(m:{measures?:Measure[]}):NumericCase|undefined{
@@ -49,6 +55,7 @@ export const policyModel = z.strictObject({
   ask:index,
   measures:z.array(measure).min(1).max(4).optional(),
   fields:z.array(field).min(1).max(3).optional(),
+  actions:z.array(action).min(1).max(4).optional(),
   unresolved:z.array(z.string().trim().min(1).max(400)).max(30)
 }).superRefine((value,ctx)=>{
   const names=[...value.facts,...value.outcomes].map(s=>s.replace(/\s+/g," ").normalize("NFKC").toLowerCase());
@@ -61,6 +68,16 @@ export const policyModel = z.strictObject({
   if(value.ask && value.given.some(n=>Math.abs(n)===Math.abs(value.ask)))
     issue("Remove the answer from the starting assumptions.");
   const seen=new Set<number>();
+  for(const action of value.actions??[]){
+    const order=actionOrder(action);
+    if(order.length<2)issue("Link at least two distinct meanings of the action.");
+    for(const [i,n] of order.entries()){
+      if(n<=value.facts.length||n>names.length||seen.has(n))issue("Actions must use distinct outcomes.");
+      seen.add(n);
+      if(i&&!value.rules.some(r=>r.kind==="scope"&&r.when.length===1&&r.when[0]===order[i-1]&&r.then===n))
+        issue("The relation between duties, actions and permissions is missing.");
+    }
+  }
   for(const f of value.fields??[]){
     for(const [i,a] of f.options.entries()){
       if(a.id<=value.facts.length||a.id>names.length||seen.has(a.id))issue("A field must refer to distinct outcomes.");

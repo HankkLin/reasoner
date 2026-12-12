@@ -1,4 +1,4 @@
-import type { CheckerInput, PolicyModel,NumericCase,Fields } from "./policy.ts";
+import type { CheckerInput, PolicyModel,NumericCase,Fields,Action } from "./policy.ts";
 import { arithmetic,assignments,checkerInput,policyModel } from "./policy.ts";
 import { z } from "zod";
 import {certificate} from "./certificate.ts";
@@ -17,6 +17,7 @@ export type Report=z.infer<typeof report>;
 export type Receipt={answer:Report;source:string;modelId:string;input:CheckerInput;logic:string;
   numeric?:NumericCase;
   fields?:Fields;
+  actions?:Action[];
   proof?:{names:string[];sha256:string}};
 
 export function holds(w:number,literal:number) {
@@ -106,6 +107,7 @@ export async function matchesReceipt(model:PolicyModel,receipt:Receipt) {
       JSON.stringify(checked)!==JSON.stringify(receipt.input)||!matchesReport(checked,report.parse(receipt.answer)))return false;
     if(JSON.stringify(arithmetic(model))!==JSON.stringify(receipt.numeric))return false;
     if(JSON.stringify(assignments(model))!==JSON.stringify(receipt.fields))return false;
+    if(JSON.stringify(model.actions)!==JSON.stringify(receipt.actions))return false;
     if(!receipt.proof)return true;
     const {code,statements}=certificate(receipt);
     return receipt.proof.sha256===await hashText(code)&&
