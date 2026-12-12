@@ -1,10 +1,10 @@
-import { expect, test } from "vitest";
+import { afterAll, beforeAll, expect, test } from "vitest";
 import { parseRule } from "../server/language.ts";
 import { analyzeMembership } from "../server/membership.ts";
 import { example } from "./member-cases.ts";
 import { openBrowser, testPreview } from "./support.ts";
 import { expect as see, type Browser, type Page } from "@playwright/test";
-import { beforeAll, afterAll } from "vitest";
+import { analyzeGallery } from "../server/gallery.ts";
 import { trackErrors } from "./journey.ts";
 import { layout } from "./accessibility.ts";
 
@@ -180,4 +180,67 @@ test("320px wrapping keeps ordinary benefit names legible beside long product na
     await see(page.locator("[data-verdict]")).toHaveText("Verified");
     await layout(page,"long labels after repair");
   });
+});
+
+test("5,000 new cases match independent arithmetic, assignment and calendar checks and every suggested repair works",()=>{
+  let seed=69875;
+  const next=(n:number)=>{
+    seed=(Math.imul(1103515245,seed)+12345)>>>0;
+    return Math.floor(seed/4294967296*n);
+  };
+  let repaired=0, accepted=0;
+  const check=(domain:string, facts:object, rules:object, feasible:boolean)=>{
+    const result=analyzeGallery({domain,facts,rules,confirmed:true,assumptions:["local-illustration"],provenance:{source:"local"}});
+    if ((feasible ? "Possible" : "Conflict")!==result.verdict) throw Error(JSON.stringify({domain,facts,rules,feasible,result}));
+    if (!feasible) {
+      if (!result.repair || analyzeGallery(result.repair.input).verdict!=="Possible") throw Error("Ineffective repair "+JSON.stringify(result));
+      repaired++;
+    } else {
+      if (result.repair) throw Error("Unnecessary repair");
+      accepted++;
+    }
+    return result.witness;
+  };
+  const advance=(from:Date,n:number)=>{
+    const date=new Date(from);
+    date.setUTCDate(date.getUTCDate()+n);
+    return date;
+  };
+  const iso=(date:Date)=>date.toISOString().slice(0,10);
+  for(let i=0;i<1000;i++){
+    const people=1+next(100), capCents=next(20000), totalCents=1+next(1_000_000);
+    const due=BigInt(totalCents)/BigInt(people);
+    const even=due*BigInt(people)===BigInt(totalCents);
+    const split=check("bilt",{totalCents,people},{capCents},even && due<=BigInt(capCents));
+    if (split.shareCents!==(even ? Number(due) : null)) throw Error("Unequal split");
+
+    const priceCents=1+next(99_999_999),discount=next(101),preserve=next(2)===0;
+    const scaled=BigInt(priceCents)*BigInt(100-discount);
+    const charge=Number(scaled/100n+(scaled%100n>=50n?1n:0n));
+    const renewal=check("netlify",{priceCents,discount},{preserve},preserve || charge===priceCents);
+    if (renewal.promisedCents!==charge || renewal.renewalCents!==(preserve ? charge : priceCents)) throw Error("Rounding error");
+
+    const students=1+next(80),slots=next(100);
+    const paired=check("peri",{students},{slots},students<=slots).assignments as number[][];
+    const peopleLeft=new Set(Array.from({length:students},(_,j)=>j+1));
+    const empty=new Set(Array.from({length:slots},(_,j)=>j+1));
+    for (const [student,slot] of paired) if(!empty.delete(slot)||!peopleLeft.delete(student)) throw Error("Repeated seat");
+    if(empty.size && peopleLeft.size) throw Error("Unused seat");
+
+    const month=(n:number)=>iso(new Date(Date.UTC(2019,n,1))).slice(0,7);
+    const first=next(100), last=first+next(50), degree=next(150);
+    const window=check("string",{degree:month(degree)},{first:month(first),last:month(last)},degree>=first && degree<=last);
+    if(window.offsetMonths!==degree-Math.min(last,Math.max(first,degree))) throw Error("Wrong month offset");
+
+    const purchased=new Date(Date.UTC(2020+next(15),next(12),1+next(31)));
+    const delay=next(40),delivered=advance(purchased,delay),days=next(366),basis=next(2)?"purchase":"delivery";
+    let firstMismatch:string|null=null;
+    for(let j=0;j<=days;j++) {
+      if((basis==="purchase" ? j+delay : j)>days) {firstMismatch=iso(advance(delivered,j));break;}
+    }
+    const refund=check("vert",{purchase:iso(purchased),delivery:iso(delivered)},{days,basis},!firstMismatch);
+    if(refund.example!==firstMismatch) throw Error("Wrong first disputed day");
+  }
+  expect(repaired+accepted).toBe(5000);
+  console.log("Independent gallery oracle",{repaired,accepted});
 });
