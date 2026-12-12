@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import { post } from "./api.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
@@ -11,6 +11,9 @@ export function Replay(initial: Review) {
   const [modal, setModal] = useState<"proof" | "evidence" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const moveFocus = useRef(false);
+  const primary = useRef<HTMLButtonElement>(null);
+  const evidence = useRef<HTMLButtonElement>(null);
   const { scenario, result } = review;
   const { frames, verdict, proof } = result;
   const frame = frames[index];
@@ -19,6 +22,11 @@ export function Replay(initial: Review) {
   const final = index === frames.length - 1;
   const changed = scenario.rules.expiry !== initial.scenario.rules.expiry;
   const fixed = scenario.rules.expiry !== "associated";
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    (primary.current ?? evidence.current)?.focus();
+  }, [index]);
   const list = new Intl.ListFormat("en");
   const overlap = product.benefits.filter(benefit => frame.grants.filter(g => g.benefit === benefit).length > 1);
   const summary = event.type === "purchase" ? product.id + " unlocks " + list.format(product.benefits) + "." +
@@ -28,6 +36,7 @@ export function Replay(initial: Review) {
   const title = !final ? eventTitle(event) : frame.lost.length ? frame.lost.join(", ") + " access disappears"
     : frame.grants.length ? "Independent access stays active" : "The subscription ends";
   async function changePolicy() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
@@ -52,21 +61,27 @@ export function Replay(initial: Review) {
         <div className="outcome-title">{final && <span data-verdict>{verdict}</span>}<h2>{title}</h2></div>
         <p data-summary>{summary}</p>
       </div>
-      <button className="hint" onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
+      <button className="hint" aria-haspopup="dialog" ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
     </section>
     {error && <p role="alert">{error}</p>}
     <div className="playback">
-      <button aria-label="Previous step" title="Previous step" onClick={() => select(index - 1)} disabled={!index}>
+      <button aria-label="Previous step" title="Previous step" onClick={e => {
+        moveFocus.current = e.detail === 0 && index === 1;
+        select(index - 1);
+      }} disabled={!index}>
         <Icon name="back"/><span className="prior">Previous step</span></button>
-      {!final ? <button className="primary" onClick={() => select(index + 1)}>Next step<Icon name="next"/></button>
+      {!final ? <button className="primary" ref={primary} onClick={e => {
+        moveFocus.current = e.detail === 0;
+        select(index + 1);
+      }}>Next step<Icon name="next"/></button>
         : <div className="actions">
-          {proof && <button className="secondary" onClick={() => setModal("proof")}>View proof</button>}
-          {(changed || verdict === "Conflict") && <button className="primary" disabled={busy} onClick={changePolicy}>
+          {proof && <button className="secondary" aria-haspopup="dialog" onClick={() => setModal("proof")}>View proof</button>}
+          {(changed || verdict === "Conflict") && <button ref={primary} className="primary" aria-disabled={busy} onClick={changePolicy}>
             {busy ? "Checking…" : changed ? "Undo repair" : "Repair rule"}<Icon name={changed ? "reset" : "arrow"}/>
           </button>}
         </div>}
     </div>
-    <p className="caption scope">{!final ? "Synthetic history · Choose any event to jump to it." :
+    <p className="caption scope">{!final ? "Synthetic purchases · Select an event, then use the arrow keys to step through the history." :
       verdict === "Conflict" ? "Repair changes one action. Remove only the grants from " + event.id + ", then check the same purchases again." :
       proof ? "Lean checked the removal operation for one user. Billing and account data are outside the proof." : result.evidence}</p>
     {modal && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>

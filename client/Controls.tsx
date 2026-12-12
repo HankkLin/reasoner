@@ -67,9 +67,10 @@ export function PreviewVersion() {
       .catch(() => setCurrent("unavailable"));
   }
   return <>
-    <button data-version={revision} aria-label="Preview version" onClick={inspect} className="version">
+    <button data-version={revision} aria-haspopup="dialog" title="Preview version" onClick={inspect} className="version">
+      <span className="visually-hidden">Preview version </span>
       <span className={status === "Connected" ? "dot online" : "dot"} />
-      <span className="connection">{status}</span>
+      <span className="connection">{status} </span>
       <code>{revision.slice(0, 7)}</code><Icon name="down" size={15} />
     </button>
     {show && <Dialog title="Preview version" close={() => setShow(false)}>

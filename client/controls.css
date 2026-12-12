@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; white-space:nowrap; clip-path:inset(50%); }
 :root {
   --paper: #f7f6f0;
   --ink: #20241f;
@@ -16,6 +17,7 @@ button, a { touch-action: manipulation; }
 button, .primary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; background: transparent; font-size: 14px; font-weight: 600; border: 1px solid transparent; padding: 9px 13px; border-radius: 8px; cursor: pointer; }
 button:hover:not(:disabled) { background: #242c2210; }
 button:disabled { opacity: .5; cursor: default; }
+button[aria-disabled="true"] { opacity: .75; cursor: progress; }
 button.icon { width: 40px; height: 40px; padding: 0; }
 button.primary, a.primary { color: white; text-decoration: none; background: var(--ink); padding: 12px 20px; }
 button.primary:hover:not(:disabled), a.primary:hover { background: #3c473b; }

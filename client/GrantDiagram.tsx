@@ -61,8 +61,19 @@ export function GrantDiagram({ frames, products, index, select }: {
   }, [current]);
 
   return <div className="diagram" ref={diagram}>
-    <div className="events" role="group" aria-label="Purchase history">
+    <div className="events" role="group" aria-label="Purchase history" aria-description="Use arrow keys to move between events, or Home and End to jump.">
       {frames.map(({ event }, i) => <button key={i} aria-current={i === index ? "step" : undefined}
+        onKeyDown={e => {
+          if (e.altKey || e.metaKey || e.ctrlKey) return;
+          const last = frames.length - 1;
+          const next = e.key === "Home" ? 0 : e.key === "End" ? last
+            : ["ArrowRight","ArrowDown"].includes(e.key) ? Math.min(i+1,last)
+            : ["ArrowLeft","ArrowUp"].includes(e.key) ? Math.max(i-1,0) : null;
+          if (next === null) return;
+          e.preventDefault();
+          select(next);
+          diagram.current?.querySelectorAll<HTMLButtonElement>(".events button")[next]?.focus();
+        }}
         onClick={() => select(i)} className={i < index ? "past" : ""}>
         <span className="step-dot">{i < index ? <Icon name="check" size={16}/> : i + 1}</span>
         <span>{eventTitle(event)}</span>
