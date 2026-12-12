@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
-import { benefitList as benefits, competingLabels, consistentLabels } from "../server/shared/benefits.ts";
+import { competingLabels } from "../server/shared/questions.ts";
+import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
 import { excerptQuestion, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";

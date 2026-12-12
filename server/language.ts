@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { accessQuery, benefitList, competingLabels, consistentLabels } from "./shared/benefits.ts";
+import { competingLabels, ending, planToken, splitQuestion } from "./shared/questions.ts";
+import { benefitList, consistentLabels } from "./shared/benefits.ts";
 import { normalizeLabel, validLabel } from "./shared/labels.ts";
 import { possibleCondition } from "./shared/conditions.ts";
 import { policy } from "./shared/entitlements.ts";
@@ -95,10 +96,6 @@ function numericFacts(domain: string, text: string): Interpretation {
 
 const renewal = /^(?:cancell?ation (?:only )?stops renewal|keep (?:paid )?access until (?:the )?(?:paid |billing )?period ends|(?:disabling|stopping) renewal (?:does not|doesn't) (?:end|remove) (?:paid )?access)$/;
 const guarantee = /^(?:(?:keep|preserve|protect|do not (?:remove|revoke)|don't (?:remove|revoke)|never (?:remove|revoke)) (?:lifetime (?:course )?access(?: while its purchase is active)?|access paid for separately|independently purchased access|access from (?:other|separate) purchases))$/;
-// Multiword names need matching quotation marks. Quotes belong only in
-// plan positions, so they cannot turn an extra clause into a known action.
-const planToken=/(?:[a-z][\w+-]{0,39}|"[^"“”]{1,128}"|“[^"“”]{1,128}”)/.source;
-const ending = "("+planToken+")(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)";
 const prefix = new RegExp("^(?:(?:when|if|once|after) )?(?:(?:the|my) )?"+ending+"[,:]? (.+)$","i");
 const atExpiry = new RegExp("^(?:at|on|upon|after) (?:the )?("+planToken+")(?:['‘’]s)? (?:expiration|expiry|period end)[,:]? (.+)$","i");
 const suffix = new RegExp("^(.+?) (?:when|once|after|if) (?:the )?"+ending+"$","i");
@@ -174,23 +171,15 @@ export function writtenBenefits(raw:string) {
 
 // A question may narrow the displayed answer, never the expiry action or
 // the set of benefits checked. Bind it to the rule even when it comes first.
-const queryEvent = new RegExp("^(.+?) (?:when|after|once) (?:(?:the|my) )?"+ending+"\\s*\\?$","i");
-const pluralQuery = /^(?:which benefits (?:stay|remain|end|will i (?:keep|lose))|what will i (?:keep|lose))$/i;
 const queryFillers = new Set(["anything","everything","i","it","me","my","some","still","them","these","they","will","you","your"]);
 
 function readQuestion(line:string) {
-  const match=queryEvent.exec(line.replace(/^question: */i,""));
-  if(!match) return;
-  const target=readPlan(match[2]);
+  const parts=splitQuestion(line);
+  if(!parts) return;
+  const target=readPlan(parts.plan);
   if(!target) return;
-  const query=match[1];
-  if (pluralQuery.test(query)) return {target,benefit:""};
-  const name=accessQuery.exec(query)?.[1]
-    ?? /^(?:(?:will|do) i (?:still )?keep|will i lose|what happens to) (.+)$/i.exec(query)?.[1]
-    ?? /^(?:can i|will i (?:still )?be able to) (?:still )?access (.+)$/i.exec(query)?.[1]
-    ?? /^will (.+?) (?:still )?(?:stay|remain|(?:be|remain) available)$/i.exec(query)?.[1];
-  if(name?.toLowerCase()==="access to") return;
-  const labels=name && writtenBenefits(name);
+  if(!parts.name) return {target,benefit:""};
+  const labels=writtenBenefits(parts.name);
   if (!labels || labels.length!==1) return;
   const benefit=labels[0];
   if (reserved.has(benefit.toLowerCase()) || benefit.toLowerCase().split(/[ -]+/).some(w=>queryFillers.has(w))) return;
@@ -242,7 +231,7 @@ export function parseRule(data: unknown): Interpretation {
     const line = original.replace(/[’‘]/g, "'").replace(/\s+/g, " ");
     const lower = line.toLowerCase();
     if (line.includes("?")) {
-      const query=readQuestion(original.replace(/\p{Zs}+/gu," "));
+      const query=readQuestion(original);
       if (!query) {
         issues.push(clarifyName(original,original,
           "Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires."));
