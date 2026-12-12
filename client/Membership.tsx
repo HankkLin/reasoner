@@ -3,14 +3,15 @@ import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
 import { competingLabels } from "../server/shared/questions.ts";
 import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
-import { excerptQuestion, type Excerpt } from "./document.ts";
+import { excerptQuestion, sourceNote, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { spellingPairs } from "./spelling.ts";
 import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
 import { RuleGuide } from "./RuleGuide.tsx";
-import { Reading } from "./Reading.tsx";
+import { PolicyText } from "./PolicyText.tsx";
+import { Proposal, Reading } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
 import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
@@ -26,7 +27,7 @@ type Lists=Pick<MappingDraft,"lifetime"|"recurring"|"oneSource"|"subSource">;
 
 export function MembershipReview({ draft, saved:initial, remember, back, excerpt, complete }: {
   draft: string; excerpt?:Excerpt; saved?: MappingDraft; remember:(edited?:MappingDraft)=>void; back: (mapping?: MappingDraft) => void
-  complete:(text:string)=>void;
+  complete:(text:string,source?:Excerpt)=>void;
 }) {
   // Load a single snapshot on entry. Editing the draft must not start
   // another parse or replace a selection the creator just made.
@@ -39,7 +40,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
   const [reading, showReading] = useState(false);
-  const [adding, addDetails]=useState(false);
+  const [adding, addDetails]=useState<"fields"|"document">();
   const [previousLists,saveLists]=useState<Lists>();
   const [literal,acceptNames]=useState(false);
   const [separate,acceptDistinct]=useState(false);
@@ -175,20 +176,21 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       </div>
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>{start?"Edit text":"Edit rule"}</button>
     </div>
-    {excerpt && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
+    {excerpt && !excerpt.withQuestion && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {sourceNote(excerpt)}</span></p>}
     {review ? <Replay {...review} excerpt={excerpt} focus={focus} changes={changes} /> : <section className="workspace confirm">
-      <div className="proposal-head">
-        <span className="eyebrow">{start?"Your question":"Your proposal"}</span>
+      <Proposal draft={draft} questionOnly={!!start} excerpt={excerpt}>
         {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
           onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
-      </div>
+      </Proposal>
       {reading && parsed?.supported && <Reading parsed={parsed} changes={changes} close={()=>showReading(false)}/>}
-      <div className="quote"><Mark size={18}/><span>{draft}</span></div>
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
       {start && <div className="issues question-start">
         <h2>What happens when {start.target} expires?</h2>
         <p role="status">Enter the expiry rule and what Lifetime and {start.target} each unlock.</p>
-        <button className="primary" aria-haspopup="dialog" onClick={()=>addDetails(true)}>Add missing details<Icon name="arrow"/></button>
+        <div className="actions">
+          <button className="primary" aria-haspopup="dialog" onClick={()=>addDetails("fields")}>Add missing details<Icon name="arrow"/></button>
+          <button className="secondary" aria-haspopup="dialog" onClick={()=>addDetails("document")}>Use a document</button>
+        </div>
       </div>}
       {parsed && !start && !parsed.supported && <div role="alert" className="issues">
         <h2>This rule needs review</h2>
@@ -196,7 +198,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         {excerpt && parsed.needsRule && <p>Choose the text that states the rule, including any exceptions.</p>}
         <button className="secondary" onClick={editRule}>Revise proposal<Icon name="arrow"/></button>
       </div>}
-      {start && adding && <RuleGuide question={{...start,text:draft}} close={()=>addDetails(false)} use={complete} replacing/>}
+      {start && adding==="fields" && <RuleGuide question={{...start,text:draft}} close={()=>addDetails(undefined)} use={complete} replacing/>}
+      {start && adding==="document" && <PolicyText draft={draft} close={()=>addDetails(undefined)} use={complete}/>}
       {parsed?.supported && target && <fieldset disabled={busy} className="confirm-grid">
         <div><h2>What happens</h2>
           <label>At expiry<select value={expiry} onChange={event => setExpiry(event.target.value as typeof expiry)}>

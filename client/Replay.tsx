@@ -128,7 +128,9 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
         <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
         {answer && <p><strong>Benefit check</strong> · {answer}</p>}
         {initial.changes.length>0 && <p><strong>Changed in review</strong> · {initial.changes.join(" ")}</p>}
-        {initial.excerpt && <p className="caption">{initial.excerpt.lines} · Only the selected text and confirmed mappings were considered.</p>}
+        {initial.excerpt && <p className="caption">{initial.excerpt.lines} · {initial.excerpt.withQuestion
+          ? "This replay uses your question, the selected text and the confirmed mappings."
+          : "Only the selected text and confirmed mappings were considered."}</p>}
         <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>
         {scenario.provenance.imports?.map(i => <p className="caption" key={i.purchase}>
           {i.purchase} · {i.source} read on {new Date(i.asOf).toLocaleString()}</p>)}

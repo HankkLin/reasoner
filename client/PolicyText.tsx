@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import type { Interpretation } from "../server/language.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { benefitLabel, validBenefit } from "../server/shared/benefits.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { paragraphs, startsCondition, readPolicy, lineRange, excerptQuestion, type Paragraph, type Excerpt } from "./document.ts";
@@ -12,10 +13,24 @@ const sample=[
   "Support hours are listed in the help center."
 ].join("\n\n");
 
-export function PolicyText({close,use}:{
+export function PolicyText({draft="",close,use}:{
+  draft?:string;
   close:()=>void;
   use:(text:string,source:Excerpt)=>void;
 }){
+  const [question,setQuestion]=useState<Interpretation["needsRule"] | "loading" | "error">(
+    draft.trimEnd().endsWith("?") ? "loading" : undefined
+  );
+  const [keep,setKeep]=useState(true);
+  useEffect(()=>{
+    if(question!=="loading") return;
+    let live=true;
+    import("./localAnswer.ts").then(({standaloneQuestion})=>{
+      if(live) setQuestion(standaloneQuestion(draft));
+    }).catch(()=>{if(live) setQuestion("error")});
+    return ()=>{live=false};
+  },[draft,question]);
+
   const [text,setText]=useState("");
   const [parts,setParts]=useState<Paragraph[]>([]);
   const [selected,setSelected]=useState<number[]>([]);
@@ -84,9 +99,15 @@ export function PolicyText({close,use}:{
   }
 
   const chosen=parts.filter((_,i)=>selected.includes(i));
-  const proposal=chosen.map(p=>p.text).join("\n\n");
+  const attach=typeof question==="object" && keep;
+  const include=typeof question==="object" && <label className="keep-question">
+    <input type="checkbox" checked={keep} onChange={e=>setKeep(e.target.checked)}/>
+    <span><strong>Keep my question</strong>{draft.trim()}</span>
+  </label>;
+  const excerpt=chosen.map(p=>p.text).join("\n\n");
+  const proposal=attach && excerpt ? draft.trim()+"\n"+excerpt : excerpt;
   const omitted=parts.length-chosen.length;
-  const benefit=benefitLabel(focus.trim());
+  const benefit=attach ? question.benefit : benefitLabel(focus.trim());
   const validFocus=!benefit || (!benefit.includes(",") && validBenefit(benefit));
   const continuation=parts.find((p,i)=>!selected.includes(i) && selected.includes(i-1) &&
     startsCondition(p.text));
@@ -98,6 +119,7 @@ export function PolicyText({close,use}:{
       {!parts.length ? <>
         <h3 ref={step} tabIndex={-1}>Which benefits stay when a plan expires?</h3>
         <p>Paste your policy or open a file. You’ll select the paragraphs that describe one plan and its expiry rule.</p>
+        {include}
         <div className="source-tools">
           <button className="secondary" onClick={()=>file.current?.click()}>Open a file</button>
           <input hidden aria-label="Policy file" ref={file} type="file" accept=".txt,.md,.pdf" onChange={e=>{
@@ -112,26 +134,35 @@ export function PolicyText({close,use}:{
           placeholder="Separate paragraphs with a blank line." onChange={e=>edit(e.currentTarget.value)}/></label>
         {pages && <p className="pdf-note" role="status">{pages.length ?
           "PDF · "+pages.length+(pages.length===1 ? " page" : " pages") : "Edited PDF text"} · Check the wording against the original. Images, forms and notes may be missing.</p>}
-        <p className="caption">The source stays on this device. Only the paragraphs you choose go to the local checker. Leave out personal details. Closing this window clears the source.</p>
+        <p className="caption">The source stays on this device. {attach ? "Only your question and selected paragraphs go to the local checker." : "Only the paragraphs you choose go to the local checker."} Leave out personal details. Closing this window clears the source.</p>
         {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={reading || !text.trim()} onClick={find}>{reading?"Reading…":"Choose paragraphs"}<Icon name="arrow"/></button>
+        {question==="error" && <p role="alert">The question couldn’t be read. Close this window and add the rule below your question in the editor.</p>}
+        <button className="primary" disabled={reading || question==="loading" || question==="error" || !text.trim()} onClick={find}>
+          {reading || question==="loading" ? "Reading…" : "Choose paragraphs"}<Icon name="arrow"/></button>
       </> : <>
         <h3 ref={step} tabIndex={-1}>Select the rule and all conditions for one plan</h3>
         <Passages parts={parts} selected={selected} pages={pages} select={select} length={proposal.length}
           edit={()=>{changed.current=true;setParts([])}}/>
-        {proposal.length>1200 && <p role="alert">Select up to 1,200 characters. Keep all applicable exceptions.</p>}
+        {proposal.length>1200 && <p role="alert">{attach
+          ? "The question and selected text exceed 1,200 characters. Shorten the question or selection without dropping conditions."
+          : "Select up to 1,200 characters. Keep all applicable exceptions."}</p>}
         {continuation && <p role="alert">Include the condition that follows your selection on line {continuation.start}.</p>}
         {(!!omitted || !!pages) && !!chosen.length && <label className="ack">
           <input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/>
-          {pages ? "I’ve compared this text with the PDF and included every relevant condition. Only selected text will be checked."
-            : "I’ve included all relevant conditions. Only selected text will be checked."}
+          <span>{pages ? "I’ve compared this text with the PDF and included every relevant condition."
+            : "I’ve included all relevant conditions."} {attach
+              ? "Only my question and the selected text will be checked."
+              : "Only selected text will be checked."}</span>
         </label>}
-        <label>Benefit to check<input value={focus} placeholder="Optional, e.g. Workshop" autoComplete="off" spellCheck={false}
-          onChange={e=>setFocus(e.target.value)}/></label>
-        {!validFocus?<p role="alert">Enter one benefit name up to 64 characters.</p>:
-          <p className="check-question"><Mark size={18}/>{excerptQuestion(benefit)}</p>}
+        {include}
+        {!attach && <>
+          <label>Benefit to check<input value={focus} placeholder="Optional, e.g. Workshop" autoComplete="off" spellCheck={false}
+            onChange={e=>setFocus(e.target.value)}/></label>
+          {!validFocus ? <p role="alert">Enter one benefit name up to 64 characters.</p> :
+            <p className="check-question"><Mark size={18}/>{excerptQuestion(benefit)}</p>}
+        </>}
         <button className="primary" disabled={!permitted} onClick={()=>{
-          if(permitted) use(proposal,{lines,...(benefit?{focus:benefit}:{})});
+          if(permitted) use(proposal,{lines,...(attach?{withQuestion:true}:{}),...(benefit?{focus:benefit}:{})});
         }}>Use selected text<Icon name="arrow"/></button>
       </>}
     </div>

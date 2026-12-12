@@ -4,7 +4,11 @@ import { possibleCondition } from "../server/shared/conditions.ts";
 // their line numbers can pass the boundary into the rule editor.
 export const byteLimit=64*1024;
 export type Paragraph={start:number;end:number;text:string};
-export type Excerpt={lines:string;focus?:string};
+export type Excerpt={lines:string;focus?:string;withQuestion?:boolean};
+
+export function sourceNote(excerpt:Excerpt) {
+  return excerpt.lines+(excerpt.withQuestion ? " · Your question and selected text" : " · Selected text only");
+}
 
 export function paragraphs(source:string):Paragraph[] {
   if(source.length>byteLimit || new TextEncoder().encode(source).length>byteLimit)

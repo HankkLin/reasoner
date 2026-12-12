@@ -29,7 +29,9 @@ You can ask from a creator’s perspective, too. “When Pro ends, what do they 
 
 To start with just a question, paste “Will I lose access to Workshop when Gold expires?” into **Proposed rule**. Choose **Review rule → Add missing details**. Select the expiry action in your policy and enter both lists. For the example, select **Remove all plan benefits**, enter `Workshop` under **Lifetime benefits** and `Workshop, Office hours` under **Plan benefits**. Choose **Add to draft** to keep your question and add those details. Check the complete wording, including any exceptions, before confirming. Asterisk gives no verdict from a question alone.
 
-This shortcut appears only for one clear question typed or pasted directly. For a document excerpt or a draft with additional clauses, include the expiry rule in the text. A pending refund could change the outcome. Keep that condition with the rule even if the checker must stop.
+If you already have the policy, choose **Use a document** with the question in the editor or after **Review rule**. Leave **Keep my question** checked, select the purchase lists, rule and applicable exceptions, then choose **Use selected text**. The first line is your question. The line numbers refer to the policy. The question and selection together can use up to 1,200 characters. A different plan name or a second question needs review. Clear the checkbox to start a separate check without the original question.
+
+These shortcuts appear only for one clear question typed or pasted directly. For a document excerpt or a draft with additional clauses, include the expiry rule in the text. A pending refund could change the outcome. Keep that condition with the rule even if the checker must stop.
 
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
 

@@ -15,6 +15,7 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 .issues { background: #fff3e9; padding: 18px; border-radius: 12px; }
 .issues.question-start { color:var(--green); background:#edf4ed; }
 .question-start p { color:var(--ink); }
+.question-start .actions { flex-wrap:wrap; }
 .issues h2 { font-size: 26px; margin-bottom: 12px; }
 @media (max-width:380px) {
   .confirm:has(.question-start) .quote { font-size:18px; margin-block:8px 14px; padding:12px; }
@@ -155,3 +156,24 @@ dialog:has(.reading) { width:min(94vw,620px); }
 [data-name-warning] .ack input { margin-top:1px; }
 
 .list-reset { padding:3px 5px; min-height:34px; color:var(--green); text-decoration:underline; text-underline-offset:3px; }
+
+.paired-sources {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.85fr);
+  gap:16px; margin-bottom:16px;
+}
+.paired-sources > div { display:flex; flex-direction:column; }
+.paired-sources .proposal-head { min-height:34px; gap:4px 12px; }
+.paired-sources .selected-rule { margin:0 auto 0 0; }
+.paired-sources .quote { margin-block:6px 0; flex:1; min-width:0; }
+.paired-sources .quote:has([data-asked]) { background:#edf4ed; }
+.paired-sources [data-selected] { display:block; }
+.paired-sources [data-selected] p { margin:0; }
+.paired-sources [data-selected] p + p { margin-top:5px; }
+@media (max-width:900px) {
+  .paired-sources { grid-template-columns:minmax(0,1fr); gap:12px; }
+  .paired-sources .proposal-head { min-height:0; }
+  .paired-sources .quote { padding:12px; font-size:18px; line-height:1.4; }
+}
+@media (max-width:470px) {
+  .question-start .actions button { width:100%; }
+}

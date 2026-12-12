@@ -9,7 +9,7 @@ export async function runGates(target:string, root:string, id:string) {
   if (!/^m(0[1-9]|1[0-4])$/.test(target)) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
   const extensions = [
-    "inputs", "document", "receipts", "comparison", "combinations", "interpretation", "feedback",
+    "inputs", "document", "question-document", "receipts", "comparison", "combinations", "interpretation", "feedback",
     "preview", "questions", "creator", "requirements", "answers", "alternatives", "sentences", "wording",
     "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds"
   ];

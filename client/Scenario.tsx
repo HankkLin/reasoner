@@ -4,7 +4,7 @@ import { Artwork } from "./Artwork.tsx";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
 import { PolicyText } from "./PolicyText.tsx";
-import { excerptQuestion, type Excerpt } from "./document.ts";
+import { excerptQuestion, sourceNote, type Excerpt } from "./document.ts";
 import { RuleGuide } from "./RuleGuide.tsx";
 import { MembershipReview, type MappingDraft } from "./Membership.tsx";
 import { Graduation } from "./Graduation.tsx";
@@ -62,9 +62,9 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   }
 
   if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} remember={save}
-    complete={text=>{setReview(false);replaceDraft(text)}} back={updated => {
+    complete={(text,source)=>{setReview(false);replaceDraft(text,source)}} back={updated => {
     if (updated) {
-      if (excerpt && updated.focus !== excerpt.focus) edit(draft,{lines:excerpt.lines,focus:updated.focus});
+      if (excerpt && updated.focus !== excerpt.focus) edit(draft,{...excerpt,focus:updated.focus});
     }
     setReview(false);
     requestAnimationFrame(() => document.getElementById("proposed")?.focus());
@@ -89,7 +89,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
         <button className="from-document" aria-haspopup="dialog" onClick={()=>setShow("document")}>Use a document</button>
         <button onClick={()=>{backup(undefined);save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
-      {excerpt && <p className="selected-rule">{excerpt.lines} · Selected text only</p>}
+      {excerpt && <p className="selected-rule">{sourceNote(excerpt)}</p>}
       <textarea id="proposed" rows={excerpt?6:Math.max(3,draft.split("\n",6).length)}
         data-expanded={draft.includes("\n") || draft.length>160 || undefined} spellCheck={false} autoComplete="off" aria-invalid={tooLong} value={draft} onChange={e=>{backup(undefined);edit(e.target.value)}}
         aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>
@@ -105,7 +105,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
         <button className="primary" disabled={tooLong || !draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
       </div>
     </section>
-    {show === "document" && <PolicyText close={()=>setShow(undefined)} use={replaceDraft}/>}
+    {show === "document" && <PolicyText draft={excerpt ? undefined : draft} close={()=>setShow(undefined)} use={replaceDraft}/>}
     {show === "guide" && <RuleGuide close={()=>setShow(undefined)} use={replaceDraft} replacing={replacing}/>}
     {show === "why" && <Dialog title="Why this matters" close={() => setShow(undefined)}>
       <p>{custom ? "An expiry rule can accidentally remove access from a separate purchase. Check which purchase still grants each benefit before ending access. Here is the original local example." : current.note}</p><div className="quote"><Mark size={18}/><span>{current.rule}</span></div>

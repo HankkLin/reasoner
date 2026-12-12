@@ -1,10 +1,43 @@
+import type { ReactNode } from "react";
+import type { Excerpt } from "./document.ts";
 import type { Interpretation } from "../server/language.ts";
-import { Dialog } from "./Controls.tsx";
+import { Dialog, Mark } from "./Controls.tsx";
 
 const role = {
   grants:"Purchase benefits", promise:"Access promise", expiry:"Expiry action",
   question:"Your question", renewal:"Cancellation", facts:"Facts"
 } as const;
+
+export function Proposal({draft,questionOnly,excerpt,children}:{
+  draft:string; questionOnly:boolean; excerpt?:Excerpt; children:ReactNode;
+}){
+  // The picker prefixes the selected paragraphs with exactly one question.
+  // Show the two sources separately without changing any words sent to review.
+  const split=excerpt?.withQuestion ? draft.indexOf("\n") : -1;
+  if(excerpt && split>0) return <div className="paired-sources">
+    <div>
+      <div className="proposal-head"><span className="eyebrow">Your question</span></div>
+      <div className="quote"><Mark size={18}/><span data-asked>{draft.slice(0,split)}</span></div>
+    </div>
+    <div>
+      <div className="proposal-head">
+        <span className="eyebrow">Selected text</span>
+        <span className="selected-rule">{excerpt.lines}</span>
+        {children}
+      </div>
+      <div className="quote" data-selected>
+        {draft.slice(split+1).split("\n\n").map((text,i)=><p key={i}>{text}</p>)}
+      </div>
+    </div>
+  </div>;
+  return <>
+    <div className="proposal-head">
+      <span className="eyebrow">{questionOnly?"Your question":"Your proposal"}</span>
+      {children}
+    </div>
+    <div className="quote"><Mark size={18}/><span>{draft}</span></div>
+  </>;
+}
 
 export function Reading({parsed,changes,close}:{
   parsed:Interpretation; changes:string[]; close:()=>void;

@@ -17,4 +17,10 @@ export function matchesReading(domain: string, text: string, reply: unknown) {
   return equal(parseRule({domain, text}), reply);
 }
 
+// Only a standalone question can accompany a new policy. Preserve the
+// same checks as the review screen without sending the draft anywhere.
+export function standaloneQuestion(text:string) {
+  return parseRule({domain:"membership",text}).needsRule;
+}
+
 export { alternatives } from "./alternatives.ts";
