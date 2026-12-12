@@ -7,7 +7,7 @@ import { buildPortable } from "./portable.ts";
 
 // Use the same checks and reporting in the checkout and the isolated copy.
 export function requiredSuites(target:string) {
-  if (!/^m(0[1-9]|1[0-5])$/.test(target)) throw Error("Unknown milestone");
+  if (!/^m(0[1-9]|1[0-6])$/.test(target)) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
   const extensions = [
     "inputs", "document", "question-document", "partial", "follow", "receipts", "comparison", "combinations", "interpretation", "feedback",
@@ -37,7 +37,7 @@ export async function runGates(target:string, root:string, id:string) {
   }
   run("type checking", ["node_modules/typescript/bin/tsc", "--noEmit"]);
   const directory = await buildRelease(root, id);
-  if (target==="m14" || target==="m15") await buildPortable(root,id);
+  if (Number(target.slice(1))>=14) await buildPortable(root,id);
   const report = join(root, "results.json");
   run("Vitest", ["node_modules/vitest/vitest.mjs", "run", ...suites,
     "--reporter=default", "--reporter=json", "--outputFile.json=" + report]);

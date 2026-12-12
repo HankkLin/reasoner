@@ -14,9 +14,12 @@ import { openBrowser, testPreview } from "./support.ts";
 
 test("the technical release runs every suite and keeps the earlier release reproducible",async()=>{
   const files=(await readdir("tests")).filter(name=>name.endsWith(".test.ts")).map(name=>"tests/"+name).sort();
-  expect(requiredSuites("m15").sort()).toEqual(files);
-  expect(requiredSuites("m14").sort()).toEqual(files.filter(file=>file!=="tests/m15.test.ts"));
-  for(const bad of ["m00","m16","m015","15","m15-draft"]) expect(()=>requiredSuites(bad)).toThrow();
+  const latest=16;
+  for(let n=14;n<=latest;n++) {
+    const expected=files.filter(file=>Number(file.match(/\/m(\d+)\.test\.ts$/)?.[1]??0)<=n);
+    expect(requiredSuites("m"+n).sort()).toEqual(expected);
+  }
+  for(const bad of ["m00","m"+(latest+1),"m015","15","m15-draft"]) expect(()=>requiredSuites(bad)).toThrow();
   const pkg=JSON.parse(await readFile("package.json","utf8"));
   expect(pkg.scripts["release:check"]).toBe("node scripts/verify.ts --through m15");
 });

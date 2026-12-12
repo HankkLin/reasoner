@@ -29,6 +29,15 @@ Each row adds to the preceding checks. Record the tested commit, command, counts
 | m13 | Run ten consecutive full browser journeys including offline and recovery cases. Count console errors, failed assertions and timings. Restart the streak after a failure. |
 | m14 | Rebuild from a clean copy of the candidate with locked dependencies. Repeat regression, proof, preview rollback and offline demo checks. Verify the release script, published commit, tag and stable preview revision before declaring completion. |
 | m15 | Include every earlier suite and every tracked test file. Exercise a two-page PDF with a question on a short screen, select the relevant terms, check omitted text stays local and compare the original and repaired outcomes after resizing. Run with a local proof and again in the standalone file with networking disabled. Reproduce the server and standalone builds, then check the published m15 revision and the previous pinned preview. |
+| m16 | Check signed implications, exception polarity, omitted choices and scope in Lean. Reject invalid indices, inconsistent assumptions, unsupported instructions and ambiguous labels before the executable. Run with school, privacy and commerce inputs. |
+| m17 | Find minimal conflicts, prove coverage and necessity of the answer, show both outcomes when a premise is missing and reject an inconsistent background. Audit the compiled checker and compare generated inputs to an independent evaluator. |
+| m18 | Verify ordinary reading and recovery for ambiguous layout, omitted pages, unreadable PDFs and long documents. Keep filenames local. |
+| m19 | Simulate successful and failed translations, reject invented quotes and unsafe inputs, check credentials stay local to the backend and report authorized live evaluations separately. |
+| m20 | In a real browser, enter a question and scan a different document, confirm the model, edit and invalidate stale answers. |
+| m21 | Check that a user stays registered only with supporting rules, test an exception and a separate grant, and distinguish before and after. |
+| m22 | Step forward and backward, inspect source and downloadable Lean, modify the policy, recheck and undo on large and small screens. |
+| m23 | Compare 10,000 generated policies and score translation separately on 30 held-out documents in five domains. Keep unrun live comparisons explicit. |
+| m24 | Run the complete release checks from an isolated copy, preserve the old preview, exercise rollback and verify the final published revision. |
 
 Keep live network checks separate from deterministic tests. Retain evidence of a successful public read for the same adapter version and recheck on adapter changes. A simulated response cannot establish live access. At M14 and M15 run local checks first, then promote and verify the remote and preview as post-publication checks.
 

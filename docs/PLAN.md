@@ -27,7 +27,21 @@ During a full run each row is a checkpoint in continuous work. Use the matching 
 
 Aim for m05 Friday evening, m08 Saturday lunchtime, m11 Saturday afternoon and m14 by Saturday 10 p.m. Eastern. Reserve time for a three-minute video. Cut optional live integrations before core verification or testing.
 
-M15 closes implementation. Human sessions and presentation work are separate from this technical milestone.
+M15 closes the original examples. Human sessions and presentation work are separate. The next development track prioritizes a working document checker before large benchmarks and broader formats.
+
+| Stage | Observable result |
+| --- | --- |
+| M16 | Model one decision or plan change with signed propositions, conditions, exceptions and scope constraints. Use one Lean evaluator across domains. |
+| M17 | Lean discovers an impossible situation or checks a particular claim, identifies supporting rules and exposes the checked logic. |
+| M18 | Paste or read a policy, review uncertain PDF pages, correct reading order and preserve source references. |
+| M19 | Translate text and a question into editable rules on the server with an explicit cloud action. Keep manual entry and tests independent of credentials. |
+| M20 | Review the meaning, confirm and run either a general scan or a specific question. Support an unfamiliar policy without a new template. |
+| M21 | Represent one before-and-after transition, cross-clause dependencies and exclusions. Defer longer temporal searches until the core workflow works. |
+| M22 | Replay evidence with linked sources, inspect Lean with an advanced warning, change a condition, rerun and undo. |
+| M23 | Challenge domain transfer with unseen documents and independent exhaustive comparisons. Record actual live coverage separately. |
+| M24 | Verify a reproducible release and rollback. Retain M15 until the applicable gates pass. |
+
+The initial formal scope is a finite set of true/false facts and choices. One signed condition may refer to the absence of a fact. An implication only requires its conclusion when every condition holds. An exception narrows its premise. Never silently convert a permission into an obligation. Confirm claimed exclusions from the space of possible situations separately from policy requirements. A proof covers only the confirmed model.
 
 ## Application behavior
 
