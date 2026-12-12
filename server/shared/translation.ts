@@ -23,6 +23,7 @@ export const proposalSchema=z.strictObject({
     options:z.array(z.strictObject({id:z.string(),value:whole})).min(2).max(4)})).max(3).optional(),
   ranges:z.array(z.strictObject({label:z.string().trim().min(1).max(limits.name),
     cuts:z.array(z.strictObject({id:z.string(),bound:whole.positive(),strict:z.boolean()})).min(2).max(5)})).max(3).optional(),
+  feasibility:z.array(z.strictObject({possible:literalName,action:literalName})).max(4).optional(),
   actions:z.array(z.strictObject({required:z.string(),occurs:z.string(),allowed:z.string()})).max(4).optional(),
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
@@ -143,6 +144,20 @@ export function readProposal(input:Selection,value:unknown) {
     }
     return action;
   });
+  // An unavailable action removes that choice, never the situation itself.
+  // Only link an action to its own cited feasibility condition. Do not turn
+  // a mere permission or an ordinary eligibility test into a physical limit.
+  const constraints=new Set<string>();
+  for(const pair of p.feasibility??[]){
+    const possible=number(pair.possible),action=number(pair.action);
+    const key=possible+"/"+action;
+    const evidence=rules.find(r=>r.kind==="rule"&&r.when.includes(possible)&&r.then===action);
+    if(!evidence||possible<1||possible>p.facts.length||action<=p.facts.length||
+      actions?.some(a=>a.allowed===action)||constraints.has(key))
+      throw Error("An action needs its own cited feasibility condition");
+    constraints.add(key);
+    rules.push({kind:"scope",when:[action],then:possible,page:evidence.page,quote:evidence.quote});
+  }
   const model:PolicyModel=policyModel.parse({facts:p.facts.map(x=>x.label),outcomes:p.outcomes.map(x=>x.label),
     given,ask:p.ask?number(literalName.parse(p.ask)):0,rules,unresolved:p.unresolved,
     ...(fields?.length?{fields}:{}),...(measures?.length?{measures}:{}),...(ranges?.length?{ranges}:{}),

@@ -100,6 +100,37 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("a duty to do the impossible has a reachable conflict while an explicit exception remains feasible",async()=>{
+  const pair=await testPreview();
+  try{
+    const terms=["Deliver by hand when hand delivery is possible.","Always deliver by hand."];
+    const input={question:"",pages:[{page:1,text:terms.join(" ")}]};
+    const draft={facts:[{id:"available",label:"Hand delivery is possible"}],
+      outcomes:[{id:"deliver",label:"The parcel is delivered by hand"}],
+      rules:terms.map((quote,i)=>({when:i?[]:["available"],then:"deliver",kind:"rule",page:1,quote})),
+      feasibility:[{possible:"available",action:"deliver"}],given:[],ask:"",assumptions:[],unresolved:[]};
+    const check=async(rules:typeof draft.rules)=>{
+      const {model}=readProposal(input,{...draft,rules});
+      const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(receipt?.answer.reachable).toBe(2);
+      expect(await matchesReceipt(model,receipt!)).toBe(true);
+      expect(receipt?.proof?.names).toContain("unavailableAction1");
+      return receipt!.answer;
+    };
+    const conflict=await check(draft.rules);
+    expect(conflict).toMatchObject({verdict:"conflict",core:[2],blocked:[0]});
+    expect((await check(draft.rules.slice(0,1))).verdict).toBe("clear");
+    for(const bad of [
+      {rules:draft.rules.slice(1)},
+      {feasibility:[{possible:"deliver",action:"available"}]},
+      {feasibility:[{possible:"!available",action:"deliver"}]},
+      {feasibility:[...draft.feasibility,...draft.feasibility]},
+      {actions:[{required:"",occurs:"",allowed:"deliver"}]},
+      {facts:[...draft.facts,{id:"other",label:"Another fact"}],feasibility:[{possible:"other",action:"deliver"}]}
+    ])expect(()=>readProposal(input,{...draft,...bad})).toThrow();
+  }finally{await pair.stop();}
+},30000);
+
 test("numeric requirements can differ in strictness or be incompatible, including at a common endpoint",async()=>{
   const pair=await testPreview();
   try{

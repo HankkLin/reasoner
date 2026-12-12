@@ -42,7 +42,9 @@ async function explain(send:Provider,token:string,signal:AbortSignal,selection:S
   const input=explanationInput(selection.question,m,r);
   const open=task==="explain";
   const consequences=open&&r.answer.verdict==="clear"?forcedOutcomes(r.input):undefined;
-  const instructions=explainPrompt+(includeTitle?
+  const capacity=m.rules.some(r=>r.kind==="scope"&&r.when.length===1&&r.when[0]>m.facts.length&&r.then>0&&r.then<=m.facts.length);
+  const instructions=explainPrompt+(capacity?
+    "\nA scope rule from performing an action to its practical feasibility means that the action cannot be completed when it is impossible. It is a constraint on available choices, never a prohibition or the converse of an ordinary condition. Verify that feasibility is explicit for the same action. If an unconditional duty cannot be fulfilled in that situation, explain the problem conditionally and distinguish it from opposite instructions. If feasibility is misread or the action can simply be skipped, mark uncertain.":"")+(includeTitle?
     "\nProvide a neutral English navigation title of two to six words that describes the actual cited rules, without a verdict, numbering or promises.":"")+(open?
     '\nFor task "explain" the reader has asked an open question about what follows. No yes/no claim is intended. Check that this is genuinely open and that the rules address the question. Otherwise mark uncertain. If clear, explain the answer directly. Only signed IDs in consequences are guaranteed across all compliant cases. Describe other relevant rules with their exact conditions. Do not summarize consistency when the reader asked what happens.':"");
   // Include all context for brief documents. For a long text retain the

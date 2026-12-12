@@ -345,6 +345,12 @@ export function certificate({input:p,answer:a,numeric,fields,actions,ranges}:Pic
         p.rules,target.values,target.goal);
     }
   }
+  // A scope edge from a performance to a starting fact is directional.
+  // It proves no obligation to act when that fact holds.
+  const limits=scope.filter(r=>r.when.length===1&&r.when[0]>p.facts&&r.then>0&&r.then<=p.facts);
+  for(const [i,limit] of limits.entries())
+    universal("unavailableAction"+(i+1),"Without this prerequisite the action cannot be completed",
+      [-limit.then],[limit],-limit.when[0]);
   if(ranges?.length){
     // Represent any nonnegative rational value as units/subdivisions.
     // Comparing the integer products preserves strict endpoints and does
