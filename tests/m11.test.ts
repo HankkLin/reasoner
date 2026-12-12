@@ -279,3 +279,30 @@ test("arrow navigation stays connected when crossing the stacked layout boundary
     }
   } finally {await page.close();}
 });
+
+test.each([390,1280])("selected controls keep a readable surface under the pointer at %d",async width=>{
+  const page=await browser.newPage({viewport:{width,height:844}});
+  try {
+    await page.route("**/api/whop/**",route=>route.fulfill({json:{ok:false,source:"public",reason:"offline"}}));
+    await start(page);
+    await button(page,"Review rule").click();
+    const inspect=async(selector:string,label:string)=>{
+      const selected=page.locator(selector);
+      const colors=()=>selected.evaluate(el=>{
+        const {color,backgroundColor}=getComputedStyle(el);
+        return [color,backgroundColor];
+      });
+      await page.mouse.move(1,1);
+      const resting=await colors();
+      await selected.hover();
+      expect.soft(await colors(),label).toEqual(resting);
+      await scan(page,label);
+    };
+    await button(page,"Browse Whop").click();
+    await inspect(".sources [aria-pressed=true]","Selected catalog source");
+    await page.keyboard.press("Escape");
+    await button(page,"Confirm and replay").click();
+    await page.locator(".events button").last().click();
+    await inspect(".events [aria-current=step]","Selected expiry event");
+  } finally { await page.close(); }
+});
