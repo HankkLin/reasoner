@@ -25,7 +25,7 @@ Each example supplies a focused question. The offline parser understands a limit
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits.
 
-You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule.
+You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule. For a multiword plan, use double quotes every time you mention it, as in `When "Gold Plus" expires, remove all "Gold Plus" benefits.`
 
 ```text
 Lifetime grants: Workshop.

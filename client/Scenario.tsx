@@ -90,7 +90,7 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
     }}/>}
     {show === "guide" && <Dialog title="What can I enter?" close={()=>setShow(undefined)}>
       <p>This example asks one question. <strong>Which benefits should a customer keep when a membership expires?</strong></p>
-      <p>Enter the relevant clause. Name the plan, when it ends and what to remove. You can add a promise to protect separate purchases.</p>
+      <p>Enter the relevant clause. Name the plan, when it ends and what to remove. Put quotation marks around a longer name like “Gold Plus” each time you use it.</p>
       <div className="quote"><Mark size={18}/>When Gold expires, remove all Gold benefits. Keep lifetime access.</div>
       <p>You can include both lists in the rule, using commas between benefit names.</p>
       <div className="quote"><Mark size={18}/>Lifetime grants: Course. Gold grants: Course, Chat.</div>

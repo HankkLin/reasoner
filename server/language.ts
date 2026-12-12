@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { benefitList, consistentLabels } from "./shared/benefits.ts";
+import { normalizeLabel, validLabel } from "./shared/labels.ts";
 import { possibleCondition } from "./shared/conditions.ts";
 import { policy } from "./shared/entitlements.ts";
 
@@ -92,9 +93,14 @@ function numericFacts(domain: string, text: string): Interpretation {
 
 const renewal = /^(?:cancell?ation (?:only )?stops renewal|keep (?:paid )?access until (?:the )?(?:paid |billing )?period ends|(?:disabling|stopping) renewal (?:does not|doesn't) (?:end|remove) (?:paid )?access)$/;
 const guarantee = /^(?:(?:keep|preserve|protect|do not (?:remove|revoke)|don't (?:remove|revoke)|never (?:remove|revoke)) (?:lifetime (?:course )?access(?: while its purchase is active)?|access paid for separately|independently purchased access|access from (?:other|separate) purchases))$/;
-const prefix = /^(?:(?:when|if|once|after) )?(?:(?:the|my) )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)[,:]? (.+)$/i;
-const atExpiry = /^(?:at|on|upon|after) (?:the )?([a-z][\w+-]{0,39})(?:'s)? (?:expiration|expiry|period end)[,:]? (.+)$/i;
-const suffix = /^(.+?) (?:when|once|after|if) (?:the )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)$/i;
+// Multiword names need matching quotation marks. Quotes belong only in
+// plan positions, so they cannot turn an extra clause into a known action.
+const planToken=/(?:[a-z][\w+-]{0,39}|"[^"“”]{1,128}"|“[^"“”]{1,128}”)/.source;
+const ending = "("+planToken+")(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)";
+const prefix = new RegExp("^(?:(?:when|if|once|after) )?(?:(?:the|my) )?"+ending+"[,:]? (.+)$","i");
+const atExpiry = new RegExp("^(?:at|on|upon|after) (?:the )?("+planToken+")(?:['‘’]s)? (?:expiration|expiry|period end)[,:]? (.+)$","i");
+const suffix = new RegExp("^(.+?) (?:when|once|after|if) (?:the )?"+ending+"$","i");
+const reference = new RegExp("(?<!\\S)("+planToken+")(-only)?(?!\\S)","gi");
 const action = /^(?:remove|revoke|drop|take away|strip) /;
 const reserved = new Set([
   "it", "its", "my", "your", "plan", "that", "something", "subscription", "membership", "they", "their",
@@ -102,21 +108,31 @@ const reserved = new Set([
   "another", "each", "some", "both", "other", "none", "one", "which", "current", "active", "expired"
 ]);
 
+function readPlan(token:string) {
+  const quoted=token.startsWith('"') || token.startsWith("“");
+  const name=quoted ? normalizeLabel(token.slice(1,-1)) : token[0].toUpperCase()+token.slice(1);
+  const key=name.normalize("NFKC").toLowerCase();
+  if(reserved.has(key)) return;
+  if(quoted && (!validLabel(name) || !/^[\p{L}\p{N}][\p{L}\p{N}\p{M}'’&+_ -]*$/u.test(name) ||
+    possibleCondition.test(key) || /\b(?:or|unless|while|until|after|when|only|without|except|provided|expires|ends)\b/u.test(key))) return;
+  return name;
+}
+
 function expiryClause(line: string, prior?: string): { target: string; expiry: Expiry } | undefined {
   // The marker below may only come from substituting an actual name.
   if (line.includes("@")) return;
   const leading = prefix.exec(line) ?? atExpiry.exec(line);
   const trailing = !leading && suffix.exec(line);
-  const name = leading ? leading[1] : trailing ? trailing[2] : prior;
-  if (!name || reserved.has(name.toLowerCase())) return;
-  const target = name[0].toUpperCase() + name.slice(1);
-  const raw = (leading ? leading[2] : trailing ? trailing[1] : line).toLowerCase();
-  // Only references to the named plan can bind to this event.
-  const phrase = raw.split(" ").map(word => {
-    if (word === name.toLowerCase()) return "@";
-    if (word === name.toLowerCase() + "-only") return "@-only";
-    return word;
-  }).join(" ");
+  const target = leading ? readPlan(leading[1]) : trailing ? readPlan(trailing[2]) : prior;
+  if (!target) return;
+  const key=target.toLowerCase();
+  const raw = leading ? leading[2] : trailing ? trailing[1] : line;
+  // Compare complete names, never substrings such as Gold in Gold Plus.
+  const phrase = raw.replace(reference,(part,token:string,only?:string)=>{
+    if (readPlan(token)?.toLowerCase()===key) return only ? "@-only" : "@";
+    if (part.toLowerCase()===key+"-only") return "@-only";
+    return part;
+  }).replace(/[’‘]/g,"'").toLowerCase();
   const benefits = phrase.replace(action, "");
   if (/^(?:don't|do not|never) (?:revoke|remove) (?:shared access|benefits still covered by another purchase)$/.test(phrase) ||
       /^keep shared benefits and (?:remove|revoke) @-only benefits$/.test(phrase)) {
@@ -133,7 +149,7 @@ function expiryClause(line: string, prior?: string): { target: string; expiry: E
 
 // A colon introduces a list of benefit labels. Prose conditions and
 // conjunctions stay unsupported so the reader can clarify their meaning.
-const grantHeader=/^([a-z][\w+-]{0,39}) +grants *: *(.*)$/i;
+const grantHeader=new RegExp("^("+planToken+") +grants *: *(.*)$","i");
 const ambiguousNames=new Set([
   "after","also","always","and","any","before","but","cancel","cancelled","canceled",
   "ends","every","except","excluding","expires","for","from","if","includes","keep",
@@ -156,14 +172,16 @@ function writtenBenefits(raw:string) {
 
 // A question may narrow the displayed answer, never the expiry action or
 // the set of benefits checked. Bind it to the rule even when it comes first.
-const queryEvent = /^(.+?) (?:when|after|once) (?:(?:the|my) )?([a-z][\w+-]{0,39})(?: subscription| membership| plan)? (?:expires|ends|runs out|lapses)\s*\?$/i;
+const queryEvent = new RegExp("^(.+?) (?:when|after|once) (?:(?:the|my) )?"+ending+"\\s*\\?$","i");
 const pluralQuery = /^(?:which benefits (?:stay|remain|will i keep)|what will i keep)$/i;
 const queryFillers = new Set(["anything","everything","i","it","me","my","some","still","them","these","they","will","you","your"]);
 
 function readQuestion(line:string) {
   const match=queryEvent.exec(line.replace(/^question: */i,""));
-  if(!match || reserved.has(match[2].toLowerCase())) return;
-  const [,query,target]=match;
+  if(!match) return;
+  const target=readPlan(match[2]);
+  if(!target) return;
+  const query=match[1];
   if (pluralQuery.test(query)) return {target,benefit:""};
   const name=/^will i (?:still )?(?:keep|have access to) (.+)$/i.exec(query)?.[1]
     ?? /^will (.+) (?:stay|remain)$/i.exec(query)?.[1];
@@ -196,7 +214,13 @@ export function parseRule(data: unknown): Interpretation {
   for (const original of parts) {
     const named=grantHeader.exec(original);
     if (named) {
-      const name=named[1], key=name.toLowerCase();
+      const name=named[1].toLowerCase()==="lifetime" ? "Lifetime" : readPlan(named[1]);
+      if (!name) {
+        invalidList=true;
+        issues.push("Check “" + original + "”. Use Lifetime or the exact plan name from the expiry rule.");
+        continue;
+      }
+      const key=name.toLowerCase();
       const names=writtenBenefits(named[2]);
       if (!names) {
         invalidList=true;
@@ -230,7 +254,8 @@ export function parseRule(data: unknown): Interpretation {
     } else if (renewal.test(lower)) {
       clauses.push({ original, kind:"renewal", meaning: "Access continues to the end of the paid period." });
     } else {
-      const rule = expiryClause(line, target);
+      // Preserve apostrophes and reject embedded tabs inside quoted names.
+      const rule = expiryClause(/["“”]/.test(original) ? original.replace(/\p{Zs}+/gu," ") : line, target);
       if (!rule) {
         issues.push("Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.");
         continue;
@@ -252,7 +277,8 @@ export function parseRule(data: unknown): Interpretation {
   if (target && grants.size && !invalidList) {
     const lifetime=grants.get("lifetime");
     const recurring=grants.get(target.toLowerCase());
-    if (!lifetime || !recurring) issues.push("Provide both lists, such as “Lifetime grants: Course. " + target + " grants: Course, Chat.” You can also remove both lines and enter the benefits in review.");
+    const plan=/^[a-z][\w+-]{0,39}$/i.test(target)?target:"“"+target+"”";
+    if (!lifetime || !recurring) issues.push("Provide both lists, such as “Lifetime grants: Course. " + plan + " grants: Course, Chat.” You can also remove both lines and enter the benefits in review.");
     if ([...grants.keys()].some(key=>key!=="lifetime" && key!==target.toLowerCase()))
       issues.push("Use only Lifetime and " + target + " in these lists. Review other plans separately.");
     if (lifetime && recurring) {

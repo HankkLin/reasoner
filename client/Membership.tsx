@@ -154,8 +154,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       {parsed?.supported && target && <fieldset disabled={busy} className="confirm-grid">
         <div><h2>What happens</h2>
           <label>At expiry<select value={expiry} onChange={event => setExpiry(event.target.value as typeof expiry)}>
-            <option value="associated">Remove every benefit in {target}</option>
-            <option value="membership-only-v1">Remove only {target} grants</option>
+            <option value="associated">Remove all plan benefits</option>
+            <option value="membership-only-v1">Remove only plan grants</option>
           </select></label>
           {expiry !== parsed.values.expiry && <p className="notice" role="status">You changed the original interpretation. Confirm to test this version.</p>}
           <label>Benefit to check<select value={focus} aria-invalid={absent}
