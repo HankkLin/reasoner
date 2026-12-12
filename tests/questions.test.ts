@@ -498,3 +498,62 @@ test("a second real name introduced while editing needs an explicit choice befor
     await see(page.locator("[data-verdict]")).toHaveText("Verified");
   }finally{await browser.close();await pair.stop()}
 });
+
+test("questions about stopping renewal explain the time boundary and never supply an expiry",async()=>{
+  for(const q of [
+    "Will Workshop stay if I cancel Gold?",
+    "When I cancel Gold, will my student lose Workshop?",
+    "Do I keep Workshop after I’ve cancelled my plan?",
+    "What happens to Workshop after cancellation?",
+    "When the customer cancels Gold, what happens to Workshop?",
+    "If I stop renewal, will I keep Workshop when Gold expires?",
+    "Will I lose Workshop when I turn off auto-renewal?",
+    "What happens if I turn off auto renew?",
+    "When I disable automatic renewal, can I still access Workshop?",
+    "Is access revoked immediately on canceling my subscription?"
+  ]){
+    for(const text of [q,q+"\n"+policy,policy+"\n"+q]){
+      const result=read(text),reason=result.issues.join(" ");
+      expect(result.supported,q).toBe(false);
+      expect(result.needsRule).toBeUndefined();
+      expect(result.question).toBeUndefined();
+      expect(reason,q).toContain(q);
+      expect(reason,q).toContain("stops renewal");
+      expect(reason,q).toContain("paid period ends");
+      expect(reason,q).not.toContain("just a name");
+    }
+    const blocked=await analyzeMembership({...example(),proposal:(q+"\n"+rule).replaceAll("Gold","Pro")},".");
+    expect(blocked.verdict).toBe("Unknown");
+    expect(blocked.proof).toBeNull();
+  }
+  expect(read("Will I keep Cancellation Toolkit when Gold expires?").needsRule?.benefit).toBe("Cancellation Toolkit");
+  expect(read(policy+" Cancellation stops renewal. "+question).supported).toBe(true);
+});
+
+test("a cancellation question keeps the original policy and asks for clarification before replay",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const editor=page.getByRole("textbox",{name:"Proposed rule"});
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const calls:string[]=[],errors=trackErrors(page);
+    page.on("request",r=>{if(r.method()==="POST")calls.push(r.url().split("/").at(-1)!)});
+    await page.goto(pair.url);
+    const draft="Will Workshop stay if I cancel Gold?\n"+policy;
+    await editor.fill(draft);
+    await button("Review rule").click();
+    const alert=page.getByRole("alert");
+    await see(alert).toContainText("stops renewal",{timeout:1400});
+    await see(alert).toContainText("paid period ends");
+    await see(alert).toContainText("immediately");
+    await see(button("Confirm and replay")).toBeDisabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    await layout(page,"cancellation on a phone");
+    await scan(page,"cancellation on a phone");
+    await button("Revise proposal").press("Enter");
+    await see(editor).toBeFocused();
+    await see(editor).toHaveValue(draft);
+    expect(calls).toEqual(["parse"]);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});

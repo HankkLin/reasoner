@@ -186,6 +186,10 @@ function readQuestion(line:string) {
   return {target,benefit};
 }
 
+// Only use this explanation for an unsupported question. A named benefit
+// such as “Cancellation Toolkit” can still be followed at expiry.
+const asksCancellation=/\b(?:cancel(?:s|l?ing|l?ed|lation)?|(?:stop(?:s|ping|ped)?|turn(?:s|ing|ed)? off|disabl(?:e[ds]?|ing)) (?:the |my )?(?:(?:automatic )?renewal|auto[ -]?renew(?:al)?))\b/i;
+
 function clarifyName(original:string,source:string,fallback:string) {
   return possibleCondition.test(source.normalize("NFKC"))
     ? "Check “" + original + "”. This may include a condition. Asterisk can’t decide access that depends on it. If it’s just a name, enter it in the benefit fields during review."
@@ -232,7 +236,9 @@ export function parseRule(data: unknown): Interpretation {
     const lower = line.toLowerCase();
     if (line.includes("?")) {
       const query=readQuestion(original);
-      if (!query) {
+      if (!query && asksCancellation.test(line)) {
+        issues.push("“"+original+"” In this replay, cancellation stops renewal. Access continues until the paid period ends. Ask what happens at expiry. If access can end immediately, keep that condition for separate review.");
+      } else if (!query) {
         issues.push(clarifyName(original,original,
           "Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires."));
       } else if (question) {

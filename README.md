@@ -33,6 +33,8 @@ If you already have the policy, choose **Use a document** with the question in t
 
 These shortcuts appear only for one clear question typed or pasted directly. For a document excerpt or a draft with additional clauses, include the expiry rule in the text. A pending refund could change the outcome. Keep that condition with the rule even if the checker must stop.
 
+A cancellation question needs a date boundary. In this example, cancellation stops renewal and access lasts through the paid period. Ask about the plan’s expiry to test that rule. If a policy removes access immediately, keep that condition for separate review.
+
 If the selected policy or a rule with a written question has no benefit lists, both fields start empty. Enter what Lifetime grants and what the plan grants, or import and check the lists during review. A rule typed on its own starts with labeled sample benefits for the demo. Confirm the correct lists before replaying.
 
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
