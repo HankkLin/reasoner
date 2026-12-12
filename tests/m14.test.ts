@@ -58,3 +58,11 @@ test("publication checks reject missing and mismatched remote tags, branches or 
   expect(()=>checkIdentical(files,{...files,"website":"unexpected"})).toThrow();
   for(const name of Object.keys(files)) expect(()=>checkIdentical(files,{...files,[name]:"altered"})).toThrow();
 });
+
+test("a production build cannot drop test tools from the clean archive install",async()=>{
+  const {snapshotEnvironment}=await import("../scripts/reproduce.ts");
+  const env=snapshotEnvironment({NODE_ENV:"production",npm_config_omit:"dev",NPM_CONFIG_PRODUCTION:"1",
+    npm_config_only:"prod",VITE_TEST:"fixture",WHOP_SAMPLE:"fixture",OPENAI_SAMPLE:"fixture",
+    CANDIDATE_ID:"parent",NODE_PATH:"parent",npm_config_cache:"isolated",PATH:"lean"});
+  expect(env).toEqual({npm_config_cache:"isolated",PATH:"lean"});
+});

@@ -36,6 +36,16 @@ export function checkIdentical(first:Record<string,string>, second:Record<string
   return digest(JSON.stringify(names.map(name=>[name,first[name]])));
 }
 
+// Vite sets NODE_ENV=production in its parent. The independent build needs
+// the compiler and test runner as well as the four runtime packages.
+export function snapshotEnvironment(parent:NodeJS.ProcessEnv) {
+  const env={...parent};
+  for (const key of Object.keys(env)) {
+    if (/^(WHOP_|OPENAI_|VITE_|CANDIDATE_|TEST_BUILD_ROOT|NODE_PATH|NODE_ENV|npm_config_(omit|production|only)$)/i.test(key)) delete env[key];
+  }
+  return env;
+}
+
 export function snapshot(id:string) {
   const npm=process.env.npm_execpath;
   if (!npm || !existsSync(npm)) throw Error("Run through npm run release:check");
@@ -45,10 +55,7 @@ export function snapshot(id:string) {
   const archive=join(work,"source.tar");
   const copy=join(work,"source");
   mkdirSync(copy);
-  const env={...process.env};
-  for(const key of Object.keys(env)) {
-    if (/^(WHOP_|OPENAI_|VITE_|CANDIDATE_|TEST_BUILD_ROOT|NODE_PATH)/i.test(key)) delete env[key];
-  }
+  const env=snapshotEnvironment(process.env);
   const opts={cwd:copy,env,stdio:"inherit" as const,timeout:900_000,windowsHide:true};
   git("archive","--format=tar","--output="+archive,id);
   execFileSync("tar",["-xf",archive],opts);
@@ -56,8 +63,10 @@ export function snapshot(id:string) {
     throw Error("Clean snapshot contains local state");
   console.log("Checking isolated snapshot",id,work);
   const before=digest(readFileSync(join(copy,"package-lock.json")));
-  execFileSync(process.execPath,[npm,"ci","--offline","--ignore-scripts","--no-audit","--no-fund"],opts);
+  execFileSync(process.execPath,[npm,"ci","--offline","--include=dev","--ignore-scripts","--no-audit","--no-fund"],opts);
   if (before!==digest(readFileSync(join(copy,"package-lock.json"))) ||
+    !existsSync(join(copy,"node_modules","typescript","bin","tsc")) ||
+    !existsSync(join(copy,"node_modules","vitest","vitest.mjs")) ||
     realpathSync(join(copy,"node_modules"))===realpathSync("node_modules"))
     throw Error("The snapshot did not retain an independent locked install");
   console.log("PASS isolated offline npm ci",before.slice(0,12));
