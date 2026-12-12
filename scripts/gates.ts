@@ -6,17 +6,21 @@ import { buildRelease } from "./build.ts";
 import { buildPortable } from "./portable.ts";
 
 // Use the same checks and reporting in the checkout and the isolated copy.
-export async function runGates(target:string, root:string, id:string) {
-  if (!/^m(0[1-9]|1[0-4])$/.test(target)) throw Error("Unknown milestone");
+export function requiredSuites(target:string) {
+  if (!/^m(0[1-9]|1[0-5])$/.test(target)) throw Error("Unknown milestone");
   const n = Number(target.slice(1));
   const extensions = [
     "inputs", "document", "question-document", "partial", "follow", "receipts", "comparison", "combinations", "interpretation", "feedback",
     "preview", "questions", "creator", "requirements", "answers", "alternatives", "sentences", "wording",
     "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds", "portable", "practice"
   ];
-  const suites = ["environment", ...Array.from({ length: n }, (_, i) => "m" + String(i + 1).padStart(2, "0")),
-    ...(n === 14 ? extensions : [])]
+  return ["environment", ...Array.from({ length: n }, (_, i) => "m" + String(i + 1).padStart(2, "0")),
+    ...(n >= 14 ? extensions : [])]
     .map(id => "tests/" + id + ".test.ts");
+}
+
+export async function runGates(target:string, root:string, id:string) {
+  const suites=requiredSuites(target);
   for (const suite of suites) {
     if (!existsSync(suite)) throw Error("Missing required suite " + suite);
   }
@@ -33,7 +37,7 @@ export async function runGates(target:string, root:string, id:string) {
   }
   run("type checking", ["node_modules/typescript/bin/tsc", "--noEmit"]);
   const directory = await buildRelease(root, id);
-  if (n === 14) await buildPortable(root,id);
+  if (target==="m14" || target==="m15") await buildPortable(root,id);
   const report = join(root, "results.json");
   run("Vitest", ["node_modules/vitest/vitest.mjs", "run", ...suites,
     "--reporter=default", "--reporter=json", "--outputFile.json=" + report]);
@@ -55,5 +59,7 @@ export async function runGates(target:string, root:string, id:string) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const id=process.argv[2];
   if (!/^[0-9a-f]{40}$/.test(id)) throw Error("Expected an exact commit");
-  await runGates("m14",resolve(".preview","snapshot"),id);
+  const target=process.argv[3];
+  if (target!=="m14" && target!=="m15") throw Error("Expected a release milestone");
+  await runGates(target,resolve(".preview","snapshot"),id);
 }

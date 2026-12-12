@@ -73,10 +73,10 @@ export function snapshot(id:string) {
   return {copy,work,opts};
 }
 
-export async function reproduce(id:string,original:string) {
+export async function reproduce(id:string,original:string,target:"m14"|"m15") {
   if (cleanRevision()!==id) throw Error("Candidate changed while testing");
   const {copy,work,opts}=snapshot(id);
-  execFileSync(process.execPath,["scripts/gates.ts",id],opts);
+  execFileSync(process.execPath,["scripts/gates.ts",id,target],opts);
   const other=release(join(copy,".preview","snapshot"),id);
   const files=fingerprints(original);
   const sha256=checkIdentical(files,fingerprints(other));
@@ -85,6 +85,6 @@ export async function reproduce(id:string,original:string) {
   if (portableSha256!==htmlHash(other)) throw Error("Standalone HTML differs between builds");
   console.log("PASS matching standalone HTML",id,portableSha256);
   if (cleanRevision()!==id) throw Error("Candidate changed during clean build");
-  writeFileSync(join(work,"verified.json"),JSON.stringify({id,sha256,portableSha256,files},null,2));
+  writeFileSync(join(work,"verified.json"),JSON.stringify({id,target,sha256,portableSha256,files},null,2));
   console.log("PASS fresh snapshot, repeated cumulative gates and matching build",id,sha256);
 }

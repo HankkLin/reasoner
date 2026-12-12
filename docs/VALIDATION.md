@@ -6,7 +6,7 @@ At every feature checkpoint test changed behavior. For milestone promotion run a
 
 ### Continuous acceptance checks
 
-M1 must add a single documented command, `npm run verify -- --through m01`, extending through `m14`. It must run all required checks up to the requested milestone, fail on missing suites, unexpected skips or failures, and report individual outcomes. Reject unknown targets. Test that a deliberately failing assertion causes a nonzero exit, then restore it. Use isolated local test ports and synthetic accounts. Keep screenshots, traces and raw logs private. Never reset the user's preview to run tests.
+M1 must add a single documented command, `npm run verify -- --through m01`, extending through `m15`. It must run all required checks up to the requested milestone, fail on missing suites, unexpected skips or failures, and report individual outcomes. Reject unknown targets. Test that a deliberately failing assertion causes a nonzero exit, then restore it. Use isolated local test ports and synthetic accounts. Keep screenshots, traces and raw logs private. Never reset the user's preview to run tests.
 
 Chrome is the default. To run the same browser tests in another browser, set `BROWSER_CHANNEL` to `msedge`, `firefox` or `webkit` in the test process. Use the Playwright binaries from the isolated project environment for Firefox and WebKit. M1 reports the engine and version and checks the requested engine. Use a separate run per channel. For example, in the project’s PowerShell environment, run `$env:BROWSER_CHANNEL="firefox"` followed by `npm test -- --silent=false tests/m01.test.ts tests/dialogs.test.ts`. Use `Remove-Item Env:BROWSER_CHANNEL` to return to the default. A Windows WebKit run measures the Playwright build on Windows and does not establish Safari device support.
 
@@ -28,8 +28,9 @@ Each row adds to the preceding checks. Record the tested commit, command, counts
 | m12 | Run the cumulative suite from a fresh state. Try unfamiliar inputs without preset buttons. Log defects, add regression tests, repair and rerun. Never fabricate participant feedback. |
 | m13 | Run ten consecutive full browser journeys including offline and recovery cases. Count console errors, failed assertions and timings. Restart the streak after a failure. |
 | m14 | Rebuild from a clean copy of the candidate with locked dependencies. Repeat regression, proof, preview rollback and offline demo checks. Verify the release script, published commit, tag and stable preview revision before declaring completion. |
+| m15 | Include every earlier suite and every tracked test file. Exercise a two-page PDF with a question on a short screen, select the relevant terms, check omitted text stays local and compare the original and repaired outcomes after resizing. Run with a local proof and again in the standalone file with networking disabled. Reproduce the server and standalone builds, then check the published m15 revision and the previous pinned preview. |
 
-Keep live network checks separate from deterministic tests. Retain evidence of a successful public read for the same adapter version and recheck on adapter changes. A simulated response cannot establish live access. At M14 run local checks first, then promote and verify the remote and preview as post-publication checks.
+Keep live network checks separate from deterministic tests. Retain evidence of a successful public read for the same adapter version and recheck on adapter changes. A simulated response cannot establish live access. At M14 and M15 run local checks first, then promote and verify the remote and preview as post-publication checks.
 
 - Memberships — Lifetime alone, Pro alone, both together, renewal disabled, either purchase removed, both removed, duplicate event, unrelated membership and unknown state. Compare small exhaustive histories with an independent reference implementation.
 - Lean — Clean build, both theorems, inspect dependencies with #print axioms, reject unfinished proofs and custom axioms. Confirm a faulty policy fails the property. Compare executable results to reference cases. Exercise timeout and version mismatch.
@@ -40,7 +41,7 @@ Keep live network checks separate from deterministic tests. Retain evidence of a
 
 ## Bounded comparisons
 
-On develop, `npm test -- tests/bounds.test.ts` runs two offline comparisons. The cumulative M14 checks include them in both the working copy and the isolated snapshot. The cases are exhaustive within the stated limits.
+The command `npm test -- tests/bounds.test.ts` runs two offline comparisons. The cumulative M14 and M15 checks include them in both the working copy and the isolated snapshot. The cases are exhaustive within the stated limits.
 
 - **Memberships** use one lifetime purchase, two subscriptions and three benefits. Each purchase grants one of seven nonempty subsets. Merge the three lifecycles in all 560 orders that preserve each purchase’s event order. Run each order once with single delivery and once with every message duplicated, under both policies. Compare all 9,219,840 frames of 768,320 histories to intervals computed from the first delivery of each event. The comparison covers active purchases, renewal state, grants, removals and missing benefits.
 - **Graduation** uses three courses, two terms, all six possible directed prerequisite links between distinct courses, all completion combinations, and five availability states per course including missing data. Try both deadlines and every allowed capacity from zero to eight. Check the verdict, earliest finish and returned schedule against complete assignments in 1,152,000 cases.

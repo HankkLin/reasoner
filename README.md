@@ -21,7 +21,7 @@ Each example supplies a focused question. The offline parser understands a limit
 | Verified | The matching Lean operation ran successfully. Its scope is described below. |
 | Unknown | A required input is missing or the checker reached its limit. |
 
-## Policy input on develop
+## Policy input
 
 Start with one expiry rule. The question is built in. **Which benefits should the customer keep when this plan ends?** Choose a specific **Benefit to check** during review to follow it through the replay. The verdict still covers all benefits. You can also ask “Will I lose access to Workshop when Gold expires?” or “What happens to Workshop when Gold ends?” with a rule for Gold.
 
@@ -72,15 +72,15 @@ If a replacement file cannot be read, **Restore previous text** brings back the 
 
 Keep the question and selection within 1,200 characters, including every relevant condition and exception. The local checker receives the selected text and any question you keep. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
 
-These additions are on develop. The m14 release and its pitch work with the original short rule.
+Document input, focused questions and the standalone file are included in m15. The m14 tag retains the original short-rule workflow.
 
-### Open a practice case on develop
+### Open a practice case
 
-Open a new tab with `#practice-01` at the end of the develop preview address, or open `Asterisk.html#practice-01` in the offline copy. This loads the Workshop proposal above. Try `#practice-03` for a refund exception, `#practice-08` to change a graduation target or `#practice-12` to split a bill.
+Open a new tab with `#practice-01` at the end of the m15 preview address, or open `Asterisk.html#practice-01` in the offline copy. This loads the Workshop proposal above. Try `#practice-03` for a refund exception, `#practice-08` to change a graduation target or `#practice-12` to split a bill.
 
 Cases 01 to 20 supply editable examples. Asterisk reads only the case number when the page loads. Edits stay in this tab and reloading starts the case again. Check the draft and choose **Review rule** or **Review values**. Confirm the details yourself. Closing a sentence without applying it leaves the original example in place.
 
-### Compare graduation dates on develop
+### Compare graduation dates
 
 For a conflicting plan choose **Compare schedules**. Each row tests a different course as already completed or a higher course limit, until all remaining courses fit within the limit. The planner reruns its exact search for each row. The option selected first is a hypothetical change, with no access to student records. Choose **Try in plan** to see the schedule, or close the dialog to leave the draft untouched. **Undo** restores the prior inputs. If availability is missing, supply it before comparing dates.
 
@@ -123,7 +123,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Its API runs on port 4174. Check `
 
 Use `npm run activate -- rollback` to restore the previous default. Existing versioned tabs keep the same frontend and API. Open **Preview version** to check the local server and the matching Lean runtime. Use **Recheck** to refresh their status without discarding your draft. Choose **Use default preview** (**Use latest preview** on m14) to return to the active build, which can be older than the one in your tab. Switching discards edits in that tab. Keep previous builds on disk.
 
-### Standalone copy on develop
+### Standalone copy
 
 From a clean commit with the locked packages installed, run `npm run build:portable`. Copy just `.preview/portable/<commit>/Asterisk.html` to the presentation computer. Open the file in a current desktop browser. It needs no installation, server, internet connection or account to run.
 
@@ -135,9 +135,9 @@ Open **Offline copy** for the build number and third-party notices. A successful
 
 Run `npm test` during editing or `npm run verify -- --through m13` for cumulative development checks. Targets start at m01. Each uses fresh loopback ports, independent browser profiles and private logs. Missing suites, skips, failed assertions and invalid milestone names block promotion.
 
-For a complete release run `npm run verify -- --through m14` or its alias `npm run release:check` in a clean commit. This repeats the full gate in a Git archive with a separate offline `npm ci` from the populated cache. It compares browser assets, API files, the native Lean executable, its manifest and the standalone HTML file. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
+Run `npm run verify -- --through m15` or its alias `npm run release:check` from a clean commit for the complete technical release check. The earlier `npm run verify -- --through m14` target remains available. Both targets repeat their checks in a Git archive with a separate offline `npm ci` from the populated cache. The comparison covers browser assets, API files, the native Lean executable, its manifest and the standalone HTML file. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
 
-After publication, `npm run release:status` checks the remote m14 tag and main branch, local main, both stable ports, matching proof and the scripted demonstration with external browser requests blocked. This command requires Git remote access. It makes no publication or account changes.
+After publication, `npm run release:status` checks the remote m15 tag and main branch, local main, both stable ports, matching proof and the scripted demonstration with external browser requests blocked. This command requires Git remote access. It makes no publication or account changes.
 
 See [milestones](docs/PLAN.md), [acceptance criteria](docs/VALIDATION.md), [review findings](docs/REVIEW.md) and [tested revisions](PROGRESS.md).
 

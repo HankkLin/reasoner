@@ -7,20 +7,21 @@ import { offlineDemo } from "../tests/offline.ts";
 
 const git=(...args:string[])=>execFileSync("git",args,{encoding:"utf8",timeout:30_000,windowsHide:true}).trim();
 
-export function checkRefs(expected:string, remote:string) {
+export function checkRefs(expected:string, remote:string, tag:"m14"|"m15"="m14") {
   const refs=new Map(remote.split(/\r?\n/).map(row=>{
     const [hash,ref]=row.split(/\s+/);
     return [ref,hash] as const;
   }));
-  if (!/^[a-f0-9]{40}$/.test(expected) || refs.get("refs/tags/m14")!==expected ||
+  if (!/^[a-f0-9]{40}$/.test(expected) || refs.get("refs/tags/"+tag)!==expected ||
       refs.get("refs/heads/main")!==expected) throw Error("Release tag and default branch do not match");
 }
 
 async function verifyPublication() {
-  const expected=git("rev-parse","refs/tags/m14^{commit}");
-  checkRefs(expected,git("ls-remote","origin","refs/heads/main","refs/tags/m14"));
+  const tag="m15";
+  const expected=git("rev-parse","refs/tags/"+tag+"^{commit}");
+  checkRefs(expected,git("ls-remote","origin","refs/heads/main","refs/tags/"+tag),tag);
   if (git("rev-parse","refs/heads/main")!==expected || versions(base).current!==expected)
-    throw Error("Local main or active preview differs from m14");
+    throw Error("Local main or active preview differs from "+tag);
   const directory=release(base,expected);
   const source=await verification(directory,null);
   if (!source.available) throw Error("Release proof is unavailable");

@@ -23,8 +23,11 @@ During a full run each row is a checkpoint in continuous work. Use the matching 
 | m12 | Validation | Complete independent regression and usability review. Record human feedback separately when available |
 | m13 | Resilience | Ten consecutive rehearsals succeed |
 | m14 | Release candidate | Reproducible build, setup instructions and demo script verified |
+| m15 | Technical release freeze | Reproduce both builds, verify question and PDF review through repair in both modes, and match the published tag, main and local preview |
 
 Aim for m05 Friday evening, m08 Saturday lunchtime, m11 Saturday afternoon and m14 by Saturday 10 p.m. Eastern. Reserve time for a three-minute video. Cut optional live integrations before core verification or testing.
+
+M15 closes implementation. Human sessions and presentation work are separate from this technical milestone.
 
 ## Application behavior
 

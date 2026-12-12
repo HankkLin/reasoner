@@ -10,7 +10,7 @@
     "test": "vitest run",
     "verify": "node scripts/verify.ts",
     "verify:public": "node scripts/live-whop.ts",
-    "release:check": "node scripts/verify.ts --through m14",
+    "release:check": "node scripts/verify.ts --through m15",
     "release:status": "node scripts/publication.ts",
     "build": "node scripts/build.ts",
     "build:portable": "node scripts/portable.ts",
