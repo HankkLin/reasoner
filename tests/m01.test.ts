@@ -7,6 +7,10 @@ test("independent frontend + API pairs match and stable survives development shu
   const dev = await startDev(0, 0);
   const browser = await openBrowser();
   try {
+    const channel = process.env.BROWSER_CHANNEL;
+    const engine = browser.browserType().name();
+    console.log("Browser engine", engine, browser.version());
+    expect(engine).toBe(channel === "firefox" || channel === "webkit" ? channel : "chromium");
     expect(dev.version).not.toEqual(stable.version);
     const tab = await browser.newPage();
     const errors: string[] = [];

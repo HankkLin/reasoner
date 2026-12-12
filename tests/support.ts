@@ -1,4 +1,4 @@
-import { chromium } from "@playwright/test";
+import { chromium, firefox, webkit } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
@@ -6,7 +6,12 @@ import { execFileSync } from "node:child_process";
 import { activate } from "../scripts/release.ts";
 import { startPreview } from "../scripts/preview.ts";
 
-export const openBrowser = () => chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "chrome" });
+export function openBrowser() {
+  const channel = process.env.BROWSER_CHANNEL ?? "chrome";
+  if (channel === "firefox") return firefox.launch();
+  if (channel === "webkit") return webkit.launch();
+  return chromium.launch({ channel });
+}
 
 export function testBuild(root: string, id: string) {
   execFileSync(process.execPath, ["scripts/build.ts", id], {
