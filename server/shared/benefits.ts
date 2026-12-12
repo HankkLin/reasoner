@@ -18,3 +18,11 @@ export function consistentLabels(names:string[]) {
   }
   return true;
 }
+
+// One format for the confirmation fields and the optional written lists.
+export function benefitList(text: string) {
+  if (text.length>1200) return null;
+  const names = text.split(",").map(s => benefitLabel(s.trim()));
+  return names.length <= 8 && names.every(validBenefit) &&
+    new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
+}

@@ -1,20 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
-import { benefitLabel, consistentLabels, validBenefit } from "../server/shared/benefits.ts";
+import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { Replay } from "./Replay.tsx";
 import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
 
-function benefits(text: string) {
-  const names = text.split(",").map(s => benefitLabel(s.trim()));
-  return names.length <= 8 && names.every(validBenefit) &&
-    new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
-}
-
 export type MappingDraft = {
+  written?: Interpretation["mappings"];
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
 
@@ -43,7 +38,12 @@ export function MembershipReview({ draft, saved, back }: {
       if (!live) return;
       setParsed(data);
       if (data.values.expiry) setExpiry(data.values.expiry);
-      if (saved && saved.target === data.values.target) {
+      const fromText=data.mappings;
+      const sameLists=JSON.stringify(saved?.written)===JSON.stringify(fromText);
+      if (fromText && !(sameLists && saved && saved.target===data.values.target)) {
+        setLifetime(fromText.lifetime.join(", "));
+        setRecurring(fromText.recurring.join(", "));
+      } else if (saved && saved.target === data.values.target) {
         setLifetime(saved.lifetime);
         setRecurring(saved.recurring);
         setOneSource(saved.oneSource);
@@ -55,11 +55,14 @@ export function MembershipReview({ draft, saved, back }: {
 
   const target = parsed?.values.target;
   function editRule() {
-    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource} : undefined);
+    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings} : undefined);
   }
   const oneTime = benefits(lifetime);
   const subscription = benefits(recurring);
   const inconsistent = oneTime && subscription && !consistentLabels([...oneTime,...subscription]);
+  const written=parsed?.mappings;
+  const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
+    JSON.stringify(subscription)!==JSON.stringify(written.recurring));
   const valid = oneTime && subscription && !inconsistent;
   async function confirm() {
     if (!parsed?.supported || !target || !valid || busy) return;
@@ -118,19 +121,24 @@ export function MembershipReview({ draft, saved, back }: {
           <div className="mapping-head"><h2>Benefits by purchase</h2>
             <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>
           </div>
-          {saved && <p className="notice" role="status">{saved.target === target
+          {written ? <p className="notice" role="status">{changed
+            ? "These benefits differ from your rule. Confirm to use the edited lists."
+            : "Benefits from your rule. Check both lists before confirming."}</p>
+            : saved && <p className="notice" role="status">{saved.target === target
             ? "Check your previous benefits before confirming this rule."
             : "The plan changed. Review the sample benefits for this example."}</p>}
-          <label>Lifetime grants<input value={lifetime} maxLength={1200} onChange={e => {
+          <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" aria-invalid={!oneTime} onChange={e => {
             setLifetime(e.target.value); setOneSource(undefined);
           }}/></label>
           {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
-          <label>{target} grants<input value={recurring} maxLength={1200} onChange={e => {
+          <label>{target} grants<input value={recurring} spellCheck={false} autoComplete="off" aria-invalid={!subscription} onChange={e => {
             setRecurring(e.target.value); setSubSource(undefined);
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
-          {!valid && <p role="alert">{inconsistent ? "Use matching capitalization for shared benefits."
+          {!valid && <p role="alert">{lifetime.length>1200 || recurring.length>1200
+            ? "Use up to 1,200 characters per list. Check for extra spaces."
+            : inconsistent ? "Use matching capitalization for shared benefits."
             : "Enter 1 to 8 distinct benefits per purchase, up to 64 characters each. Remove hidden control characters."}</p>}
         </div>
       </fieldset>}

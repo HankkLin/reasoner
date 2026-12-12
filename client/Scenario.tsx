@@ -30,6 +30,7 @@ export function ScenarioView({ id, draft, edit, reset }: {
   const [show, setShow] = useState<"why" | "guide">();
   const [review, setReview] = useState(false);
   const [mapping, save] = useState<MappingDraft>();
+  const tooLong=draft.length>1200;
   if (id === "graduation") return <Graduation/>;
   if (id !== "membership") return <CaseReview id={id}/>;
   if (review) return <MembershipReview draft={draft} saved={mapping} back={updated => {
@@ -56,16 +57,20 @@ export function ScenarioView({ id, draft, edit, reset }: {
         <button className="guide" aria-haspopup="dialog" onClick={()=>setShow("guide")}>What can I enter?</button>
         <button onClick={()=>{save(undefined);reset();}}><Icon name="reset" size={16}/>Reset</button>
       </div>
-      <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)}
+      <textarea id="proposed" rows={3} spellCheck={false} autoComplete="off" aria-invalid={tooLong} value={draft} onChange={e => edit(e.target.value)}
         aria-describedby="input-help" placeholder="When Pro expires, remove all Pro benefits."/>
-      <div className="details"><span id="input-help">Try the sample or enter one expiry rule. Next, confirm what each purchase unlocks.</span>
-        <button className="primary" disabled={!draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
+      <div className="details"><span id="input-help" role={tooLong?"alert":undefined}>
+        {tooLong ? "This rule exceeds 1,200 characters. Shorten it without dropping any conditions."
+          : "Try the sample or enter one expiry rule. Next, confirm what each purchase unlocks."}</span>
+        <button className="primary" disabled={tooLong || !draft.trim()} onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
       </div>
     </section>
     {show === "guide" && <Dialog title="What can I enter?" close={()=>setShow(undefined)}>
       <p>This example asks one question. <strong>Which benefits should a customer keep when a membership expires?</strong></p>
       <p>Enter the relevant clause. Name the plan, when it ends and what to remove. You can add a promise to protect separate purchases.</p>
       <div className="quote"><Mark size={18}/>When Gold expires, remove all Gold benefits. Keep lifetime access.</div>
+      <p>You can include both lists in the rule, using commas between benefit names.</p>
+      <div className="quote"><Mark size={18}/>Lifetime grants: Course. Gold grants: Course, Chat.</div>
       <p>Next, confirm which benefits the purchases grant. If the rule breaks the promise, try a fix on the same purchases.</p>
       <p className="caption">This field checks a short rule locally. You don’t need a full document or a separate question. Leave out customer details.</p>
     </Dialog>}

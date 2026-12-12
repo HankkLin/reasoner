@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { benefitList, consistentLabels } from "./shared/benefits.ts";
 import { policy } from "./proof.ts";
 
 const request = z.strictObject({
@@ -9,6 +10,7 @@ const request = z.strictObject({
 type Expiry = "associated" | typeof policy;
 type Clause = { original: string; meaning: string };
 export type Interpretation = {
+  mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
   values: Record<string, string | number> & { target?: string; expiry?: Expiry };
 };
@@ -87,6 +89,27 @@ function expiryClause(line: string, prior?: string): { target: string; expiry: E
   }
 }
 
+// A colon introduces a list of benefit labels. Prose conditions and
+// conjunctions stay unsupported so the reader can clarify their meaning.
+const grantHeader=/^([a-z][\w+-]{0,39}) +grants *: *(.*)$/i;
+const ambiguousNames=new Set([
+  "after","also","always","and","any","before","but","cancel","cancelled","canceled",
+  "ends","every","except","excluding","expires","for","from","if","includes","keep",
+  "may","must","never","no","none","not","only","or","other","otherwise","plus","provided",
+  "remove","revoke","should","sometimes","then","unless","until","when","whenever",
+  "where","while","with","within","without"
+]);
+
+function writtenBenefits(raw:string) {
+  const labels=benefitList(raw);
+  if(!labels) return;
+  for(const label of labels) {
+    if(!/^[\p{L}\p{N}][\p{L}\p{N}\p{M}'’+ -]*$/u.test(label) ||
+      label.toLowerCase().split(/[ -]+/).some(word=>ambiguousNames.has(word))) return;
+  }
+  return labels;
+}
+
 export function parseRule(data: unknown): Interpretation {
   const validated = request.safeParse(data);
   if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
@@ -94,10 +117,25 @@ export function parseRule(data: unknown): Interpretation {
   if (domain !== "membership") return numericFacts(domain, text);
   const parts = text.split(/[.;!\n]+|,?\s+but\s+(?=(?:keep|preserve|protect)\s)/i).map(s => s.trim()).filter(Boolean);
   const clauses: Clause[] = [];
+  const grants=new Map<string,string[]>();
   const issues: string[] = [];
   let target: string | undefined;
   let expiry: Expiry | undefined;
   for (const original of parts) {
+    const named=grantHeader.exec(original);
+    if (named) {
+      const name=named[1], key=name.toLowerCase();
+      const names=writtenBenefits(named[2]);
+      if (!names) {
+        issues.push("Check “" + original + "”. List 1 to 8 distinct benefit names with commas. Put any conditions in separate sentences.");
+      } else if (grants.has(key)) {
+        issues.push("Give one complete benefit list for " + name + ".");
+      } else {
+        grants.set(key,names);
+        clauses.push({original,meaning:name + " grants " + new Intl.ListFormat("en").format(names) + "."});
+      }
+      continue;
+    }
     const line = original.replace(/[’‘]/g, "'").replace(/\s+/g, " ");
     const lower = line.toLowerCase();
     if (guarantee.test(lower)) {
@@ -121,5 +159,18 @@ export function parseRule(data: unknown): Interpretation {
     }
   }
   if (!target || !expiry) issues.push("Include a clear expiry rule, such as “When Pro expires, remove all Pro benefits.”");
-  return { text, clauses, issues, supported: !issues.length, values: target && expiry ? { target, expiry } : {} };
+  let mappings: Interpretation["mappings"];
+  if (target && grants.size) {
+    const lifetime=grants.get("lifetime");
+    const recurring=grants.get(target.toLowerCase());
+    if (!lifetime || !recurring) issues.push("Provide both lists, such as “Lifetime grants: Course. " + target + " grants: Course, Chat.” You can also remove both lines and enter the benefits in review.");
+    if ([...grants.keys()].some(key=>key!=="lifetime" && key!==target.toLowerCase()))
+      issues.push("Use only Lifetime and " + target + " in these lists. Review other plans separately.");
+    if (lifetime && recurring) {
+      if (!consistentLabels([...lifetime,...recurring])) issues.push("Use matching capitalization for shared benefits.");
+      if (!issues.length) mappings={ lifetime, recurring };
+    }
+  }
+  return { text, clauses, issues, supported: !issues.length, ...(mappings && {mappings}),
+    values: target && expiry ? { target, expiry } : {} };
 }
