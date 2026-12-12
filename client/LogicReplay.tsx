@@ -46,16 +46,16 @@ function Dependencies({model,steps,index,jump}:{model:PolicyModel;steps:number[]
   </div>;
 }
 
-function Observations({model,answer:a}:{model:PolicyModel;answer:Report}){
-  if(!a.forYes.length&&!a.forNo.length)return null;
+function Observations({model,answer:a,externalOnly}:{model:PolicyModel;answer:Report;externalOnly:boolean}){
+  const options=[a.forYes,a.forNo].map(ns=>ns.filter(n=>!externalOnly||Math.abs(n)<=model.facts.length));
+  if(!options.some(group=>group.length))return null;
   return <section className="pa-panel" data-observations="">
     <h2>What would settle this?</h2>
     <p>Lean found the following conditions. Each one, by itself, settles the question in all matching outcomes that follow the rules.</p>
-    {[a.forYes,a.forNo].map((conditions,i)=>conditions.length>0&&<div key={i}>
+    {options.map((conditions,i)=>conditions.length>0&&<div key={i}>
       <strong>{i===0?"Yes":"No"}, if any one of these is true</strong>
       <ul>{conditions.map(n=><li key={n}>{statement(model,n)}</li>)}</ul>
     </div>)}
-    <p>Check whether any of these conditions holds in your case.</p>
   </section>;
 }
 
@@ -94,6 +94,15 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
     <div className="pa-between"><h2>What Lean proved</h2>
       <span className="eyebrow">{proof.statements.length} theorems checked</span></div>
     <p>Each statement follows from the listed conditions and rules. The proof covers this interpretation of the text.</p>
+    {proof.triggers.map(({kind,values,conditional})=><div key={kind} data-combination={kind} className="pa-difference">
+      <strong>{kind==="conflict"?"What forces the conflict":kind==="yes"?"When the answer is yes":"When the answer is no"}</strong>
+      {values.length?<><p>{conditional?"Given your starting facts, ":"In the rules checked, "}
+        {values.length===1?"this condition is enough.":"these conditions together are enough."}</p>
+        <ol>{values.map(n=><li key={n}>{statement(model,n)}</li>)}</ol>
+        <p>{kind==="conflict"?"Drop any one and the rules in this conflict can be followed together.":
+          "Drop any one of these conditions and the opposite answer becomes possible."}</p></>:
+        <p>The result follows without any additional starting condition.</p>}
+    </div>)}
     {!!model.actions?.length&&<p className="pa-qualifier">In a compliant case, a required action happens and a performed action must be permitted. An allowed action can still be optional.</p>}
     {model.fields?.map((f,i)=><div className="pa-scale" key={"field"+i}>
       <strong>{f.label} · one value at a time</strong>
@@ -235,7 +244,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
         <button className="primary" disabled={index===items.length-1} onClick={()=>select(index+1)}>Next step<Icon name="next"/></button>
       </div>}
     </section>}
-    <Observations model={model} answer={a}/>
+    <Observations model={model} answer={a} externalOnly={!!receipt.proof}/>
     <ProvenClaims receipt={receipt} model={model}/>
     <details className="pa-panel pa-scope"><summary>What Lean checked · {model.rules.length} rules</summary>
       <p>These findings cover the modeled rules, choices and assumptions. They cannot verify the interpretation of the text or the state of an account.</p>

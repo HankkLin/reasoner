@@ -40,11 +40,36 @@ function choices(p:CheckerInput){
   return nums(p.outcomes).map(i=>choose([...selected.values()],p.facts+i,1));
 }
 
+type Trigger={kind:"yes"|"no"|"conflict";values:number[];conditional:boolean};
+
+// Search over at most 8 independent input facts. An outcome of the policy
+// cannot serve as the missing condition that would settle the question.
+// This only proposes a proof. The generated implications, feasibility
+// examples and witnesses for removing each premise must all pass Lean.
+function smallestGroup(ids:number[],seeds:number[],opposite:number[]){
+  const options=Array.from({length:2**ids.length},(_,mask)=>ids.filter((_,i)=>mask&(1<<i)))
+    .sort((a,b)=>a.length-b.length);
+  for(const group of options){
+    const mask=group.reduce((v,id)=>v|(1<<(id-1)),0);
+    const contrary=new Set(opposite.map(w=>w&mask));
+    const sample=seeds.find(w=>!contrary.has(w&mask));
+    if(sample===undefined)continue;
+    const values=witnesses(sample,group);
+    const alternatives=values.map(v=>{
+      const other=opposite.find(w=>values.every(n=>n===v||holds(w,n)));
+      if(other===undefined)throw Error("Missing evidence for a necessary condition");
+      return other;
+    });
+    return {values,sample,alternatives};
+  }
+}
+
 // This generator is closed over the numeric input of the native checker.
 // Names, natural language, untrusted identifiers and quotes never enter Lean.
 export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Receipt,"input"|"answer"|"numeric"|"fields"|"actions">){
   const lines=["namespace DocumentProof","set_option linter.unusedVariables false","set_option maxHeartbeats 900000"];
   const statements:Statement[]=[];
+  const triggers:Trigger[]=[];
   const comparisons:{left:number;right:number;forward:boolean;backward:boolean}[]=[];
   const facts=nums(p.facts),all=nums(p.facts+p.outcomes),outcomes=all.slice(p.facts);
   const scope=p.rules.filter(r=>r.scope);
@@ -77,6 +102,40 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
     script.push(goal&&known.has(goal)?"  exact "+known.get(goal):"  grind (splits := 1024)");
     add(name,title,script,rules,given,goal);
   }
+  function conditions(kind:Trigger["kind"]){
+    if(!facts.length||p.given.some(n=>Math.abs(n)>p.facts))return;
+    const conditional=a.verdict==="conditional"||a.verdict==="undetermined";
+    const conflict=kind==="conflict";
+    const goal=conflict?undefined:kind==="yes"?p.ask:-p.ask;
+    const known=conditional?p.given:[];
+    const rules=conflict?[...scope,...core]:p.rules;
+    const variables=conditional?facts.filter(id=>!known.some(n=>Math.abs(n)===id)):
+      conflict?facts:p.given.map(Math.abs);
+    if(!variables.length)return;
+    const seeds:number[]=conditional?[]:[a.examples[0]];
+    const opposite:number[]=[];
+    for(let w=0;w<2**all.length;w++){
+      if(!known.every(n=>holds(w,n))||!rules.every(r=>allows(w,r)))continue;
+      if(!goal||!holds(w,goal))opposite.push(w);
+      else if(conditional)seeds.push(w);
+    }
+    const found=smallestGroup(variables,seeds,opposite);
+    if(!found||conditional&&found.values.length<2)return;
+    const {values,sample,alternatives}=found;
+    if(!conditional&&values.length===variables.length&&values.length<2)return;
+    triggers.push({kind,values,conditional});
+    const premises=[...known,...values];
+    const prefix=conflict?"conflictWhenever":kind==="yes"?"togetherYes":"togetherNo";
+    const description=!values.length?(conflict?"The conflict requires no starting condition":"No starting condition is needed for "+kind):
+      conflict?"These conditions force the conflict":"These conditions are sufficient for "+kind;
+    universal(prefix,description,premises,rules,goal);
+    example(prefix+"Possible","The conditions can occur together",sample,premises,conflict?scope:rules,goal);
+    for(const [i,w] of alternatives.entries()){
+      const retained=[...known,...values.filter((_,j)=>j!==i)];
+      example(prefix+"Drop"+(i+1),"Without condition "+(i+1)+", "+
+        (conflict?"the conflicting rules can coexist":"the opposite answer is possible"),w,retained,rules,goal?-goal:undefined);
+    }
+  }
   switch(a.verdict){
     case "impossible":
       universal("impossiblePremises","The starting conditions cannot all be true",p.given,scope);
@@ -86,6 +145,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
       const premises=[...new Set([...context,...p.given])];
       example("reachableConflict","This situation is possible before the duties are applied",a.examples[0],premises,scope);
       universal("incompatibleDuties","No decision can satisfy these duties together",premises,[...scope,...core]);
+      conditions("conflict");
       for(const rule of core){
         const rest=[...scope,...core.filter(r=>r.id!==rule.id)];
         const w=a.examples.find(w=>rest.every(r=>allows(w,r)));
@@ -128,6 +188,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
       const goal=a.verdict==="yes"?p.ask:-p.ask;
       example("possibleAnswer","The conclusion is possible under all the rules",a.examples[0],p.given,p.rules,goal);
       universal("derivedAnswer","Every compliant outcome gives this answer",p.given,core,goal,a.steps);
+      conditions(a.verdict);
       break;
     }
     case "conditional":case "undetermined":{
@@ -140,6 +201,7 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
             "A condition sufficient for "+(i?"no":"yes"),[...p.given,n],p.rules,i?-p.ask:p.ask);
         }
       }
+      conditions("yes");conditions("no");
       break;
     }
   }
@@ -228,7 +290,10 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
         [...signature,"    : False := by","  exact incompatibleDuties "+values.join(" ")],core,target.values);
     }
   }
-  for(const [i,{required,occurs,allowed}] of (actions??[]).entries()){
+  // A compliant example from a different context would be misleading
+  // when we are showing a particular blocked situation.
+  const relevant=a.verdict==="conflict"||a.verdict==="impossible"?[]:actions??[];
+  for(const [i,{required,occurs,allowed}] of relevant.entries()){
     const possible=(name:string,title:string,first:number,second:number)=>{
       if(!first||!second)return;
       const given=[...new Set([...p.given,first,second])];
@@ -249,5 +314,5 @@ export function certificate({input:p,answer:a,numeric,fields,actions}:Pick<Recei
     if(!occurs)possible("optionalAction","An action can be allowed without being required",allowed,-required);
   }
   lines.push("","end DocumentProof","");
-  return {code:lines.join("\n"),statements,comparisons};
+  return {code:lines.join("\n"),statements,comparisons,triggers};
 }

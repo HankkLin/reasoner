@@ -82,6 +82,34 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
   }finally{await pair.stop();}
 },30000);
 
+test("Lean proves sufficient combinations and the consequence of dropping each condition",async()=>{
+  const pair=await testPreview();
+  try{
+    const example:PolicyModel={facts:["Has a pass","Registered in time","Lives nearby"],outcomes:["Entry is allowed"],
+      rules:[r([1,2],4),r([-1],-4),r([-2],-4)],given:[],ask:4,unresolved:[]};
+    async function proof(model:PolicyModel){
+      const actual=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+      expect(actual?.proof).toBeDefined();
+      expect(await matchesReceipt(model,actual!)).toBe(true);
+      return certificate(actual!);
+    }
+    const both=await proof(example);
+    expect(both.triggers).toMatchObject([{kind:"yes",values:[1,2]}]);
+    const names=both.statements.map(s=>s.name);
+    expect(names).toEqual(expect.arrayContaining(["togetherYes","togetherYesPossible","togetherYesDrop1","togetherYesDrop2"]));
+    expect(names).not.toContain("togetherNo"); // each negative condition alone already suffices
+    const definite=await proof({...example,given:[1,2,3]});
+    expect(definite.triggers).toMatchObject([{kind:"yes",values:[1,2]}]);
+    const conflict=await proof({...example,ask:0,rules:[r([1],4),r([2],-4)]});
+    expect(conflict.triggers).toMatchObject([{kind:"conflict",values:[1,2]}]);
+    expect(conflict.statements.map(s=>s.name)).toContain("conflictWhenever");
+    const open=await proof({...example,rules:[r([1,2],4)]});
+    expect(open.triggers).toMatchObject([{kind:"yes",values:[1,2]}]);
+    const irrelevant=await proof({...example,outcomes:["Entry is allowed","Front door locked"],rules:[r([1,2],5)]});
+    expect(irrelevant.triggers).toEqual([]);
+  }finally{await pair.stop();}
+},40000);
+
 test("a single field cannot have two exact values, while two independent fields can",async()=>{
   const pair=await testPreview();
   try{
