@@ -4,7 +4,7 @@ export function reviewNames(names:string[]) {
   return [...new Set(names)].filter(name=>{
     const text=name.normalize("NFKC");
     return possibleCondition.test(text) ||
-      /\b(?:after|before|until|provided|while|when|without|other than|but|not|only|valid for|in exchange for)\b/iu.test(text);
+      /\b(?:when|without|other than|but|not|only|valid for|in exchange for)\b/iu.test(text);
   });
 }
 

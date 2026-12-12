@@ -5,6 +5,7 @@ import {analyzeMembership} from "../server/membership.ts";
 import {example as purchase} from "./member-cases.ts";
 import {reviewNames} from "../client/NameWarning.tsx";
 import {startsCondition} from "../client/document.ts";
+import {composeRule} from "../client/template.ts";
 import {openBrowser,testPreview} from "./support.ts";
 
 const example="When Gold expires, remove all Gold benefits. Keep lifetime access.";
@@ -66,6 +67,80 @@ test("ordinary names containing related words keep their exact spelling",()=>{
     expect(parsed.mappings).toEqual({lifetime:[label],recurring:[label,"Chat"]});
     expect(parsed.question?.benefit).toBe(label);
   }
+});
+
+const triggers=[
+  "once payment clears","upon payment","as of December","on successful payment",
+  "on receipt of payment","on approval","on renewal","on full payment",
+  "up to 30 days","up to two weeks","up-to-7-business-days","within one calendar month",
+  "for an hour","for 12 months","until the appeal ends","while payment clears",
+  "before activation","after a refund","provided payment arrives"
+];
+
+test("an activation event or time limit cannot split a shared benefit into two different names",async()=>{
+  for(const phrase of triggers) {
+    const title="Workshop "+phrase;
+    const text="Lifetime grants: Workshop. Gold grants: "+title+", Chat. "+example;
+    const parsed=parseRule({domain:"membership",text});
+    expect(parsed.supported,text).toBe(false);
+    expect(parsed.mappings,text).toBeUndefined();
+    expect(parsed.issues.join(" "),text).toContain("condition");
+    const question=example+" Will I keep "+title+" when Gold expires?";
+    expect(parseRule({domain:"membership",text:question}).supported,question).toBe(false);
+    expect(reviewNames([title]),title).toEqual([title]);
+    expect(composeRule({plan:"Gold",lifetime:"Workshop",recurring:title,expiry:"associated",focus:""}).text,title).toBeUndefined();
+    const result=await analyzeMembership({...purchase("Lifetime","Gold","Workshop"),proposal:text},".");
+    expect(result.verdict,text).toBe("Unknown");
+    expect(result.proof).toBeNull();
+  }
+});
+
+test("separate time limits require review, including numbered sections and a duration at the beginning",()=>{
+  for(const phrase of [...triggers,"30 days from activation.","2 business days.","6 weeks.","３０　ｄａｙｓ."]){
+    expect(startsCondition(phrase),phrase).toBe(true);
+    expect(startsCondition("## 2.1 **"+phrase+"**"),phrase).toBe(true);
+  }
+  for(const name of ["30-day Workshop","Two Hour Class","OnceMore","On Demand","Weekend Studio","Studio 30","Payment Basics","Approval Lab"]){
+    expect(reviewNames([name]),name).toEqual([]);
+    const input="Lifetime grants: "+name+". Gold grants: "+name+", Chat. "+example;
+    expect(parseRule({domain:"membership",text:input}).supported,name).toBe(true);
+  }
+});
+
+test.each([390,1280])("a condition in the purchase list or the following paragraph stops a replay at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(4500);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const submit=button("Confirm and replay");
+    const posts:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname.split("/").at(-1)!)});
+    await page.goto(pair.url);
+    const text="Lifetime grants: Workshop. Gold grants: Workshop once payment clears, Chat. "+example;
+    await page.getByLabel("Proposed rule",{exact:true}).fill(text);
+    await button("Review rule").click();
+    await see(page.getByRole("alert")).toContainText("once payment clears");
+    await see(submit).toBeDisabled();
+    await button("Revise proposal").click();
+    await button("Use a document").click();
+    await page.getByLabel("Policy text",{exact:true}).fill(example+"\n\nUntil the appeal ends, keep all benefits.");
+    await button("Choose paragraphs").click();
+    const rows=page.getByRole("group",{name:"Policy paragraphs"}).getByRole("checkbox");
+    await rows.first().check();
+    await page.getByRole("checkbox",{name:/included all relevant/}).check();
+    await see(button("Use selected text")).toBeDisabled();
+    await button("Review line 3").click();
+    await see(page.locator(".paragraphs mark")).toHaveText("Until");
+    await see(rows.last()).not.toBeChecked();
+    await rows.last().check();
+    await button("Use selected text").click();
+    await button("Review rule").click();
+    await see(page.getByRole("alert")).toContainText("Until the appeal ends");
+    await see(submit).toBeDisabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    expect(posts).toEqual(["parse","parse"]);
+  }finally{await browser.close();await pair.stop()}
 });
 
 test("explain why a qualifying phrase needs review without claiming a whole list is missing",()=>{

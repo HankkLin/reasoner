@@ -45,7 +45,10 @@ export function excerptQuestion(focus?:string) {
 // Catch obvious continuations, including Markdown list items and headings.
 // This cue supplements the reader's review of every omitted paragraph.
 export function startsCondition(text:string) {
-  const body=text.normalize("NFKC").replace(/^[\s*#_>+~•-]+/u,"")
+  const heading=text.normalize("NFKC").replace(/^[\s*#_>+~•-]+/u,"");
+  // Check "30 days" before stripping what could be a section number.
+  if(possibleCondition.exec(heading)?.index===0) return true;
+  const body=heading
     .replace(/^(?:(?:section|clause)\s+)?(?:\d+(?:\.\d+)*(?:[.)]\s*|\s+)|[a-z][.)]\s*)/iu,"")
     .replace(/^[*_]+/u,"");
   return /^but\b/i.test(body) || possibleCondition.exec(body)?.index===0;
