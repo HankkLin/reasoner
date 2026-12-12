@@ -118,12 +118,14 @@ function ProvenClaims({receipt,model}:{receipt:Receipt;model:PolicyModel}){
       const a=model.rules[left-1],b=model.rules[right-1];
       if(a.page===b.page&&a.quote===b.quote)return null;
       const stronger=forward?left:right,weaker=forward?right:left;
+      const joint=receipt.proof?.names.includes("ifExclusive"+left+"And"+right);
       return <div className="pa-difference" key={left+"-"+right}>
         <strong>Rules {left} and {right} · {forward&&backward?"Equivalent here":forward||backward?"One is stricter":"Different requirements"}</strong>
         <p>{forward&&backward?"Each rule implies the other under the checked conditions.":
           forward||backward?"Meeting rule "+stronger+" also satisfies rule "+weaker+". The reverse can fail.":
           "The two rules can be followed together. In this reading, neither rule alone implies the other."}</p>
         <ol>{[a,b].map((r,i)=><li key={i}><ClauseText model={model} r={r}/></li>)}</ol>
+        {joint&&<p data-joint-choice=""><strong>What if only one is possible?</strong> When these rules apply, both outcomes are required. If only one is possible, the rules conflict. This extra limit is hypothetical.</p>}
       </div>;
     })}
     {model.measures?.map((m,i)=><div className="pa-scale" key={i}>
@@ -192,6 +194,8 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
     automatic&&a.verdict==="clear"?"No conflict in the rules checked":
     automatic&&a.verdict==="undetermined"&&[...a.forYes,...a.forNo].some(i=>Math.abs(i)<=model.facts.length)?"It depends":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
+  const assumesBoth=automatic?.task==="scan"&&!incomplete&&model.rules.filter(r=>r.kind==="rule").length===2&&
+    receipt.proof?.names.some(name=>name.startsWith("ifExclusive"));
   const more=conflict&&receipt.proof?receipt.proof.names.filter(n=>/^additionalConflict\d+$/.test(n)).length:0;
   function select(i:number,focus=false){
     if(i<0||i>=items.length)return;
@@ -204,6 +208,7 @@ export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyMo
       <div className="pa-answer"><span data-logic-verdict>{headline}</span><p data-explanation={automatic?.explanation?"live":undefined}>
         {incomplete?"The local rule check completed, but the explanation could not be verified. The evidence below applies only to the extracted rules.":
           automatic?.explanation?.text??summary(model,receipt)}</p></div>
+      {assumesBoth&&<p className="pa-qualifier" data-assumes-both="">This assumes both outcomes can happen together. If only one is possible, the rules conflict.</p>}
       {context.length>0&&<Conditions model={model} values={context}/>}
       {more>0&&<p className="pa-qualifier">{more} more {more===1?"conflict":"conflicts"} verified. See “What Lean proved” below.</p>}
       <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}

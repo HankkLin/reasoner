@@ -94,7 +94,11 @@ test("overlapping duties can be compatible without being equivalent",async()=>{
       expect(receipt.answer.verdict).toBe("clear");
       return receipt.proof!.names;
     };
-    expect(await one([r([1],3),r([1],4)])).toEqual(expect.arrayContaining(["rule1AllowsWhat2Forbids","rule2AllowsWhat1Forbids"]));
+    const both=["jointChoice1And2","ifExclusive1And2"];
+    expect(await one([r([1],3),r([1],4)])).toEqual(expect.arrayContaining(["rule1AllowsWhat2Forbids","rule2AllowsWhat1Forbids",...both]));
+    expect(await one([r([],3),r([],4)])).toEqual(expect.arrayContaining(both));
+    expect(await one([r([1,2],3),r([2,1],4),r([1],-2,true)])).not.toContain("ifExclusive1And2");
+    expect(await one([r([1],3),r([1],-4)])).not.toContain("ifExclusive1And2");
     expect(await one([r([1],3),r([1,2],3)])).toEqual(expect.arrayContaining(["rule1Implies2","rule2AllowsWhat1Forbids"]));
     expect(await one([r([1],3),r([2],4)])).toEqual(["reachableCase","allCasesCovered"]);
   }finally{await pair.stop();}

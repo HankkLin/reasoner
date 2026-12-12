@@ -134,3 +134,28 @@ test("cancelling pending analysis preserves the source and prevents stale respon
     await see(p.getByRole("alert")).toHaveCount(0);
   }finally{resume();await browser.close();await pair.stop();}
 },45000);
+
+test("a hypothetical single-choice limit stays separate from the actual verdict, passages and proof",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const lines=["On rejection enter code R.","On rejection enter code B."];
+    const model:PolicyModel={facts:["Rejected"],outcomes:["Code R recorded","Code B recorded"],
+      given:[],ask:0,unresolved:[],rules:lines.map((quote,i)=>({kind:"rule",when:[1],then:i+2,page:1,quote}))};
+    const receipt=await certify((await checkPolicy(model,join(pair.root,"builds",pair.version)))!);
+    expect(receipt?.answer.verdict).toBe("clear");
+    const result:DocumentAnswer={task:"scan",model,receipt:receipt!,usage:[],assumptions:[],uncited:[],
+      explanation:{text:"Both codes are required for a rejection.",sources:[1,2]}};
+    const p=await browser.newPage({viewport:{width:375,height:760}});
+    p.setDefaultTimeout(5000);
+    await p.route("**/api/analyze-document",route=>route.fulfill({json:result}));
+    await p.goto(pair.url+"/#analyze");
+    await p.getByLabel("Document text").fill(lines.join("\n"));
+    await p.getByRole("button",{name:"Analyze",exact:true}).click();
+    await see(p.locator("[data-logic-verdict]")).toHaveText("No conflict in the rules checked");
+    await see(p.locator(".pa-verdict [data-assumes-both]")).toContainText("only one");
+    await see(p.locator("[data-joint-choice]")).toContainText("hypothetical");
+    await see(p.locator(".pa-citations blockquote")).toHaveCount(2);
+    await see(p.locator("[data-proof=ifExclusive1And2]")).toBeVisible();
+    await scan(p,"hypothetical limit");await layout(p,"hypothetical limit");
+  }finally{await browser.close();await pair.stop();}
+},45000);

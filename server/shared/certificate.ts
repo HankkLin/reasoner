@@ -261,11 +261,30 @@ export function certificate({input:p,answer:a,numeric,fields,actions,ranges}:Pic
       const candidates=primary.flatMap((x,i)=>primary.slice(i+1).flatMap(y=>{
         const linked=ranges?.some(cuts=>[x.then,y.then].every(n=>cuts.some(c=>c.id===Math.abs(n))));
         const same=signature(x)===signature(y);
-        if(x.then===y.then?same:!same||!x.when.length&&!linked)return [];
+        if(x.then===y.then?same:!same||!x.when.length&&!linked&&primary.length!==2)return [];
         return [{x,y,priority:linked?0:x.then===y.then?1:2}];
       }));
       for(const {x,y} of candidates.sort((a,b)=>a.priority-b.priority).slice(0,2)){
-        comparisons.push({left:x.id,right:y.id,forward:compare(x,y),backward:compare(y,x)});
+        const forward=compare(x,y),backward=compare(y,x);
+        comparisons.push({left:x.id,right:y.id,forward,backward});
+        // The policy may leave the number of available choices unspecified.
+        // Prove the consequence of an extra exclusivity assumption separately.
+        // Never add the hypothesis to the actual rules or change the verdict.
+        if(forward||backward||x.then<=p.facts||y.then<=p.facts||x.then===y.then||
+          x.when.some(n=>Math.abs(n)>p.facts))continue;
+        const conditions=[...new Set([...p.given,...x.when])];
+        const together=Array.from({length:2**all.length},(_,w)=>w)
+          .find(w=>conditions.every(n=>holds(w,n))&&p.rules.every(r=>allows(w,r)));
+        if(together===undefined)continue;
+        const suffix=x.id+"And"+y.id;
+        example("jointChoice"+suffix,"These two requirements can apply and be met together",together,conditions,p.rules);
+        const use=(r:Rule)=>["rule"+r.id,...r.when.map(n=>"given"+(conditions.indexOf(n)+1))].join(" ");
+        add("ifExclusive"+suffix,"If only one outcome were possible, the two rules would conflict",
+          [args(all),...premises(conditions,[x,y]),
+            "    (onlyOne : ¬ ("+literal(x.then)+" ∧ "+literal(y.then)+")) : False := by",
+            "  have first : "+literal(x.then)+" := "+use(x),
+            "  have second : "+literal(y.then)+" := "+use(y),
+            "  exact onlyOne ⟨first, second⟩"],[x,y],conditions);
       }
       break;
     }
