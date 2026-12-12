@@ -155,4 +155,11 @@ On develop `4023aa1`, `npm run release:check` passed all 249 checks in 27 suites
 
 Next, check text-based PDF input and repeat cumulative verification on the final source. Leave the stable m14 preview on the published revision. Human testing and live authenticated reads remain unverified.
 
+## After m14 · local PDF review and document search
+
+- `8bad4f5` passed 59 checks across six suites. The text PDF reader loads locally only when requested. A two-page sample and a separate one-page handbook reached confirmation, failure and verified repair. No file bytes, filenames or omitted paragraphs reached the checker. Delaying the worker while closing the dialog or pasting new text did not replace the later input. Manual trials with locked, image-only, rotated and overly long PDFs stopped at extraction and a later valid file succeeded. Checked both development and production builds. Firefox passed 160 checks at 1280 by 720 and 390 by 844, including the local PDF, with outside requests blocked. No OS settings were changed.
+- `a8fd64f` passed 76 checks across five suites. Search jumped forward and backward through 200 paragraphs without filtering them or changing the selection. A numbered exception heading immediately after a selected rule and its following condition both required review. Keyboard and narrow-screen checks included 320 pixels. Search cues cannot establish that all relevant text was selected.
+
+PDF.js is pinned at 6.5.438. The application loads it separately from the initial page. The build includes dependency notices. The same locked dependencies are installed inside the isolated workspace. Next, repeat both cumulative gates and compare artifacts, then recheck the pinned preview and the separate m14 release. No authenticated or human testing has been added.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.

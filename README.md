@@ -40,7 +40,11 @@ Will Workshop stay when Gold expires?
 3. Open **Compare rules** for the two outcomes on the same purchases. **Download summary** saves a local text file with benefit numbers, build ID and proof scope. It omits benefit names and the original text.
 4. Use **Try more purchases** to add up to six hypothetical purchases. **Check combinations** tries every subset of the other purchases at one expiry, up to 128 cases. Each counts once. The counts say nothing about customer frequency. These replays do not extend the proof.
 
-For a longer policy, choose **Use a document**. Paste text or open UTF-8 `.txt` or `.md` up to 64 KB and 200 blank-line-separated paragraphs. Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. The full source is cleared when the dialog closes. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
+For a longer policy, choose **Use a document**. Paste text or open a UTF-8 `.txt` or `.md` file up to 64 KB. A simple text PDF can be up to 4 MB and 20 pages. The reader runs in this tab. It accepts up to 64 KB of extracted text and 200 paragraphs. Compare the wording with the PDF before proceeding. Images, forms, footnotes and unusual layouts can lose information or change reading order. For scanned, locked, rotated or complex documents, paste the relevant wording yourself.
+
+With five or more paragraphs, select **Find**. An empty search highlights possible conditions such as “unless” or “except”. Type a phrase to find it literally. Enter and Shift+Enter step between matching paragraphs. Escape closes the search. Every paragraph stays available. Search only helps with navigation.
+
+Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
 
 These additions are on develop. The m14 release and its pitch work with the original short rule.
 
