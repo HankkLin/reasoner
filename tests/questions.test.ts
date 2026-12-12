@@ -191,3 +191,119 @@ test("three to five lines fit a 720p projector and a new list never inherits an 
     await layout(page,"updated mappings");
   }finally{await browser.close();await pair.stop()}
 });
+
+test("the focus is the named benefit whether someone asks about keeping or losing access",()=>{
+  const ways=[
+    "Will I keep access to Workshop","Will I still keep access to Workshop","Do I keep Workshop","Do I still have access to Workshop",
+    "Will I lose access to Workshop","Will I lose Workshop","Will I still be able to access Workshop","Can I still access Workshop",
+    "What happens to Workshop","What happens to access to Workshop","Will Workshop still be available","Will Workshop still stay",
+    "Will Workshop remain available","Will I be able to access Workshop"
+  ];
+  for(const words of ways){
+    for(const suffix of [' when Gold expires?', ' after my Gold subscription ends?', ' once the Gold plan runs out?']) {
+      const q=words+suffix;
+      for(const text of [policy+" "+q,q+" "+policy]) {
+        const parsed=read(text);
+        expect(parsed.question,q).toEqual({target:"Gold",benefit:"Workshop"});
+        expect(parsed.values).toEqual(read(policy).values);
+        expect(parsed.mappings).toEqual(read(policy).mappings);
+        expect(parsed.clauses.find(c=>c.kind==="question")?.meaning).toContain("Check all benefits.");
+      }
+    }
+  }
+  for(const q of ["Which benefits will I lose","What will I lose","Which benefits end"]){
+    expect(read(policy+" "+q+" when Gold expires?").question).toEqual({target:"Gold",benefit:""});
+  }
+  expect(read(rule+" Will I lose access to Office hours after Gold ends?").question?.benefit).toBe("Office hours");
+});
+
+test("questions about loss cannot drop exceptions, combine alternatives or guess between two real names",()=>{
+  for(const words of ["Will I lose access to","Will I lose access to access","Will I not lose access to Workshop",
+    "Will I lose access to Workshop or Chat","Do I keep Workshop unless refunded","Will I lose access to Workshop and Chat",
+    "What happens to Workshop pending a refund","What happens to Workshop only on Sundays","Can I still access everything",
+    "Will Workshop and Chat remain available","Can I still access it","Will I lose access to my other purchase",
+    "Will I lose access to Workshop for one day","Will I lose Workshop if I cancel","Will I lose access to Workshop when Gold expires? Will I keep Workshop"]) {
+    const out=read(policy+" "+words+" when Gold expires?");
+    expect(out.supported,words).toBe(false);
+    expect(out.question,words).toBeUndefined();
+  }
+  const collision=policy.replace("Workshop, Chat","Workshop, Access to Workshop");
+  const unclear=read(collision+" Will I keep access to Workshop when Gold expires?");
+  expect(unclear.supported).toBe(false);
+  expect(unclear.issues.join(" ")).toContain("two benefit names");
+  expect(unclear.question).toBeUndefined();
+  expect(unclear.mappings).toBeUndefined();
+  expect(read(collision+" Will Workshop stay when Gold expires?").question?.benefit).toBe("Workshop");
+  expect(read(collision+" Will Access to Workshop stay when Gold expires?").question?.benefit).toBe("Access to Workshop");
+});
+
+test("a loss question gets a direct outcome and changing the focus does not hide another conflict",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(4500);
+    const errors=trackErrors(page);
+    const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+    const editor=page.getByLabel("Proposed rule");
+    const focus=page.getByLabel("Benefit to check");
+    const answer=page.locator("[data-focus-answer]");
+    await page.goto(pair.url);
+    for(const [ask,benefit,before,after] of [
+      ["Will I lose access to Workshop","Workshop","Workshop is lost","Workshop stays"],
+      ["What happens to Chat","Chat","Chat ends with","Chat ends with"]
+    ]) {
+      const text=(policy+" "+ask+" when Gold expires?").replaceAll("Gold","“Gold Plus”");
+      await editor.fill(text);
+      await click("Review rule");
+      await see(focus).toHaveValue(benefit);
+      await click("Confirm and replay");
+      await page.getByRole("button",{name:/Gold Plus expires/}).click();
+      await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+      await see(answer).toContainText(before);
+      await click("Repair rule");
+      await see(page.locator("[data-verdict]")).toHaveText("Verified");
+      await see(answer).toContainText(after);
+      await click("Undo repair");
+      await see(answer).toContainText(before);
+      await click("Edit rule");
+    }
+    await editor.fill(policy+" Will I lose access to Workshop when I cancel Gold?");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("cancel Gold");
+    await see(answer).toHaveCount(0);
+    expect(errors).toEqual([]);
+  } finally {await browser.close();await pair.stop()}
+},45_000);
+
+test("a second real name introduced while editing needs an explicit choice before replay",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(4500);
+    const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+    const confirm=page.getByRole("button",{name:"Confirm and replay"});
+    const select=page.getByLabel("Benefit to check");
+    const plan=page.getByLabel("Gold grants",{exact:true});
+    await page.goto(pair.url);
+    await page.getByLabel("Proposed rule").fill(policy+" Question: Will I keep access to Workshop when Gold expires?");
+    await click("Review rule");
+    await see(select).toHaveValue("Workshop",{timeout:1400});
+    await plan.fill("Workshop, Access to Workshop");
+    await see(page.getByRole("alert")).toContainText("two benefit names");
+    await see(confirm).toBeDisabled();
+    await select.selectOption("Workshop");
+    await see(confirm).toBeEnabled();
+    await plan.fill("Access to Workshop, Workshop");
+    await see(confirm).toBeDisabled();
+    await select.selectOption("Access to Workshop");
+    await see(confirm).toBeEnabled();
+    await see(page.locator("[data-question-edit]")).toContainText("Access to Workshop");
+    await confirm.click();
+    await page.getByRole("button",{name:/Gold expires/}).click();
+    await see(page.locator("[data-focus-answer]")).toContainText("Access to Workshop ends with Gold");
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await click("Repair rule");
+    await see(page.locator("[data-focus-answer]")).toContainText("Access to Workshop ends with Gold");
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+  }finally{await browser.close();await pair.stop()}
+});

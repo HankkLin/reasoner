@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { benefitList, consistentLabels } from "./shared/benefits.ts";
+import { accessQuery, benefitList, competingLabels, consistentLabels } from "./shared/benefits.ts";
 import { normalizeLabel, validLabel } from "./shared/labels.ts";
 import { possibleCondition } from "./shared/conditions.ts";
 import { policy } from "./shared/entitlements.ts";
@@ -173,7 +173,7 @@ export function writtenBenefits(raw:string) {
 // A question may narrow the displayed answer, never the expiry action or
 // the set of benefits checked. Bind it to the rule even when it comes first.
 const queryEvent = new RegExp("^(.+?) (?:when|after|once) (?:(?:the|my) )?"+ending+"\\s*\\?$","i");
-const pluralQuery = /^(?:which benefits (?:stay|remain|will i keep)|what will i keep)$/i;
+const pluralQuery = /^(?:which benefits (?:stay|remain|end|will i (?:keep|lose))|what will i (?:keep|lose))$/i;
 const queryFillers = new Set(["anything","everything","i","it","me","my","some","still","them","these","they","will","you","your"]);
 
 function readQuestion(line:string) {
@@ -183,8 +183,11 @@ function readQuestion(line:string) {
   if(!target) return;
   const query=match[1];
   if (pluralQuery.test(query)) return {target,benefit:""};
-  const name=/^will i (?:still )?(?:keep|have access to) (.+)$/i.exec(query)?.[1]
-    ?? /^will (.+) (?:stay|remain)$/i.exec(query)?.[1];
+  const name=accessQuery.exec(query)?.[1]
+    ?? /^(?:(?:will|do) i (?:still )?keep|will i lose|what happens to) (.+)$/i.exec(query)?.[1]
+    ?? /^(?:can i|will i (?:still )?be able to) (?:still )?access (.+)$/i.exec(query)?.[1]
+    ?? /^will (.+?) (?:still )?(?:stay|remain|(?:be|remain) available)$/i.exec(query)?.[1];
+  if(name?.toLowerCase()==="access to") return;
   const labels=name && writtenBenefits(name);
   if (!labels || labels.length!==1) return;
   const benefit=labels[0];
@@ -247,7 +250,7 @@ export function parseRule(data: unknown): Interpretation {
         question=query;
         clauses.push({ original, kind:"question", meaning:query.benefit
           ? "Follow " + query.benefit + " through expiry. Check all benefits."
-          : "Show which benefits stay when the plan expires." });
+          : "Show which benefits stay and which end at expiry." });
       }
     } else if (guarantee.test(lower)) {
       clauses.push({ original, kind:"promise", meaning: "Independent purchases should keep their benefits." });
@@ -283,6 +286,9 @@ export function parseRule(data: unknown): Interpretation {
       issues.push("Use only Lifetime and " + target + " in these lists. Review other plans separately.");
     if (lifetime && recurring) {
       if (!consistentLabels([...lifetime,...recurring])) issues.push("Use matching capitalization for shared benefits.");
+      const source=clauses.find(c=>c.kind==="question")?.original;
+      if(question && source && competingLabels(source,question.benefit,[...lifetime,...recurring]))
+        issues.push("Your question could refer to two benefit names. Ask “Will "+question.benefit+" stay when "+plan+" expires?” or choose the exact name during review without a written question.");
       if (!issues.length) mappings={ lifetime, recurring };
     }
   }

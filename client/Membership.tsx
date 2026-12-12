@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Membership, MembershipResult } from "../server/membership.ts";
 import type { Interpretation } from "../server/language.ts";
-import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
+import { benefitList as benefits, competingLabels, consistentLabels } from "../server/shared/benefits.ts";
 import { excerptQuestion, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
@@ -28,6 +28,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
   const [parsed, setParsed] = useState<Interpretation>();
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
+  const [chosen,setChosen]=useState(false);
   const [focus, setFocus] = useState(excerpt?.focus ?? "");
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
@@ -102,7 +103,9 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   }
   const choices=[...new Set([...(oneTime??[]),...(subscription??[])])];
   const absent=!!focus && !choices.includes(focus);
-  const valid = oneTime && subscription && !inconsistent && !absent;
+  const source=parsed?.clauses.find(clause=>clause.kind==="question")?.original;
+  const undecided=!chosen && !!source && focus===parsed?.question?.benefit && competingLabels(source,focus,choices);
+  const valid = oneTime && subscription && !inconsistent && !absent && !undecided;
   const flagged=valid ? reviewNames(choices) : [];
   const ready=valid && (!flagged.length || literal);
   async function confirm() {
@@ -162,16 +165,19 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
             <option value="membership-only-v1">Remove only plan grants</option>
           </select></label>
           {expiry !== parsed.values.expiry && <p className="notice" role="status">You changed the original interpretation. Confirm to test this version.</p>}
-          <label>Benefit to check<select value={focus} aria-invalid={absent}
-            onChange={event=>setFocus(event.target.value)}>
+          {/* A comma cannot be a name in either purchase list. */}
+          <label>Benefit to check<select value={undecided?",":focus} aria-invalid={absent || undecided}
+            onChange={event=>{setFocus(event.target.value);setChosen(true)}}>
+            {undecided && <option value="," disabled>Choose a benefit</option>}
             <option value="">All benefits</option>
             {absent && <option value={focus} disabled>{focus} · Missing</option>}
             {choices.map(name=><option key={name} value={name}>{name}</option>)}
           </select></label>
+          {undecided && <p role="alert">Your question could refer to two benefit names. Choose which one to follow.</p>}
           {changedQuestion && <p className="notice" role="status" data-question-edit>
             Your written question asks about {parsed.question?.benefit || "all benefits"}. Confirm to focus on {focus || "all benefits"}.
           </p>}
-          {focus && <p className="notice" role="status">
+          {focus && !undecided && <p className="notice" role="status">
             {!excerpt && !parsed.question && excerptQuestion(focus)+" "}The verdict covers all benefits.
           </p>}
           <p>Cancellation stops renewal. Access lasts until {target} expires.</p>
@@ -188,16 +194,16 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
             ? "Check your previous benefits before confirming this rule."
             : "The plan or lists changed. Review the sample benefits for this example."}</p>}
           <label>Lifetime grants<input value={lifetime} spellCheck={false} autoComplete="off" aria-invalid={!oneTime} onChange={e => {
-            setLifetime(e.target.value); setOneSource(undefined); acceptNames(false);
+            setLifetime(e.target.value); setOneSource(undefined); acceptNames(false); setChosen(false);
           }}/></label>
           {oneSource && <p className="caption">{oneSource.title} · {oneSource.source} · {new Date(oneSource.asOf).toLocaleString()}</p>}
           <label>{target} grants<input value={recurring} spellCheck={false} autoComplete="off" aria-invalid={!subscription} onChange={e => {
-            setRecurring(e.target.value); setSubSource(undefined); acceptNames(false);
+            setRecurring(e.target.value); setSubSource(undefined); acceptNames(false); setChosen(false);
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Enter names separated by commas. Keep any conditions in the proposed rule.</small>
           <NameWarning names={flagged} agreed={literal} onChange={acceptNames}/>
-          {!valid && <p role="alert">{absent && oneTime && subscription
+          {!valid && !undecided && <p role="alert">{absent && oneTime && subscription
             ? "“" + focus + "” is missing from the lists. Check the spelling or choose a different benefit."
             : lifetime.length>1200 || recurring.length>1200
             ? "Use up to 1,200 characters per list. Check for extra spaces."
@@ -207,7 +213,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       </fieldset>}
       {error && <p role="alert">{error}</p>}
       {catalog && target && <Catalog target={target} close={() => showCatalog(false)} choose={(slot, item) => {
-        acceptNames(false);
+        acceptNames(false); setChosen(false);
         if (slot === "one") { setOneSource(item); setLifetime(item.benefits); }
         else { setSubSource(item); setRecurring(item.benefits); }
         showCatalog(false);

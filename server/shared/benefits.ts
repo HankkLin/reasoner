@@ -18,3 +18,12 @@ export function benefitList(text: string) {
   return names.length <= 8 && names.every(validBenefit) &&
     new Set(names.map(s => s.toLowerCase())).size === names.length ? names : null;
 }
+
+// “Access to Workshop” could itself be a product label. Never guess
+// between it and “Workshop” when both appear in the confirmed lists.
+export const accessQuery=/^(?:(?:will|do) i (?:still )?(?:keep|have)|will i lose|what happens to) access to (.+)$/i;
+export function competingLabels(original:string,focus:string,names:string[]) {
+  if(!focus || !accessQuery.test(benefitLabel(original).replace(/^question: */i,""))) return false;
+  const lower=names.map(name=>name.toLowerCase());
+  return lower.includes(focus.toLowerCase()) && lower.includes("access to "+focus.toLowerCase());
+}
