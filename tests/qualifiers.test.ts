@@ -117,12 +117,14 @@ test.each([390,1280])("a condition in the purchase list or the following paragra
     const posts:string[]=[];
     page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname.split("/").at(-1)!)});
     await page.goto(pair.url);
-    const text="Lifetime grants: Workshop. Gold grants: Workshop once payment clears, Chat. "+example;
-    await page.getByLabel("Proposed rule",{exact:true}).fill(text);
-    await button("Review rule").click();
-    await see(page.getByRole("alert")).toContainText("once payment clears");
-    await see(submit).toBeDisabled();
-    await button("Revise proposal").click();
+    for(const phrase of ["once payment clears","requires payment","due to an unpaid bill"]){
+      const text="Lifetime grants: Workshop. Gold grants: Workshop "+phrase+", Chat. "+example;
+      await page.getByLabel("Proposed rule",{exact:true}).fill(text);
+      await button("Review rule").click();
+      await see(page.getByRole("alert")).toContainText(phrase);
+      await see(submit).toBeDisabled();
+      await button("Revise proposal").click();
+    }
     await button("Use a document").click();
     await page.getByLabel("Policy text",{exact:true}).fill(example+"\n\nUntil the appeal ends, keep all benefits.");
     await button("Choose paragraphs").click();
@@ -139,7 +141,7 @@ test.each([390,1280])("a condition in the purchase list or the following paragra
     await see(page.getByRole("alert")).toContainText("Until the appeal ends");
     await see(submit).toBeDisabled();
     await see(page.locator("[data-verdict]")).toHaveCount(0);
-    expect(posts).toEqual(["parse","parse"]);
+    expect(posts).toEqual(["parse","parse","parse","parse"]);
   }finally{await browser.close();await pair.stop()}
 });
 
@@ -182,4 +184,40 @@ test("a qualifier in a purchase list cannot make the course look disjoint, after
     await see(page.locator("[data-verdict]")).toHaveCount(0);
     expect(messages).toEqual([]);
   }finally{await browser.close();await pair.stop()}
+});
+
+const requirements=[
+  "requires payment", "requiring proof of enrollment", "requires an active plan", "because payment failed",
+  "due to an unpaid bill", "due-to a refund", "depending upon renewal", "depends on renewal", "dependent on payment",
+  "contingent on approval", "contingent upon payment", "restricted to students", "limited to paid members",
+  "available to active subscribers", "requires membership", "subject to verification"
+];
+
+test("an eligibility requirement cannot silently rename a benefit or become a question about a new benefit",async()=>{
+  for(const requirement of requirements){
+    const title="Workshop "+requirement;
+    const question="Will I lose access to "+title+" when Gold ends?";
+    const policy="Lifetime grants: Workshop. Gold grants: "+title+", Chat. "+example;
+    for(const text of [question,policy,example+" "+question]){
+      const parsed=parseRule({domain:"membership",text});
+      expect(parsed.supported,text).toBe(false);
+      expect(parsed.needsRule,text).toBeUndefined();
+      expect(parsed.mappings,text).toBeUndefined();
+      expect(parsed.issues.join(" "),text).toContain("condition");
+    }
+    expect(reviewNames([title]),title).toEqual([title]);
+    expect(startsCondition("## 3.2 "+requirement),requirement).toBe(true);
+    expect(composeRule({plan:"Gold",lifetime:"Workshop",recurring:title,expiry:"associated",focus:""}).text).toBeUndefined();
+    const result=await analyzeMembership({...purchase("Lifetime","Gold","Workshop"),proposal:policy},".");
+    expect(result.verdict,policy).toBe("Unknown");
+    expect(result.proof).toBeNull();
+  }
+});
+
+test("ordinary class titles remain available without an eligibility warning",()=>{
+  for(const name of ["Payment Basics","Membership Workshop","Requirements Lab","Office hours","Student Workshop","Limited Edition","Access Control","Dependency Management"]){
+    expect(reviewNames([name]),name).toEqual([]);
+    const text="Lifetime grants: "+name+". Gold grants: "+name+", Chat. "+example;
+    expect(parseRule({domain:"membership",text}).mappings).toEqual({lifetime:[name],recurring:[name,"Chat"]});
+  }
 });

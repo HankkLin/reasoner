@@ -7,7 +7,8 @@ const amount = "(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|ele
 const period = "(?:(?:business|calendar) )?(?:minute|hour|day|week|month|year)";
 const qualifiers = [
   "unless","except","exceptions?","excluding","only (?:if|when|on)","provided","subject to",
-  "otherwise","even if","if","notwithstanding","however","conditional (?:on|upon)","depending (?:on|upon)",
+  "otherwise","even if","if","notwithstanding","however","conditional (?:on|upon)","depend(?:s|ing|ent)? (?:on|upon)",
+  "requires?","requiring","because","due to","contingent (?:on|upon)","(?:limited|restricted|available) to",
   "as (?:long|soon) as","on condition (?:of|that)","regardless of","exclusive to","during","pending",
   "once","upon","while","until","before","after","as of",
   "on (?:(?:successful|full|confirmed|completed) )?(?:payment|receipt|approval|renewal|activation|refund|cancellation)",
