@@ -52,3 +52,29 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
 .pdf-note { font-size:15px; background:var(--paper); border-left:3px solid var(--accent); padding:10px 14px; }
 .source-tools small { line-height:1.45; }
 .modal-body:has(.document-picker) > header { background:var(--panel); position:sticky; top:-1px; z-index:1; padding-block:2px; }
+
+.source-tools .find-toggle { color:var(--green); text-decoration:underline; text-underline-offset:3px; }
+.find-bar { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:4px 8px; }
+.find-bar input { padding:7px 10px; min-width:0; }
+.find-bar small { grid-column:1/-1; }
+.find-bar button { min-width:40px; min-height:40px; padding:6px; }
+.paragraphs label[aria-current] { box-shadow:inset 4px 0 0 var(--accent); }
+.paragraphs mark { background:#ffe3a4; color:var(--ink); }
+.paragraphs span { min-width:0; overflow-wrap:anywhere; }
+.find-bar + .paragraphs { max-height:clamp(138px,94svh - 514px,42svh); }
+@media(max-width:530px) {
+  .document-picker:has(.find-bar) { gap:7px; }
+  .document-picker:has(.find-bar) .source-tools { gap:2px 5px; }
+  .document-picker:has(.find-bar) .source-tools button { padding-inline:5px; font-size:14px; }
+  .find-bar + .paragraphs { max-height:clamp(145px,94svh - 600px,40svh); }
+}
+
+.find-bar button:first-of-type svg { transform:rotate(180deg); }
+.find-toggle[aria-expanded="true"] { gap:3px; background:#e4efe5; }
+@media(max-width:380px) {
+  .modal-body:has(.document-picker) > header { gap:6px; }
+  .modal-body:has(.document-picker) h2 { font-size:24px; }
+  .document-picker .source-tools button { font-size:14px; padding-inline:4px; }
+  .document-picker .source-tools { gap:2px 5px; }
+  .document-picker:has(.paragraphs) .source-tools button:first-child svg { display:none; }
+}

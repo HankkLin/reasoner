@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { benefitLabel, validBenefit } from "../server/shared/benefits.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { paragraphs, startsCondition, readPolicy, lineRange, excerptQuestion, type Paragraph, type Excerpt } from "./document.ts";
+import { Passages } from "./Passages.tsx";
 import "./document.css";
 
 const sample=[
@@ -116,18 +117,8 @@ export function PolicyText({close,use}:{
         <button className="primary" disabled={reading || !text.trim()} onClick={find}>{reading?"Reading…":"Choose paragraphs"}<Icon name="arrow"/></button>
       </> : <>
         <h3 ref={step} tabIndex={-1}>Select the rule and all conditions for one plan</h3>
-        <div className="source-tools">
-          <button className="secondary" onClick={()=>{changed.current=true;setParts([]);}}><Icon name="back"/>Edit text</button>
-          <button onClick={()=>select(omitted?parts.map((_,i)=>i):[])}>{omitted?"Select all":"Clear selection"}</button>
-          <small role="status">{chosen.length} of {parts.length} · {proposal.length.toLocaleString("en-US")} / 1,200 characters</small>
-        </div>
-        <div className="paragraphs" role="group" aria-label="Policy paragraphs">
-          {parts.map((p,i)=><label key={i}>
-            <input type="checkbox" checked={selected.includes(i)} onChange={e=>select(e.target.checked
-              ? [...selected,i] : selected.filter(v=>v!==i))}/>
-            <span><strong>{!!pages?.length && "Page "+pages.filter(row=>row<=p.start).length+" · "}{p.start===p.end?"Line ":"Lines "}{lineRange(p)}</strong>{p.text}</span>
-          </label>)}
-        </div>
+        <Passages parts={parts} selected={selected} pages={pages} select={select} length={proposal.length}
+          edit={()=>{changed.current=true;setParts([])}}/>
         {proposal.length>1200 && <p role="alert">Select up to 1,200 characters. Keep all applicable exceptions.</p>}
         {continuation && <p role="alert">Include the condition that follows your selection on line {continuation.start}.</p>}
         {(!!omitted || !!pages) && !!chosen.length && <label className="ack">

@@ -1,0 +1,105 @@
+import { expect, test } from "vitest";
+import { expect as see } from "@playwright/test";
+import { openBrowser, testPreview } from "./support.ts";
+import { scan, layout } from "./accessibility.ts";
+import { trackErrors } from "./journey.ts";
+import { startsCondition } from "../client/document.ts";
+
+test("numbered and marked-up exception headings remain attached to the preceding rule",()=>{
+  for(const text of ["Section 2.1 Exceptions","02   EXCEPTIONS","1.Unless already refunded.","3)Except on weekends.","3.2.4) Unless they already paid.",
+    "# 04. **Subject to approval**","B. Only when the customer requests a refund.","• 5. Provided that the account is active."])
+    expect(startsCondition(text),text).toBe(true);
+  for(const ordinary of ["Gold grants: Exceptions desk.","Policy conditions","3 courses","Monthly plan","Gift box"])
+    expect(startsCondition(ordinary),ordinary).toBe(false);
+});
+
+test.each([1280,390,320])("find literal phrases and signs of conditions without filtering or expanding the selected text at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height:width===320?640:width===390?844:720}});
+    page.setDefaultTimeout(4500);
+    const errors=trackErrors(page),sent:string[]=[];
+    page.on("request",r=>{if(r.method()!=="GET")sent.push(r.postData()??"")});
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const click=(name:string)=>button(name).click();
+    const parts=Array.from({length:200},(_,i)=>"Background section "+(i+1)+".");
+    parts[1]="Gift certificates expire unless redeemed.";
+    parts[27]="Private example [C++].";
+    parts[72]="Lifetime grants: Atlas.";
+    parts[73]="Gold grants: Atlas, Office hours.";
+    parts[74]="When Gold expires, remove all Gold benefits.";
+    parts[75]="Keep lifetime access.";
+    parts[76]="Section 2.1 Exceptions";
+    parts[77]="Unless a refund is pending.";
+    parts[199]="Other mention of ATLAS and [C++].";
+    await page.goto(pair.url);
+    await click("Use a document");
+    const source=page.getByRole("textbox",{name:"Policy text",exact:true});
+    await source.fill(parts.join("\n\n"));
+    await click("Choose paragraphs");
+    const group=page.getByRole("group",{name:"Policy paragraphs"});
+    const choices=group.getByRole("checkbox");
+    const current=group.locator("label[aria-current=true]");
+    const opener=button("Find");
+    await see(opener).toBeVisible({timeout:1100});
+    await opener.press("Enter");
+    const search=page.getByRole("searchbox",{name:"Find in policy"});
+    await see(search).toBeFocused();
+    await see(opener).toHaveAttribute("aria-expanded","true");
+    const row=page.locator(".find-toggle");
+    const edit=button("Edit text");
+    const y=async (item:typeof row)=>(await item.boundingBox())!.y;
+    expect(Math.abs(await y(row)-await y(edit))).toBeLessThan(8);
+    await see(current).toContainText("Gift certificates");
+    await see(page.locator("[data-matches]")).toContainText("1 of 3");
+    await click("Next match");
+    await see(current).toContainText("Section 2.1 Exceptions");
+    await see(current).toBeInViewport();
+    await search.fill("[C++]");
+    await see(current).toContainText("Private example");
+    await search.press("Shift+Enter");
+    await see(current).toContainText("Other mention of ATLAS");
+    await see(current.locator("mark")).toHaveText("[C++]");
+    await see(current).toBeInViewport();
+    await search.press("Enter");
+    await see(current).toContainText("Private example");
+    await search.fill("not in this file");
+    await see(page.locator("[data-matches]")).toContainText("No matching");
+    await see(current).toHaveCount(0);
+    await see(button("Next match")).toBeDisabled();
+    await search.fill("atlas");
+    await see(choices).toHaveCount(200);
+    await see(current.locator("mark")).toHaveText("Atlas");
+    await see(page.locator("[data-matches]")).toContainText("1 of 3");
+    await see(choices.nth(72)).toBeInViewport();
+    await choices.nth(72).check();
+    await click("Next match");
+    await see(current).toContainText("Office hours");
+    await choices.nth(73).check();
+    await click("Previous match");
+    await see(current).toContainText("Lifetime grants");
+    await see(choices.nth(72)).toBeChecked();
+    await layout(page,"find in a long document");
+    if(width===390) await scan(page,"find in a long document");
+    await search.press("Escape");
+    await see(opener).toBeFocused();
+    await see(page.getByRole("dialog")).toBeVisible();
+    await see(choices.nth(73)).toBeChecked();
+    await choices.nth(74).check();
+    await choices.nth(75).check();
+    await see(page.getByRole("alert")).toContainText("153");
+    await page.getByRole("checkbox",{name:/included all relevant/}).check();
+    await see(button("Use selected text")).toBeDisabled();
+    await choices.nth(76).check();
+    await see(page.getByRole("alert")).toContainText("155");
+    await choices.nth(77).check();
+    await page.getByRole("checkbox",{name:/included all relevant/}).check();
+    await click("Use selected text");
+    await see(page.getByLabel("Proposed rule")).toHaveValue(parts.slice(72,78).join("\n\n"));
+    expect(sent).toEqual([]);
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("Unless a refund is pending");
+    expect(sent.map(text=>JSON.parse(text).text)).toEqual([parts.slice(72,78).join("\n\n")]);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},60_000);

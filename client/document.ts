@@ -43,8 +43,10 @@ export function excerptQuestion(focus?:string) {
 // Catch obvious continuations, including Markdown list items and headings.
 // This cue supplements the reader's review of every omitted paragraph.
 export function startsCondition(text:string) {
-  const body=text.replace(/^[\s*#_>+~•-]+/u,"").replace(/^\d+[.)]\s*/u,"").replace(/^[*_]+/u,"");
-  return /^(?:unless|except|exceptions?|excluding|but|only if|provided (?:that|however)|subject to|however|otherwise|if|even if|notwithstanding)\b/i.test(body);
+  const body=text.replace(/^[\s*#_>+~•-]+/u,"")
+    .replace(/^(?:(?:section|clause)\s+)?(?:\d+(?:\.\d+)*(?:[.)]\s*|\s+)|[a-z][.)]\s*)/iu,"")
+    .replace(/^[*_]+/u,"");
+  return /^(?:unless|except|exceptions?|excluding|but|only (?:if|when)|provided (?:that|however)|subject to|however|otherwise|if|even if|notwithstanding)\b/i.test(body);
 }
 
 export type SourceText={text:string;starts?:number[]};

@@ -1,0 +1,93 @@
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "./Controls.tsx";
+import { lineRange, type Paragraph } from "./document.ts";
+
+// These cues help the reader look for qualifiers. They never select,
+// exclude or approve any passage. The complete source remains visible.
+const condition=/\b(?:unless|except|exceptions?|excluding|only (?:if|when)|provided (?:that|however)|subject to|otherwise|even if|notwithstanding|however|if)\b/iu;
+function find(parts:Paragraph[],value:string) {
+  if(value.length>120) return [];
+  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"iu") : condition;
+  return parts.flatMap((part,index)=>{
+    const match=pattern.exec(part.text);
+    return match ? [{index,at:match.index,end:match.index+match[0].length}] : [];
+  });
+}
+
+type ListProps={
+  parts:Paragraph[];
+  selected:number[];
+  pages?:number[];
+  length:number;
+  select:(indices:number[])=>void;
+  edit:()=>void;
+};
+export function Passages({parts,selected,pages,length,select,edit}:ListProps){
+  const [open,toggle]=useState(false);
+  const [query,write]=useState("");
+  const [index,jump]=useState(0);
+  const input=useRef<HTMLInputElement>(null);
+  const opener=useRef<HTMLButtonElement>(null);
+  const list=useRef<HTMLDivElement>(null);
+  const item=useRef<HTMLLabelElement>(null);
+  const needle=query.trim();
+  const matches=useMemo(()=>open ? find(parts,needle) : [],[open,parts,needle]);
+  const active=matches[index];
+  const some=selected.length<parts.length;
+
+  useLayoutEffect(()=>{
+    if(open) input.current?.focus();
+  },[open]);
+  useLayoutEffect(()=>{
+    if(!active || !list.current || !item.current) return;
+    const box=list.current;
+    const label=item.current;
+    const target=label.offsetHeight<=box.clientHeight ? label : label.querySelector("mark") ?? label;
+    const distance=target.getBoundingClientRect().top-box.getBoundingClientRect().top;
+    box.scrollTop+=distance-Math.max(0,(box.clientHeight-target.offsetHeight)/2);
+  },[active]);
+
+  function close(){
+    toggle(false);
+    write("");
+    jump(0);
+    opener.current?.focus();
+  }
+  function move(by:number) {
+    if(matches.length)jump(n=>(n+by+matches.length)%matches.length);
+  }
+  return <>
+    <div className="source-tools">
+      <button className="secondary" onClick={edit}><Icon name="back"/>Edit text</button>
+      <button onClick={()=>select(some?parts.map((_,i)=>i):[])}>{some?"Select all":"Clear selection"}</button>
+      {parts.length>=5 && <button className="find-toggle" ref={opener} aria-expanded={open}
+        onClick={()=>open ? close() : toggle(true)}>Find{open && <Icon name="close" size={13}/>}</button>}
+      <small role="status">{selected.length} of {parts.length} · {length.toLocaleString("en-US")} / 1,200 characters</small>
+    </div>
+    {open && <div className="find-bar" onKeyDown={e=>{
+      if(e.key==="Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+    }}>
+      <input ref={input} type="search" value={query} aria-label="Find in policy" placeholder="Plan, benefit or phrase"
+        autoComplete="off" spellCheck={false} onChange={e=>{write(e.target.value);jump(0)}}
+        onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing){e.preventDefault();move(e.shiftKey?-1:1)}}}/>
+      <button aria-label="Previous match" className="secondary" disabled={matches.length<2} onClick={()=>move(-1)}><Icon name="arrow"/></button>
+      <button aria-label="Next match" className="secondary" disabled={matches.length<2} onClick={()=>move(1)}><Icon name="arrow"/></button>
+      <small data-matches role="status">{needle.length>120 ? "Search for up to 120 characters." :
+        needle ? matches.length ? "Matching paragraph "+(index+1)+" of "+matches.length : "No matching paragraphs" :
+        matches.length ? "Possible condition "+(index+1)+" of "+matches.length+" · Type to search" : "Type to find a paragraph."}</small>
+    </div>}
+    <div ref={list} className="paragraphs" role="group" aria-label="Policy paragraphs">
+      {parts.map((p,i)=>{
+        const label=active?.index===i;
+        return <label key={i} ref={label?item:null} aria-current={label?"true":undefined}>
+          <input type="checkbox" checked={selected.includes(i)} onChange={e=>select(e.target.checked
+            ? [...selected,i] : selected.filter(v=>v!==i))}/>
+          <span><strong>{!!pages?.length && "Page "+pages.filter(row=>row<=p.start).length+" · "}
+            {p.start===p.end?"Line ":"Lines "}{lineRange(p)}</strong>
+            {label ? <>{p.text.slice(0,active.at)}<mark>{p.text.slice(active.at,active.end)}</mark>{p.text.slice(active.end)}</> : p.text}
+          </span>
+        </label>;
+      })}
+    </div>
+  </>;
+}
