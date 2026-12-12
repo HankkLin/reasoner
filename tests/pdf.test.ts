@@ -186,3 +186,38 @@ test("a delayed PDF worker cannot overwrite a newer paste or a reopened dialog",
     }
   }finally{await browser.close();await pair.stop()}
 },20000);
+
+test("a temporary file error retries the same PDF and keeps every page and exception",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    const errors=trackErrors(page),sent:string[]=[];
+    page.on("request",r=>{if(r.method()!=="GET")sent.push(r.postData() ?? "")});
+    await page.addInitScript(()=>{
+      const read=File.prototype.arrayBuffer;
+      let calls=0;
+      File.prototype.arrayBuffer=async function(){
+        document.documentElement.dataset.attempts=String(++calls);
+        if(calls<=2) throw new DOMException("Transient error","NotFoundError");
+        return read.call(this);
+      };
+    });
+    await page.goto(pair.url);
+    await button(page,"Use a document").click();
+    const exception="Unless a refund is pending.";
+    await pick(page).setInputFiles(file(policyPdf([policy,[exception]])));
+    await see(page.getByRole("textbox",{name:"Policy text",exact:true})).toHaveValue([...policy,exception].join("\n\n"));
+    await see(page.locator("html")).toHaveAttribute("data-attempts","3");
+    await see(page.locator(".pdf-note")).toContainText("2 pages");
+    expect(sent).toEqual([]);
+    await button(page,"Choose paragraphs").click();
+    await button(page,"Select all").click();
+    await page.getByRole("checkbox",{name:/compared.*PDF/}).check();
+    await button(page,"Use selected text").click();
+    await button(page,"Review rule").click();
+    await see(page.getByRole("alert")).toContainText("refund is pending");
+    await see(button(page,"Confirm and replay")).toBeDisabled();
+    await see(page.locator("[data-verdict]")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+});

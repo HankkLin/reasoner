@@ -3,7 +3,7 @@ import { expect as see, type Page } from "@playwright/test";
 import { openBrowser, testPreview } from "./support.ts";
 import { scan, layout } from "./accessibility.ts";
 import { trackErrors } from "./journey.ts";
-import { paragraphs, startsCondition, readDocument, byteLimit } from "../client/document.ts";
+import { paragraphs, startsCondition, readDocument, readPolicy, byteLimit } from "../client/document.ts";
 
 const clause="Lifetime grants: Webinar.\nGold grants: Webinar, Office hours.\nWhen Gold expires, remove all Gold benefits.\nKeep lifetime access.";
 const pageText="Unrelated example 804164.\n\n"+clause+"\n\nAnother example 124388.";
@@ -37,6 +37,58 @@ test("the picker accepts limited UTF-8 text and Markdown and fails closed on mal
   for(const [name,bytes] of [["input.pdf",encode(pageText)],["input.txt.exe",encode(pageText)],["notes.txt",new Uint8Array([0xff,0xfe,0])],
     ["empty.txt",encode("")],["dump.md",encode("x".repeat(byteLimit+1))]] as const)
     await expect(read(name,bytes)).rejects.toThrow();
+});
+
+test.each(["policy.txt","policy.md","policy.pdf"])("a transient missing file can recover the whole local selection · %s",async name=>{
+  const pdf=name.endsWith(".pdf");
+  const original=pdf ? "not a PDF" : clause+"\nUnless a refund is pending.";
+  const source=new File([original],name);
+  let attempts=0;
+  const read=source.arrayBuffer.bind(source);
+  source.arrayBuffer=async()=>{
+    if(++attempts<=2) throw new DOMException("Temporary file error","NotFoundError");
+    return read();
+  };
+  const result=readPolicy(source,new AbortController().signal);
+  if(pdf) await expect(result).rejects.toThrow("doesn’t look like a PDF");
+  else expect((await result).text).toBe(original);
+  expect(attempts).toBe(3);
+});
+
+test("local read failures stay distinct from invalid encoding and never use partial bytes",async()=>{
+  for(const [name,problem] of [
+    ["terms.pdf","NotFoundError"],["terms.md","NotFoundError"],["terms.txt","NotAllowedError"],
+    ["terms.pdf","SecurityError"],["terms.md","NotReadableError"],["terms.txt","short"]
+  ]){
+    const source=new File(["When Gold expires, remove all benefits. Unless a refund is pending."],name);
+    let attempts=0;
+    source.arrayBuffer=async()=>{
+      attempts++;
+      if(problem==="short")return new TextEncoder().encode("When Gold expires, remove all benefits.").buffer;
+      throw new DOMException("Private browser detail",problem);
+    };
+    await expect(readPolicy(source,new AbortController().signal)).rejects.toThrow(/open the file again or paste/i);
+    if(problem==="NotFoundError") {
+      expect(attempts).toBeGreaterThan(1);
+      expect(attempts).toBeLessThanOrEqual(12);
+    } else expect(attempts).toBe(1);
+  }
+  const bytes=new File([new Uint8Array([0xff])],"invalid.txt");
+  await expect(readDocument(bytes)).rejects.toThrow("UTF-8");
+});
+
+test("replacing a policy cancels a retry before another read can start",async()=>{
+  const source=new File([clause],"selection.md");
+  const request=new AbortController();
+  let attempts=0;
+  source.arrayBuffer=async()=>{
+    attempts++;
+    request.abort();
+    throw new DOMException("Temporary file error","NotFoundError");
+  };
+  await expect(readPolicy(source,request.signal)).rejects.toMatchObject({name:"AbortError"});
+  await expect(readPolicy(source,request.signal)).rejects.toMatchObject({name:"AbortError"});
+  expect(attempts).toBe(1);
 });
 
 test.each([1280,390])("only chosen paragraphs reach the local checker, with an answer about one benefit at %dpx",async width=>{

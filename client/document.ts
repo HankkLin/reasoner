@@ -29,11 +29,34 @@ export function paragraphs(source:string):Paragraph[] {
   return result;
 }
 
-export async function readDocument(file:File):Promise<string> {
+// Windows WebKit can intermittently report NotFoundError for an existing
+// file extracted from a ZIP. Retry only this selected File, never another
+// path or a permission error. A shorter read could omit an exception.
+async function readBytes(file:File,signal?:AbortSignal) {
+  const unavailable="Couldn’t read the whole file. Open the file again or paste the rule with all its conditions.";
+  for(let attempt=1; ;attempt++) {
+    signal?.throwIfAborted();
+    let bytes:ArrayBuffer;
+    try { bytes=await file.arrayBuffer(); }
+    catch(error) {
+      signal?.throwIfAborted();
+      if(!(error instanceof DOMException) || error.name!=="NotFoundError" || attempt>=12)
+        throw Error(unavailable);
+      await new Promise(resolve=>setTimeout(resolve,8));
+      continue;
+    }
+    signal?.throwIfAborted();
+    if(bytes.byteLength!==file.size) throw Error(unavailable);
+    return bytes;
+  }
+}
+
+export async function readDocument(file:File,signal?:AbortSignal):Promise<string> {
   if(!/\.(?:txt|md)$/i.test(file.name))throw Error("Choose a .txt, .md or text PDF file, or paste plain text.");
   if(file.size>byteLimit)throw Error("Choose a file up to 64 KB.");
+  const bytes=await readBytes(file,signal);
   let text:string;
-  try { text=new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()); }
+  try { text=new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
   catch { throw Error("Couldn’t read this file as UTF-8. Paste the relevant text instead."); }
   paragraphs(text);
   return text;
@@ -91,10 +114,11 @@ export function findPhrases(parts:{text:string}[],value:string) {
 export type SourceText={text:string;starts?:number[]};
 
 export async function readPolicy(input:File,signal:AbortSignal):Promise<SourceText> {
-  if(!/\.pdf$/i.test(input.name)) return {text:await readDocument(input)};
+  if(!/\.pdf$/i.test(input.name)) return {text:await readDocument(input,signal)};
   if(input.size>4*1024*1024) throw Error("Choose a PDF up to 4 MB, or paste the relevant text.");
-  if(await input.slice(0,5).text()!=="%PDF-") throw Error("This file doesn’t look like a PDF. Choose another file or paste the text.");
+  const buffer=await readBytes(input,signal);
+  if(String.fromCharCode(...new Uint8Array(buffer).subarray(0,5))!=="%PDF-") throw Error("This file doesn’t look like a PDF. Choose another file or paste the text.");
   signal.throwIfAborted();
-  const [reader,buffer]=await Promise.all([import("./pdf.ts"),input.arrayBuffer()]);
+  const reader=await import("./pdf.ts");
   return reader.readPdf(new Uint8Array(buffer),signal);
 }
