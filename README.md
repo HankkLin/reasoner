@@ -44,6 +44,10 @@ For a longer policy, choose **Use a document**. Paste text or open UTF-8 `.txt` 
 
 These additions are on develop. The m14 release and its pitch work with the original short rule.
 
+### Compare graduation dates on develop
+
+For a conflicting plan choose **Compare schedules**. Each row tests a different course as already completed or a higher course limit, until all remaining courses fit within the limit. The planner reruns its exact search for each row. The option selected first is a hypothetical change, with no access to student records. Choose **Try in plan** to see the schedule, or close the dialog to leave the draft untouched. **Undo** restores the prior inputs. If availability is missing, supply it before comparing dates.
+
 ## Local setup
 
 Use Git, tar, Node.js 24 or newer with npm, Chrome, and Lean **4.36.0** with Lake. The repository pins the Lean toolchain in `lean-toolchain`. With Elan installed, run `lean --version` from the repository first. Keep the matching Lean binaries available on PATH while serving the preview. Chrome is the default Playwright channel.

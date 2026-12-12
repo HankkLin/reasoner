@@ -132,4 +132,17 @@ Each change used tests against an isolated production build or local unit cases.
 
 Next, check the optional written question against the named plan and confirmed benefits, then repeat the clean build, offline demo, release and browser checks on the final enhanced candidate.
 
+## After m14 · focused questions and schedules
+
+The policy example accepts one optional written question on the same plan, such as “Will Workshop stay when Gold expires?” The benefit can be changed during review. That choice is shown as an override and does not narrow the full verdict. The document and sample inputs were checked in Chrome with external requests blocked. The five-line rule kept its confirmation action in view across seven desktop sizes. Unclear wording, new conditions and different plans were blocked.
+
+- `5bd57e9` passed 148 targeted checks across seven suites. Its separate local preview served the two sample policies and written question with the expected restoration, expiry and clarification. M14 remained the default.
+- `fb5e279` passed 38 checks. Course names preserve overlong input for correction. Unicode duplicates and hidden characters are rejected. Unbroken labels no longer push Edit off a narrow screen.
+- `855f5fb` passed 135 checks across ten suites. Browser checks catch mismatched schedules, witness data, proposed repairs, source meanings and questions. Retry retains the current inputs and restores keyboard focus. The browser uses the schema library’s jitless mode. A strict script policy test confirmed no code generation violation. The browser and server share the algorithms. Independent oracle tests are separate.
+- `b393a25` passed 35 checks for the planner, schedule comparisons and related UI. Comparing prior credits or higher loads changes one assumption at a time. A separate brute force search agreed with 1,233 comparisons across 450 generated inputs. The longest list has 15 options. Applying a change remains local and reversible.
+
+Local pitch materials use synthetic data. A Chrome playback of the 177.88-second m14 recording reported 4,447 frames and zero drops. Playback and the silent three-minute timer reached all 32 narration cues and all seven chapters. The separate caption files match the script. The rehearsal controls, transcript and input examples were checked at four screen sizes in Chrome and again after extracting the offline kit in Edge. No participant results or live authenticated service checks are implied.
+
+Next, repeat both cumulative regression passes, validate the local pitch files and exercise input and recovery in additional browsers. Keep the published preview unchanged.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
