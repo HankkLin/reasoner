@@ -59,6 +59,38 @@ export function startsCondition(text:string) {
   return /^but\b/i.test(body) || possibleCondition.exec(body)?.index===0;
 }
 
+// Map each normalized character back to its full source grapheme. A
+// ligature can expand before one match and an accent can shrink before
+// the next. Searching never rewrites the passage shown or sent for review.
+function forSearch(text:string,literal:boolean) {
+  if(literal || text.normalize("NFKC")===text) return {source:text};
+  const spans:{at:number;end:number}[]=[];
+  let source="";
+  for(const {index,segment} of new Intl.Segmenter("en").segment(text)){
+    const unit=segment.normalize("NFKC");
+    const span={at:index,end:index+segment.length};
+    for(let n=0;n<unit.length;n++) spans.push(span);
+    source+=unit;
+  }
+  return {source,spans};
+}
+
+type Hit={index:number;at:number;end:number};
+export function findPhrases(parts:{text:string}[],value:string) {
+  if(value.length>120) return [];
+  const pattern=value ? new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"giu")
+    : new RegExp(possibleCondition,"giu");
+  const hits:Hit[]=[];
+  for(const [index,part] of parts.entries()){
+    const {source,spans}=forSearch(part.text,!!value);
+    for(const match of source.matchAll(pattern)){
+      const at=match.index, end=at+match[0].length;
+      hits.push({index,at:spans?.[at].at??at,end:spans?.[end-1].end??end});
+    }
+  }
+  return hits;
+}
+
 export type SourceText={text:string;starts?:number[]};
 
 export async function readPolicy(input:File,signal:AbortSignal):Promise<SourceText> {

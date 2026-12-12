@@ -20,6 +20,8 @@ export type Interpretation = {
   question?: Question;
   needsRule?: Question;
   needsList?: string;
+  // The range inside each warning that quotes the user, excluding advice.
+  conditionQuotes?: Record<number,{at:number;end:number}>;
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
   values: Record<string, string | number | boolean> & { target?: string; expiry?: Expiry };
@@ -191,12 +193,6 @@ function readQuestion(line:string) {
 // such as “Cancellation Toolkit” can still be followed at expiry.
 const asksCancellation=/\b(?:cancel(?:s|l?ing|l?ed|lation)?|(?:stop(?:s|ping|ped)?|turn(?:s|ing|ed)? off|disabl(?:e[ds]?|ing)) (?:the |my )?(?:(?:automatic )?renewal|auto[ -]?renew(?:al)?))\b/i;
 
-function clarifyName(original:string,source:string,fallback:string) {
-  return possibleCondition.test(source.normalize("NFKC"))
-    ? "Check “" + original + "”. This may include a condition. Asterisk can’t decide access that depends on it. If it’s just a name, enter it in the benefit fields during review."
-    : fallback;
-}
-
 export function parseRule(data: unknown): Interpretation {
   const validated = request.safeParse(data);
   if (!validated.success || !validated.data.text.trim()) return unsupported("", "Enter a rule of up to 1,200 characters.");
@@ -207,6 +203,19 @@ export function parseRule(data: unknown): Interpretation {
   const grants=new Map<string,string[]>();
   let invalidList=false;
   const issues: string[] = [];
+  const conditionQuotes: NonNullable<Interpretation["conditionQuotes"]> = {};
+  function reviewCondition(original:string,source:string,fallback:string,kind:"name"|"clause"="name") {
+    if (!possibleCondition.test(source.normalize("NFKC"))) {
+      issues.push(fallback);
+      return;
+    }
+    const prefix=kind==="name" ? "Check “" : "“";
+    const advice=kind==="name"
+      ? "”. This may include a condition. Asterisk can’t decide access that depends on it. If it’s just a name, enter it in the benefit fields during review."
+      : "” may change who keeps access. Asterisk can’t check this condition. Keep it in the policy and review its effect separately.";
+    conditionQuotes[issues.length]={at:prefix.length,end:prefix.length+original.length};
+    issues.push(prefix+original+advice);
+  }
   let question: Interpretation["question"];
   let target: string | undefined;
   let expiry: Expiry | undefined;
@@ -223,8 +232,8 @@ export function parseRule(data: unknown): Interpretation {
       const names=writtenBenefits(named[2]);
       if (!names) {
         invalidList=true;
-        issues.push(clarifyName(original,named[2],
-          "Check “" + original + "”. List 1 to 8 distinct benefit names with commas. Put any conditions in separate sentences."));
+        reviewCondition(original,named[2],
+          "Check “" + original + "”. List 1 to 8 distinct benefit names with commas. Put any conditions in separate sentences.");
       } else if (grants.has(key)) {
         issues.push("Give one complete benefit list for " + name + ".");
       } else {
@@ -240,8 +249,8 @@ export function parseRule(data: unknown): Interpretation {
       if (!query && asksCancellation.test(line)) {
         issues.push("“"+original+"” In this replay, cancellation stops renewal. Access continues until the paid period ends. Ask what happens at expiry. If access can end immediately, keep that condition for separate review.");
       } else if (!query) {
-        issues.push(clarifyName(original,original,
-          "Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires."));
+        reviewCondition(original,original,
+          "Clarify “" + original + "”. Ask about one benefit or all benefits when the named plan expires.");
       } else if (question) {
         issues.push("Use one question at a time. You can still check all benefits.");
       } else {
@@ -258,9 +267,8 @@ export function parseRule(data: unknown): Interpretation {
       // Preserve apostrophes and reject embedded tabs inside quoted names.
       const rule = expiryClause(/["“”]/.test(original) ? original.replace(/\p{Zs}+/gu," ") : line, target);
       if (!rule) {
-        issues.push(possibleCondition.test(line.normalize("NFKC"))
-          ? "“" + original + "” may change who keeps access. Asterisk can’t check this condition. Keep it in the policy and review its effect separately."
-          : "Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.");
+        reviewCondition(original,line,
+          "Clarify “" + original + "”. Name the membership, the expiry event and which grants to remove.","clause");
         continue;
       }
       if ((target && target.toLowerCase() !== rule.target.toLowerCase()) || (expiry && expiry !== rule.expiry)) {
@@ -308,6 +316,7 @@ export function parseRule(data: unknown): Interpretation {
     }
   }
   return { text, clauses, issues, supported: !issues.length, ...(mappings && {mappings}),
+    ...(Object.keys(conditionQuotes).length && {conditionQuotes}),
     ...(needsList && {needsList}),
     ...(!issues.length && question && target ? {question:{...question,target}} : {}),
     values: target && expiry ? { target, expiry } : {} };

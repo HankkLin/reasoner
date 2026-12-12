@@ -313,3 +313,40 @@ test.each([390,1280])("omitting or including a weekend exclusion prevents an uns
     expect(posts).toEqual(["parse","parse"]);
   }finally{await browser.close();await pair.stop()}
 });
+
+test.each([390,1280])("highlight only the words that may limit access, preserving the original proposal at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width,height:width===390?844:720}});
+    page.setDefaultTimeout(4000);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const editor=page.getByLabel("Proposed rule",{exact:true});
+    const posts:string[]=[];
+    page.on("request",r=>{if(r.method()==="POST")posts.push(new URL(r.url()).pathname.split("/").at(-1)!)});
+    const warning=page.getByRole("alert");
+    await page.goto(pair.url);
+    for(const [text,cues] of [
+      ["Lifetime grants: Workshop. Gold grants: Workshop excludes weekends, Chat. "+example,["excludes"]],
+      ["Will I keep Workshop through the end of the term when Gold expires?",["through the end of the term"]],
+      ["Lifetime grants: Café. Gold grants: Cafe\u0301, Photo Lab ＥＸＣＬＵＤＥＳ weekends. "+example,["ＥＸＣＬＵＤＥＳ"]],
+      [example+"\nUnless a refund is pending. Subject to approval.",["Unless","pending","Subject to"]],
+      ["When “Gold Plus” expires, remove all “Gold Plus” benefits barring a refund.",["barring"]],
+      ["Will I keep Workshop if I cancel Gold?",[]],
+      ["Unclear wording. "+example,[]]
+    ] as const){
+      await editor.fill(text);
+      await button("Review rule").press("Enter");
+      await see(warning).toBeVisible();
+      await see(warning.locator("mark")).toHaveText([...cues],{timeout:1200});
+      if(cues.length)await see(page.getByRole("heading",{level:1})).toHaveText("Review the rule");
+      await see(button("Confirm and replay")).toBeDisabled();
+      await see(page.locator("[data-verdict]")).toHaveCount(0);
+      const parsed=parseRule({domain:"membership",text});
+      expect(await warning.locator("p").allTextContents()).toEqual(parsed.issues);
+      await button("Revise proposal").press("Enter");
+      await see(editor).toBeFocused();
+      await see(editor).toHaveValue(text);
+    }
+    expect(posts).toEqual(Array(7).fill("parse"));
+  }finally{await browser.close();await pair.stop()}
+});

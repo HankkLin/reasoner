@@ -11,7 +11,7 @@ import { spellingPairs } from "./spelling.ts";
 import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
 import { MissingList, RuleGuide } from "./RuleGuide.tsx";
 import { PolicyText } from "./PolicyText.tsx";
-import { Proposal, Reading } from "./Reading.tsx";
+import { Proposal, Reading, RuleIssue } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
 import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
@@ -182,7 +182,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     <div className="stage-heading">
       <div>
         <span className="eyebrow"><span className="number">01</span>Membership access</span>
-        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : start ? "Add a rule" : parsed?.needsList ? "Add benefits" : "Confirm the rule"}</h1>
+        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : start ? "Add a rule" : parsed?.needsList ? "Add benefits"
+          : parsed?.conditionQuotes ? "Review the rule" : "Confirm the rule"}</h1>
       </div>
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>{start?"Edit text":"Edit rule"}</button>
     </div>
@@ -205,8 +206,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
       {parsed?.needsList && <MissingList draft={draft} purchase={parsed.needsList} message={parsed.issues[0]}
         revise={editRule} apply={(text,line)=>complete(text,excerpt && {...excerpt,addedList:line})}/>}
       {parsed && !start && !parsed.needsList && !parsed.supported && <div role="alert" className="issues">
-        <h2>This rule needs review</h2>
-        {parsed.issues.map((s, i) => <p key={i}>{s}</p>)}
+        <h2>{parsed.conditionQuotes ? "Check the conditions" : "This rule needs review"}</h2>
+        {parsed.issues.map((message,i) => <RuleIssue key={i} message={message} quote={parsed.conditionQuotes?.[i]}/>)}
         {excerpt && parsed.needsRule && <p>Choose the text that states the rule, including any exceptions.</p>}
         <button className="secondary" onClick={editRule}>Revise proposal<Icon name="arrow"/></button>
       </div>}

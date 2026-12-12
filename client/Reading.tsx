@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Excerpt } from "./document.ts";
+import { findPhrases, type Excerpt } from "./document.ts";
 import type { Interpretation } from "../server/language.ts";
 import { Dialog, Mark } from "./Controls.tsx";
 
@@ -41,6 +41,21 @@ export function Proposal({draft,questionOnly,excerpt,children}:{
     <div className="quote"><Mark size={18}/><span data-selected={added?true:undefined}>{source}</span></div>
     {manual}
   </>;
+}
+
+// Mark only the quoted clause, even when the guidance itself says “If”.
+// The exact words, spelling and punctuation of the warning stay readable.
+export function RuleIssue({message,quote}:{message:string;quote?:{at:number;end:number}}) {
+  if(!quote) return <p>{message}</p>;
+  const hits=findPhrases([{text:message.slice(quote.at,quote.end)}],"");
+  let previous=0;
+  const words:ReactNode[]=[];
+  for(const hit of hits) {
+    const at=quote.at+hit.at,end=quote.at+hit.end;
+    words.push(message.slice(previous,at),<mark key={at}>{message.slice(at,end)}</mark>);
+    previous=end;
+  }
+  return <p>{words}{message.slice(previous)}</p>;
 }
 
 export function Reading({parsed,addedList,unlisted,changes,close}:{
