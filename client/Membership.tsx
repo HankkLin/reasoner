@@ -6,6 +6,7 @@ import { excerptQuestion, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
+import { Reading } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
 import { Catalog, type Imported } from "./Catalog.tsx";
 import "./replay.css";
@@ -25,6 +26,7 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   const [focus, setFocus] = useState(excerpt?.focus ?? "");
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
+  const [reading, showReading] = useState(false);
   const [catalog, showCatalog] = useState(false);
   const [oneSource, setOneSource] = useState<Imported>();
   const [subSource, setSubSource] = useState<Imported>();
@@ -40,6 +42,11 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
     let live = true;
     post<Interpretation>("parse", { domain: "membership", text: draft }).then(data => {
       if (!live) return;
+      if (data?.text!==draft || !Array.isArray(data.clauses) || !data.values ||
+          !Array.isArray(data.issues) || (data.supported && (!data.values.target || !data.values.expiry))) {
+        setError("The interpretation didn’t match the current proposal. Go back and review it again.");
+        return;
+      }
       setParsed(data);
       if (data.values.expiry) setExpiry(data.values.expiry);
       const fromText=data.mappings;
@@ -68,6 +75,15 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   const written=parsed?.mappings;
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
+  const changes:string[]=[];
+  if (target && parsed?.supported) {
+    if (expiry!==parsed.values.expiry) changes.push(expiry==="associated"
+      ? "Remove every benefit in "+target+"." : "Remove only "+target+" grants.");
+    if (oneSource || JSON.stringify(oneTime)!==JSON.stringify(written?.lifetime??["Course"]))
+      changes.push(oneTime ? "Lifetime grants "+oneTime.join(", ")+"." : "Review the Lifetime list.");
+    if (subSource || JSON.stringify(subscription)!==JSON.stringify(written?.recurring??["Course","Chat"]))
+      changes.push(subscription ? target+" grants "+subscription.join(", ")+"." : "Review the "+target+" list.");
+  }
   const choices=[...new Set([...(oneTime??[]),...(subscription??[])])];
   const absent=!!focus && !choices.includes(focus);
   const valid = oneTime && subscription && !inconsistent && !absent;
@@ -107,8 +123,13 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>Edit rule</button>
     </div>
     {excerpt && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
-    {review ? <Replay {...review} excerpt={excerpt} focus={focus} /> : <section className="workspace confirm">
-      <span className="eyebrow">Your proposal</span>
+    {review ? <Replay {...review} excerpt={excerpt} focus={focus} changes={changes} /> : <section className="workspace confirm">
+      <div className="proposal-head">
+        <span className="eyebrow">Your proposal</span>
+        {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
+          onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
+      </div>
+      {reading && parsed?.supported && <Reading parsed={parsed} changes={changes} close={()=>showReading(false)}/>}
       <div className="quote"><Mark size={18}/><span>{draft}</span></div>
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
       {parsed && !parsed.supported && <div role="alert" className="issues">

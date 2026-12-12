@@ -10,7 +10,7 @@ import { sameHistory } from "./comparison.ts";
 import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
 
 type Review = { scenario: Membership; result: MembershipResult };
-export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
+export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:string[]}) {
   const [review, setReview] = useState<Review>(initial);
   const [index, select] = useState(0);
   const [modal, setModal] = useState<"proof" | "evidence" | "compare" | "more" | null>(null);
@@ -127,6 +127,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
         <p><strong>Still active</strong> · {frame.active.join(", ") || "None"}</p>
         <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
         {answer && <p><strong>Benefit check</strong> · {answer}</p>}
+        {initial.changes.length>0 && <p><strong>Changed in review</strong> · {initial.changes.join(" ")}</p>}
         {initial.excerpt && <p className="caption">{initial.excerpt.lines} · Only the selected text and confirmed mappings were considered.</p>}
         <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>
         {scenario.provenance.imports?.map(i => <p className="caption" key={i.purchase}>

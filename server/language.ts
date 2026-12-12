@@ -8,7 +8,10 @@ const request = z.strictObject({
 });
 
 type Expiry = "associated" | typeof policy;
-type Clause = { original: string; meaning: string };
+type Clause = {
+  original:string; meaning:string;
+  kind:"facts"|"expiry"|"promise"|"renewal"|"grants";
+};
 export type Interpretation = {
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
@@ -24,7 +27,7 @@ const months = "january february march april may june july august september octo
 function numericFacts(domain: string, text: string): Interpretation {
   const raw = text.toLowerCase().replace(/\s+/g, " ").trim().replace(/\.$/, "");
   const understood = (values: Interpretation["values"], meaning: string): Interpretation =>
-    ({ text, supported: true, clauses: [{ original: text, meaning }], values, issues: [] });
+    ({ text, supported: true, clauses: [{ original: text, meaning, kind:"facts" }], values, issues: [] });
   if (domain === "graduation") {
     const match = /^(?:i (?:want|need) to )?(?:graduate|finish) by ([a-z]+) (20\d\d)$/.exec(raw);
     if (match && months.includes(match[1])) return understood({ month: months.indexOf(match[1]) + 1, year: +match[2] }, "Graduation deadline");
@@ -132,16 +135,16 @@ export function parseRule(data: unknown): Interpretation {
         issues.push("Give one complete benefit list for " + name + ".");
       } else {
         grants.set(key,names);
-        clauses.push({original,meaning:name + " grants " + new Intl.ListFormat("en").format(names) + "."});
+        clauses.push({original,kind:"grants",meaning:name + " grants " + new Intl.ListFormat("en").format(names) + "."});
       }
       continue;
     }
     const line = original.replace(/[’‘]/g, "'").replace(/\s+/g, " ");
     const lower = line.toLowerCase();
     if (guarantee.test(lower)) {
-      clauses.push({ original, meaning: "Independent purchases should keep their benefits." });
+      clauses.push({ original, kind:"promise", meaning: "Independent purchases should keep their benefits." });
     } else if (renewal.test(lower)) {
-      clauses.push({ original, meaning: "Access continues to the end of the paid period." });
+      clauses.push({ original, kind:"renewal", meaning: "Access continues to the end of the paid period." });
     } else {
       const rule = expiryClause(line, target);
       if (!rule) {
@@ -154,7 +157,7 @@ export function parseRule(data: unknown): Interpretation {
       }
       target = rule.target;
       expiry = rule.expiry;
-      clauses.push({ original, meaning: expiry === policy
+      clauses.push({ original, kind:"expiry", meaning: expiry === policy
         ? "Remove only grants from " + target + "." : "Remove all benefits associated with " + target + "." });
     }
   }

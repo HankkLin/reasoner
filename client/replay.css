@@ -108,3 +108,20 @@ button.secondary { background: var(--panel); border-color: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   .tracer { display: none; }
 }
+
+.proposal-head { display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; }
+.proposal-head button.hint { margin:0; padding-block:4px; min-height:34px; }
+dialog:has(.reading) { width:min(94vw,620px); }
+.modal-body:has(.reading) header { position:sticky; top:0; padding-block:8px; background:var(--panel); }
+.reading ol { padding:0; list-style:none; }
+.reading ol li { border-top:1px solid var(--line); padding:14px 0; }
+.reading blockquote { font:20px/1.35 var(--serif); margin:6px 0; }
+.reading li p { color:var(--green); margin:0; font-size:15px; }
+.reading h3 { font:26px/1.2 var(--serif); margin:0; }
+.reading ul { padding-left:18px; margin:8px 0 0; }
+.reading ul li + li { margin-top:5px; }
+[data-overrides] { background:#e5f2e8; padding:16px; border-radius:10px; margin-bottom:18px; }
+@media(max-width:380px) {
+  .proposal-head .eyebrow { font-size:12px; }
+  .proposal-head button.hint { font-size:13px; }
+}
