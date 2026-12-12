@@ -15,7 +15,7 @@ test("independent evaluation omits labels, identifiers and categories, and never
   const row:Case={ref:"sentinel",domain:"housing",source:"Public excerpt",question:"Can I qualify?",expected:"no"};
   expect(inputs(row)).toEqual({source:"Public excerpt",question:"Can I qualify?"});
   expect(rows('0;"one; two";"three""four"\r\n1;"a\nb";end')).toEqual([["0","one; two",'three"four'],["1","a\nb","end"]]);
-  expect(()=>select([row,row],1,1,1)).toThrow("Insufficient distinct");
+  expect(()=>select([row,row],[1],1)).toThrow("Insufficient distinct");
 });
 
 test("a smaller reserve leaves the original two panels unchanged and omits every used passage",()=>{
@@ -29,11 +29,22 @@ test("a smaller reserve leaves the original two panels unchanged and omits every
       }
     }
   }
-  const original=select(rows,2,3,2);
-  const extended=select(rows,3,3,2,2);
+  const original=select(rows,[3,3],2);
+  const extended=select(rows,[3,3,2],2);
   expect(extended.slice(0,2)).toEqual(original);
   expect(extended.map(a=>a.length)).toEqual([34,34,24]);
   expect(new Set(extended.flat().map(r=>r.ref)).size).toBe(92);
+  const reserve=["residency","vehicles","tax credit appeals","business accounting","personal income"];
+  for(const domain of reserve)for(const expected of ["yes","no"] as const){
+    for(let i=0;i<3;i++){
+      const ref=String(rows.length);
+      rows.push({domain,ref,source:"new"+ref,expected,question:"Is this covered?"});
+    }
+  }
+  const next=select(rows,[3,3,2],2,3);
+  expect(next.slice(0,3)).toEqual(extended);
+  expect(next[3].filter(r=>reserve.includes(r.domain))).toHaveLength(30);
+  expect(new Set(next.flat().map(r=>r.ref)).size).toBe(126);
 });
 
 const makeThresholds=(hi=18,value:number|null=null)=>{

@@ -11,12 +11,13 @@ import {type DocumentAnswer,verdicts} from "../server/shared/documentAnswer.ts";
 import {release} from "./release.ts";
 
 const [mode,group,revision,...extra]=process.argv.slice(2);
-if(extra.length||!["freeze","live-public","score"].includes(mode)||!["A","B","C"].includes(group)||!/^[a-f0-9]{40}$/.test(revision)||process.env.VITEST)
-  throw Error("Usage: node scripts/public-evaluation.ts freeze|live-public|score A|B|C <committed revision>");
+const groups=["A","B","C","D"];
+if(extra.length||!["freeze","live-public","score"].includes(mode)||!groups.includes(group)||!/^[a-f0-9]{40}$/.test(revision)||process.env.VITEST)
+  throw Error("Usage: node scripts/public-evaluation.ts freeze|live-public|score A|B|C|D <committed revision>");
 const folder=resolve("private/preflight-1211/independent");
 const dir=join(folder,"panel-"+group);
 const url="http://127.0.0.1:4183/v/"+revision+"/";
-const batch=()=>panels(folder)[group==="A"?0:group==="B"?1:2];
+const batch=()=>panels(folder)[groups.indexOf(group)];
 const save=(name:string,value:unknown)=>writeFileSync(join(dir,name+".json"),JSON.stringify(value,null,2),{flag:"wx"});
 const read=(name:string)=>JSON.parse(readFileSync(join(dir,name+".json"),"utf8"));
 const key=(n:number)=>"case-"+String(n+1).padStart(2,"0");

@@ -36,6 +36,14 @@ const domains=[
   ["US programs",/benefits\.gov/]
 ] as const;
 
+const additionalDomains=[
+  ["residency",/uscis\.gov\/greencard\/eligibility-categories/],
+  ["vehicles",/dmv\.org\/nh-new-hampshire\/safety-laws/],
+  ["tax credit appeals",/gov\.uk\/tax-credits-appeals-complaints/],
+  ["business accounting",/irs\.gov\/businesses\/small-businesses|gov\.uk\/vat-/],
+  ["personal income",/gov\.uk\/(?:income-tax-rates|new-state-pension|tax-foreign-income)/]
+] as const;
+
 function corpus(folder:string){
   const checked=(file:string,fingerprint:string)=>{
     const raw=readFileSync(join(folder,file));
@@ -48,7 +56,7 @@ function corpus(folder:string){
     const expected=r.answer.trim().toLowerCase();
     if(!["yes","no"].includes(expected)||r.history.length||!r.scenario||r.snippet.length>5000||
       (r.question+r.scenario).length>=750)continue;
-    const domain=domains.find(([,re])=>re.test(r.source_url))?.[0];
+    const domain=[...domains,...additionalDomains].find(([,re])=>re.test(r.source_url))?.[0];
     if(!domain)continue;
     entries.push({domain,ref:r.utterance_id,expected,source:r.snippet,question:r.scenario+"\n"+r.question});
   }
@@ -62,17 +70,19 @@ function corpus(folder:string){
   return entries.filter(e=>permitted(e.source+" "+e.question));
 }
 
-export function select(entries:Case[],panels=2,perClass=3,scans=10,lastPerClass=perClass){
+export function select(entries:Case[],quotas=[3,3,2],scans=10,additional=0){
+  const groups=quotas.map(perClass=>({topics:domains.map(([d])=>d) as string[],perClass}));
+  if(additional)groups.push({topics:additionalDomains.map(([d])=>d),perClass:additional});
   const used=new Set<string>();
   const words:Set<string>[]=[];
   const sorted=entries.map(e=>({e,key:order(e)})).sort((a,b)=>a.key.localeCompare(b.key));
   const panelsOut:Case[][]=[];
-  for(let n=0;n<panels;n++){
+  for(const {topics,perClass} of groups){
     const batch:Case[]=[];
-    for(const domain of [...domains.map(([d])=>d),"regulation"]){
+    for(const domain of [...topics,"regulation"]){
       const scan=domain==="regulation";
       for(const expected of scan?["conflict","clear"]:["yes","no"]){
-        let need=scan?scans:n===panels-1?lastPerClass:perClass;
+        let need=scan?scans:perClass;
         for(const {e} of sorted){
           if(!need)break;
           if(e.expected!==expected||e.domain!==domain)continue;
@@ -96,4 +106,4 @@ export function select(entries:Case[],panels=2,perClass=3,scans=10,lastPerClass=
   }
   return panelsOut;
 }
-export const panels=(folder:string)=>select(corpus(folder),3,3,10,2);
+export const panels=(folder:string)=>select(corpus(folder),[3,3,2],10,3);
