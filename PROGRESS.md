@@ -300,4 +300,16 @@ Tested [d4cb6d6](https://github.com/HankkLin/reasoner/commit/d4cb6d681f85956b149
 
 Next, verify the cursor fix and the document recovery checks on develop before changing the default pitch files. The last checked copies are still available.
 
+## After m14 · document recovery and review
+
+Tested [8ff98c5](https://github.com/HankkLin/reasoner/commit/8ff98c5e86528d10c6d5a2be1703ccfbe8e4cc99) on develop. The stable preview and milestone tags are unchanged.
+
+- A fresh selection survives Undo and paste. The repeated sequence passed 50 times in Windows WebKit, 20 in Chrome and 10 each in Firefox and Edge. Replacing a policy with an unreadable file now offers the earlier text. Rereading an unchanged policy retains the selection. Changing whether to include a question requires confirming the scope again.
+- The file and local server passed 576 checks across 96 input journeys, including question first, rule first, pasted text and a PDF. Other browser checks covered 144 delayed reads, 96 rejected files, 32 reviews of a 200-paragraph policy and 500 imports of actual files. Windows WebKit still needed retries for some local reads. These were automated tests without participants.
+- The rehearsal ran 20 practice cases and 11 edits on six layouts in both modes for 372 trials. A separate public read in Chrome matched four products and 13 experience labels at 12:48 UTC. Authenticated and sandbox checks used fixtures.
+- `npm run release:check` passed 416 tests in 45 suites twice. All 27 staged files matched a clean build, digest `8329f8522daae47ca2b5a4e982530bb18e87da915c70b228e490ed4d02a97e9a`. Standalone SHA-256 was `cea89dd766bf44e7c9ddca3c900f56c04f9b224f6c094ccfb674faecbe6a12b3`. Edge and WebKit passed 416 tests each.
+- Firefox passed 415 of 416 tests. Jumping to an omitted condition on a 320-pixel screen left the Next match button partly under the heading. Additional short-screen tests showed that navigating back through long paragraphs could leave the match below the dialog.
+
+Next, verify the high-contrast replay and both search fixes. Keep the last checked default pitch files until all four browser runs pass.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
