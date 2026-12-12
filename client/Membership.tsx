@@ -11,6 +11,7 @@ import "./replay.css";
 
 export type MappingDraft = {
   written?: Interpretation["mappings"];
+  focus?: string;
   target: string; lifetime: string; recurring: string; oneSource?: Imported; subSource?: Imported;
 };
 
@@ -20,6 +21,7 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   const [review, setReview] = useState<{ scenario: Membership; result: MembershipResult }>();
   const [parsed, setParsed] = useState<Interpretation>();
   const [expiry, setExpiry] = useState<Membership["rules"]["expiry"]>("associated");
+  const [focus, setFocus] = useState(excerpt?.focus ?? "");
   const [lifetime, setLifetime] = useState("Course");
   const [recurring, setRecurring] = useState("Course, Chat");
   const [catalog, showCatalog] = useState(false);
@@ -47,16 +49,17 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
       } else if (saved && saved.target === data.values.target) {
         setLifetime(saved.lifetime);
         setRecurring(saved.recurring);
+        if (!excerpt) setFocus(saved.focus ?? "");
         setOneSource(saved.oneSource);
         setSubSource(saved.subSource);
       }
     }).catch(() => { if (live) setError("Couldn’t read your proposal. Go back and try again."); });
     return () => { live = false; };
-  }, [draft,saved]);
+  }, [draft,saved,excerpt]);
 
   const target = parsed?.values.target;
   function editRule() {
-    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings} : undefined);
+    back(parsed?.supported && target ? {target,lifetime,recurring,oneSource,subSource,written:parsed.mappings,focus} : undefined);
   }
   const oneTime = benefits(lifetime);
   const subscription = benefits(recurring);
@@ -64,7 +67,8 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
   const written=parsed?.mappings;
   const changed=written && (JSON.stringify(oneTime)!==JSON.stringify(written.lifetime) ||
     JSON.stringify(subscription)!==JSON.stringify(written.recurring));
-  const absent=excerpt?.focus && oneTime && subscription && ![...oneTime,...subscription].includes(excerpt.focus);
+  const choices=[...new Set([...(oneTime??[]),...(subscription??[])])];
+  const absent=!!focus && !choices.includes(focus);
   const valid = oneTime && subscription && !inconsistent && !absent;
   async function confirm() {
     if (!parsed?.supported || !target || !valid || busy) return;
@@ -100,8 +104,8 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
       </div>
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>Edit rule</button>
     </div>
-    {excerpt && !review && <p className="selected-rule">{excerptQuestion(excerpt.focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
-    {review ? <Replay {...review} excerpt={excerpt} /> : <section className="workspace confirm">
+    {excerpt && !review && <p className="selected-rule">{excerptQuestion(focus)} <span>· {excerpt.lines} · Selected text only</span></p>}
+    {review ? <Replay {...review} excerpt={excerpt} focus={focus} /> : <section className="workspace confirm">
       <span className="eyebrow">Your proposal</span>
       <div className="quote"><Mark size={18}/><span>{draft}</span></div>
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
@@ -117,6 +121,15 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
             <option value="membership-only-v1">Remove only {target} grants</option>
           </select></label>
           {expiry !== parsed.values.expiry && <p className="notice" role="status">You changed the original interpretation. Confirm to test this version.</p>}
+          <label>Benefit to check<select value={focus} aria-invalid={absent}
+            onChange={event=>setFocus(event.target.value)}>
+            <option value="">All benefits</option>
+            {absent && <option value={focus} disabled>{focus} · Missing</option>}
+            {choices.map(name=><option key={name} value={name}>{name}</option>)}
+          </select></label>
+          {focus && <p className="notice" role="status">
+            {!excerpt && excerptQuestion(focus)+" "}The verdict covers all benefits.
+          </p>}
           <p>Cancellation stops renewal. Paid access lasts until {target} expires.</p>
           <p><strong>Guarantee</strong> · Keep benefits from other active purchases.</p>
         </div>
@@ -139,8 +152,8 @@ export function MembershipReview({ draft, saved, back, excerpt }: {
           }}/></label>
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Separate benefits with commas. Use the same spelling for shared benefits.</small>
-          {!valid && <p role="alert">{absent
-            ? "“" + excerpt?.focus + "” is missing from the lists. Check the spelling or change the selection before confirming."
+          {!valid && <p role="alert">{absent && oneTime && subscription
+            ? "“" + focus + "” is missing from the lists. Check the spelling or choose a different benefit."
             : lifetime.length>1200 || recurring.length>1200
             ? "Use up to 1,200 characters per list. Check for extra spaces."
             : inconsistent ? "Use matching capitalization for shared benefits."

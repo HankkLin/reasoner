@@ -30,7 +30,7 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
 .selected-rule { margin:10px 0; font-size:14px; }
 .selected-rule span { color:var(--muted); font-weight:400; }
 [data-focus-answer] { padding:10px 0 0; font-size:15px; }
-.Conflict [data-focus-answer] { color:#952e12; }
+[data-focus-answer="lost"] { color:#952e12; }
 @media(max-width:700px){
   .input-tools .from-document { order:2; font-size:13px; padding:3px 8px; min-height:38px; margin:2px 0; }
   .source-tools small { margin-left:0; }

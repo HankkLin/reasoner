@@ -246,3 +246,103 @@ test("a delayed file read cannot overwrite new text or hide a following Markdown
     await see(control(page,"Policy text")).toHaveValue(text);
   }finally{await browser.close();await pair.stop()}
 });
+
+test("a short rule can focus a benefit without a file or separate question",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultTimeout(5000);
+    const click=(name:string)=>button(page,name).click();
+    const focus=page.getByRole("combobox",{name:"Benefit to check",exact:true});
+    const plan=control(page,"Pro grants");
+    await page.goto(pair.url);
+    await click("Review rule");
+    await see(focus).toHaveValue("",{timeout:1200});
+    await see(focus.locator("option")).toHaveText(["All benefits","Course","Chat"]);
+    await focus.selectOption("Chat");
+    await see(page.locator("main")).toContainText("Will Chat stay");
+    await plan.fill("Course, Forum");
+    await see(page.getByRole("alert")).toContainText("Chat");
+    await see(button(page,"Confirm and replay")).toBeDisabled();
+    await focus.selectOption("Forum");
+    await see(button(page,"Confirm and replay")).toBeEnabled();
+    await layout(page,"direct question");
+    await scan(page,"direct question");
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Pro expires/}).click();
+    const answer=page.locator("[data-focus-answer]");
+    await see(answer).toContainText("Forum ends with Pro");
+    await see(page.locator("[data-verdict]")).toHaveText("Conflict");
+    await click("See evidence");
+    await see(page.getByRole("dialog")).toContainText("Forum ends with Pro");
+    await see(page.getByRole("dialog")).not.toContainText("selected text");
+    await page.keyboard.press("Escape");
+    await click("Repair rule");
+    await see(page.locator("[data-verdict]")).toHaveText("Verified");
+    await see(answer).toContainText("Forum ends with Pro");
+    await click("Previous step");
+    await see(answer).toHaveCount(0);
+    await click("Edit rule");
+    await click("Review rule");
+    await see(focus).toHaveValue("Forum");
+    await focus.selectOption("");
+    await click("Edit rule");
+    await click("Review rule");
+    await see(focus).toHaveValue("");
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Pro expires/}).click();
+    await see(answer).toHaveCount(0);
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("a document question can be corrected without reloading the original file",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width:390,height:844}});
+    page.setDefaultTimeout(4500);
+    const click=(name:string)=>button(page,name).click();
+    const focus=page.getByRole("combobox",{name:"Benefit to check",exact:true});
+    await page.goto(pair.url);
+    await click("Use a document");
+    await control(page,"Policy text").fill(clause);
+    await click("Choose paragraphs");
+    await control(page,"Benefit to check").fill("Webinars");
+    await click("Use selected text");
+    await click("Review rule");
+    await see(page.getByRole("alert")).toContainText("Webinars");
+    await focus.selectOption("Webinar",{timeout:1200});
+    await see(page.getByRole("alert")).toHaveCount(0);
+    await see(page.locator("main")).toContainText("Will Webinar stay");
+    await click("Edit rule");
+    await see(page.getByRole("heading",{level:1})).toContainText("Will Webinar stay");
+    await click("Review rule");
+    await see(focus).toHaveValue("Webinar");
+    await click("Confirm and replay");
+    await page.getByRole("button",{name:/Gold expires/}).click();
+    await see(page.locator("[data-focus-answer]")).toContainText("Webinar is lost");
+    await click("See evidence");
+    await see(page.getByRole("dialog")).toContainText("Lines 1–4");
+    await page.keyboard.press("Escape");
+    await click("Edit rule");
+    await control(page,"Proposed rule").fill("When Silver expires, remove its benefits.");
+    await click("Review rule");
+    await see(focus).toHaveValue("");
+  }finally{await browser.close();await pair.stop()}
+});
+
+test("a focused two-line proposal fits a projector without hiding confirmation",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    page.setDefaultTimeout(4000);
+    await page.goto(pair.url);
+    await control(page,"Proposed rule").fill("After the Pro subscription expires, revoke all Pro access. Keep access until the paid period ends. Preserve independently purchased access.");
+    await button(page,"Review rule").click();
+    await page.getByRole("combobox",{name:"Benefit to check"}).selectOption("Course");
+    for(const [width,height] of [[1280,720],[1366,768],[1440,810],[1440,900]]) {
+      await page.setViewportSize({width,height});
+      const box=await button(page,"Confirm and replay").boundingBox();
+      expect.soft(box!.y+box!.height,width+" x "+height).toBeLessThanOrEqual(height);
+    }
+  }finally{await browser.close();await pair.stop()}
+});

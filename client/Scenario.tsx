@@ -37,7 +37,10 @@ export function ScenarioView({ id, draft, edit, reset, excerpt }: {
   if (id !== "membership") return <CaseReview id={id}/>;
   const custom=!!excerpt || draft!==current.rule;
   if (review) return <MembershipReview draft={draft} excerpt={excerpt} saved={mapping} back={updated => {
-    if (updated) save(updated);
+    if (updated) {
+      save(updated);
+      if (excerpt && updated.focus !== excerpt.focus) edit(draft,{lines:excerpt.lines,focus:updated.focus});
+    }
     setReview(false);
     requestAnimationFrame(() => document.getElementById("proposed")?.focus());
   }} />;
