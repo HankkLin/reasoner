@@ -46,7 +46,9 @@ If a benefit name looks like a condition, the checker flags it. Only confirm a l
 
 For a longer policy, choose **Use a document**. Paste text or open a UTF-8 `.txt` or `.md` file up to 64 KB. A simple text PDF can be up to 4 MB and 20 pages. The reader runs in this tab. It accepts up to 64 KB of extracted text and 200 paragraphs. Compare the wording with the PDF before proceeding. Images, forms, footnotes and unusual layouts can lose information or change reading order. For scanned, locked, rotated or complex documents, paste the relevant wording yourself.
 
-With five or more paragraphs, select **Find**. An empty search highlights possible conditions such as “unless” or “except”. Type a phrase to find it literally. Enter and Shift+Enter step between matching paragraphs. Escape closes the search. Every paragraph stays available. Search only helps with navigation.
+If an unselected paragraph contains a possible condition, **Review line** jumps to its wording. The jump leaves your selection unchanged. Include every relevant exception, even one far from the rule. These cues can miss qualifiers or flag text about a different purchase.
+
+**Find** is available for five or more paragraphs and for shorter documents with a recognized condition. An empty search highlights phrases such as “unless” or “except”. Type a phrase to find it literally. Enter and Shift+Enter step between matching paragraphs. Press Escape in the search field to close it. Every paragraph stays available.
 
 Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
 

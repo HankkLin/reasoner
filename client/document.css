@@ -61,9 +61,21 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
 .paragraphs label[aria-current] { box-shadow:inset 4px 0 0 var(--accent); }
 .paragraphs mark { background:#ffe3a4; color:var(--ink); }
 .paragraphs span { min-width:0; overflow-wrap:anywhere; }
+.document-picker [data-omitted] {
+  display:flex; align-items:center; flex-wrap:wrap; gap:2px 12px;
+  background:#fff1df; color:#76340e; border-left:3px solid var(--accent);
+  padding:5px 12px; font-size:14px; font-weight:500;
+}
+.document-picker [data-omitted] button {
+  padding:4px 0; min-height:34px; color:inherit; text-decoration:underline; text-underline-offset:3px;
+}
+.document-picker:has([data-omitted]) .paragraphs { max-height:clamp(146px,94svh - 494px,40svh); }
+.document-picker:has([data-omitted]) .find-bar + .paragraphs { max-height:clamp(146px,94svh - 574px,40svh); }
 .find-bar + .paragraphs { max-height:clamp(138px,94svh - 514px,42svh); }
 @media(max-width:530px) {
-  .document-picker:has(.find-bar) { gap:7px; }
+  .document-picker:has(.find-bar), .document-picker:has([data-omitted]) { gap:7px; }
+  .document-picker:has([data-omitted]) .paragraphs { max-height:clamp(146px,94svh - 544px,40svh); }
+  .document-picker:has([data-omitted]) .find-bar + .paragraphs { max-height:clamp(146px,94svh - 608px,40svh); }
   .document-picker:has(.find-bar) .source-tools { gap:2px 5px; }
   .document-picker:has(.find-bar) .source-tools button { padding-inline:5px; font-size:14px; }
   .find-bar + .paragraphs { max-height:clamp(145px,94svh - 600px,40svh); }

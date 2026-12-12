@@ -107,3 +107,93 @@ test.each([1280,390,320])("find literal phrases and signs of conditions without 
     expect(errors).toEqual([]);
   }finally{await browser.close();await pair.stop()}
 },60_000);
+
+test.each([1280,390,320])("flag a separated condition before importing from a short policy at %ipx",async width=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width,height:width===1280?720:width===390?844:568}});
+    const errors=trackErrors(page),sent:string[]=[];
+    page.setDefaultTimeout(4000);
+    page.on("request",r=>{if(r.method()!=="GET")sent.push(r.postData()??"")});
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    const parts=[
+      "Trial members can opt out only if they are 18.",
+      "Lifetime grants: Workshop.\nGold grants: Workshop, Chat.\nWhen Gold expires, remove all Gold benefits.\nKeep lifetime access.",
+      "Support uses a separate inbox.",
+      "Gold customers keep access\nunless a refund is pending."
+    ];
+    await page.goto(pair.url);
+    await button("Use a document").click();
+    await page.getByRole("textbox",{name:"Policy text",exact:true}).fill(parts.join("\n\n"));
+    await button("Choose paragraphs").click();
+    const rows=page.getByRole("group",{name:"Policy paragraphs"}).getByRole("checkbox");
+    const note=page.locator("[data-omitted]");
+    const agree=page.getByRole("checkbox",{name:/included all relevant/});
+    await see(note).toHaveCount(0);
+    await rows.nth(1).check();
+    await see(note).toContainText("2 unselected paragraphs",{timeout:1300});
+    const fits=async()=>{
+      if(width>=390) await see(button("Use selected text")).toBeInViewport({ratio:1,timeout:1100});
+    };
+    await fits();
+    await agree.check();
+    await button("Review line 1").press("Enter");
+    const current=page.locator(".paragraphs [aria-current]");
+    await see(current.locator("mark")).toHaveText("only if");
+    await see(current.locator("mark")).toBeInViewport();
+    await see(rows.nth(0)).not.toBeChecked();
+    await see(rows.nth(0)).toBeFocused({timeout:1100});
+    await button("Review line 11").click();
+    await see(current.locator("mark")).toHaveText("unless");
+    await see(current.locator("mark")).toBeInViewport();
+    await see(rows.nth(3)).not.toBeChecked();
+    await see(agree).toBeChecked();
+    await fits();
+    await layout(page,"omitted conditions");
+    if(width===320) await scan(page,"omitted conditions");
+    await rows.nth(3).check();
+    await see(note).toContainText("1 unselected paragraph");
+    await see(agree).not.toBeChecked();
+    await see(button("Use selected text")).toBeDisabled();
+    await button("Select all").click();
+    await see(note).toHaveCount(0);
+    await rows.nth(0).uncheck();
+    await rows.nth(2).uncheck();
+    await see(rows.nth(1)).toBeChecked();
+    await see(rows.nth(3)).toBeChecked();
+    await agree.check();
+    await button("Use selected text").click();
+    expect(sent).toEqual([]);
+    await button("Review rule").click();
+    await see(page.getByRole("alert")).toContainText("refund is pending");
+    await see(button("Confirm and replay")).toBeDisabled();
+    expect(sent.map(row=>JSON.parse(row).text)).toEqual([[parts[1],parts[3]].join("\n\n")]);
+    expect(errors).toEqual([]);
+  } finally {await browser.close();await pair.stop()}
+});
+
+test("a condition deep in a paragraph stays visible after repeated jumps on a short phone",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try {
+    const page=await browser.newPage({viewport:{width:320,height:568}});
+    page.setDefaultTimeout(4000);
+    const button=(name:string)=>page.getByRole("button",{name,exact:true});
+    await page.goto(pair.url);
+    await button("Use a document").click();
+    const rule="When Gold expires, remove all Gold benefits.";
+    const extra=Array.from({length:30},(_,i)=>"Note "+i+".").join("\n")+"\nUnless payment is pending.";
+    await page.getByLabel("Policy text",{exact:true}).fill(rule+"\n\nHelp desk.\n\n"+extra);
+    await button("Choose paragraphs").click();
+    await page.locator(".paragraphs input").first().check();
+    const cue=page.locator(".paragraphs mark");
+    for(let n=0;n<2;n++){
+      await button("Review line 35").click();
+      await see(cue).toHaveText("Unless");
+      await see(cue).toBeFocused();
+      await see(cue).toBeInViewport({ratio:1});
+      await see(page.locator(".paragraphs input:checked")).toHaveCount(1);
+      if(!n) await page.locator(".paragraphs").evaluate(el=>{el.scrollTop=0});
+    }
+    await see(page.getByRole("checkbox",{name:/included all relevant/})).not.toBeChecked();
+  }finally{await browser.close();await pair.stop()}
+});

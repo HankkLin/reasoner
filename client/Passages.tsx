@@ -51,22 +51,48 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
   const opener=useRef<HTMLButtonElement>(null);
   const list=useRef<HTMLDivElement>(null);
   const item=useRef<HTMLLabelElement>(null);
+  const direct=useRef(false);
   const needle=query.trim();
-  const matches=useMemo(()=>open ? find(parts,needle) : [],[open,parts,needle]);
+  const conditions=useMemo(()=>find(parts,""),[parts]);
+  const matches=useMemo(()=>open ? needle ? find(parts,needle) : conditions : [],[open,parts,needle,conditions]);
   const active=matches[index];
   const some=selected.length<parts.length;
+  const outside=selected.length ? conditions.filter(row=>!selected.includes(row.index)) : [];
+  const next=outside.find(row=>row.index>(active?.index??-1)) ?? outside[0];
+
+  const line=next && parts[next.index].start+parts[next.index].text.slice(0,next.at).split("\n").length-1;
 
   useLayoutEffect(()=>{
-    if(open) input.current?.focus();
+    if(open && !direct.current) input.current?.focus();
   },[open]);
-  useLayoutEffect(()=>{
-    if(!active || !list.current || !item.current) return;
+  function reveal(){
+    if(!list.current || !item.current) return;
     const box=list.current;
     const label=item.current;
     const target=label.offsetHeight<=box.clientHeight ? label : label.querySelector("mark") ?? label;
     const distance=target.getBoundingClientRect().top-box.getBoundingClientRect().top;
     box.scrollTop+=distance-Math.max(0,(box.clientHeight-target.offsetHeight)/2);
-  },[active]);
+    if(direct.current){
+      direct.current=false;
+      // Don't bring up a phone keyboard on a jump. When a paragraph is
+      // too tall to fit, keep the focus ring on the highlighted wording.
+      const control=target===label ? label.querySelector("input") : target;
+      control?.focus({preventScroll:true});
+      target.scrollIntoView({block:"nearest"});
+    }
+  }
+  useLayoutEffect(reveal,[active]);
+
+  // A cue can belong to a different plan. Move the reader to its source
+  // without changing their selection or approving a condition.
+  function review(){
+    if(!next) return;
+    direct.current=true;
+    if(active===next) reveal();
+    toggle(true);
+    write("");
+    jump(conditions.indexOf(next));
+  }
 
   function close(){
     toggle(false);
@@ -81,7 +107,7 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
     <div className="source-tools">
       <button className="secondary" onClick={edit}><Icon name="back"/>Edit text</button>
       <button onClick={()=>select(some?parts.map((_,i)=>i):[])}>{some?"Select all":"Clear selection"}</button>
-      {parts.length>=5 && <button className="find-toggle" ref={opener} aria-expanded={open}
+      {(parts.length>=5 || !!conditions.length) && <button className="find-toggle" ref={opener} aria-expanded={open}
         onClick={()=>open ? close() : toggle(true)}>Find{open && <Icon name="close" size={13}/>}</button>}
       <small role="status">{selected.length} of {parts.length} · {length.toLocaleString("en-US")} / 1,200 characters</small>
     </div>
@@ -105,10 +131,14 @@ export function Passages({parts,selected,pages,length,select,edit}:ListProps){
             ? [...selected,i] : selected.filter(v=>v!==i))}/>
           <span><strong>{!!pages?.length && "Page "+pages.filter(row=>row<=p.start).length+" · "}
             {p.start===p.end?"Line ":"Lines "}{lineRange(p)}</strong>
-            {label ? <>{p.text.slice(0,active.at)}<mark>{p.text.slice(active.at,active.end)}</mark>{p.text.slice(active.end)}</> : p.text}
+            {label ? <>{p.text.slice(0,active.at)}<mark tabIndex={-1}>{p.text.slice(active.at,active.end)}</mark>{p.text.slice(active.end)}</> : p.text}
           </span>
         </label>;
       })}
     </div>
+    {next && <div data-omitted>
+      <span role="status">{outside.length} unselected {outside.length===1?"paragraph":"paragraphs"} may affect the rule.</span>
+      <button onClick={review}>Review line {line}</button>
+    </div>}
   </>;
 }
