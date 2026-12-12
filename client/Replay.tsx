@@ -4,13 +4,15 @@ import type { Excerpt } from "./document.ts";
 import { matchesRepair } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { Comparison } from "./Comparison.tsx";
+import { sameHistory } from "./comparison.ts";
 import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
 
 type Review = { scenario: Membership; result: MembershipResult };
 export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
   const [review, setReview] = useState<Review>(initial);
   const [index, select] = useState(0);
-  const [modal, setModal] = useState<"proof" | "evidence" | null>(null);
+  const [modal, setModal] = useState<"proof" | "evidence" | "compare" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const moveFocus = useRef(false);
@@ -54,7 +56,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
     setError("");
     try {
       const updated = await post<Review>("repair", { scenario, change: fixed ? "revoke-all" : "preserve" });
-      if (!matchesRepair(scenario,updated)) {
+      if (!matchesRepair(scenario,updated) || !sameHistory(result,updated.result)) {
         throw Error("History changed");
       }
       setReview(updated);
@@ -75,7 +77,7 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
         <p data-summary>{summary}</p>
         {answer && <div data-focus-answer={focusOutcome}>Benefit check · {answer}</div>}
       </div>
-      <button className="hint" aria-haspopup="dialog" ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
+      <button className="hint" aria-haspopup="dialog" disabled={busy} ref={evidence} onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
     </section>
     {error && <p role="alert">{error}</p>}
     <div className="playback">
@@ -89,7 +91,8 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
         select(index + 1);
       }}>Next step<Icon name="next"/></button>
         : <div className="actions">
-          {proof && <button className="secondary" aria-haspopup="dialog" onClick={() => setModal("proof")}>View proof</button>}
+          {changed && <button className="secondary compare-toggle" aria-haspopup="dialog" disabled={busy} onClick={()=>setModal("compare")}>Compare rules</button>}
+          {proof && <button className="secondary" aria-haspopup="dialog" disabled={busy} onClick={() => setModal("proof")}>View proof</button>}
           {(changed || verdict === "Conflict") && <button ref={primary} className="primary" aria-disabled={busy} onClick={changePolicy}>
             {busy ? "Checking…" : changed ? "Undo repair" : "Repair rule"}<Icon name={changed ? "reset" : "arrow"}/>
           </button>}
@@ -98,7 +101,8 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string}) {
     <p className="caption scope">{!final ? "Synthetic purchases · Select an event, then use the arrow keys to step through the history." :
       verdict === "Conflict" ? "Repair changes one action. Remove only the grants from " + event.id + ", then check the same purchases again." :
       proof ? "Lean checked the removal operation for one user. Billing and account data are outside the proof." : result.evidence}</p>
-    {modal && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
+    {modal === "compare" && <Comparison original={initial.result} repaired={result} close={()=>setModal(null)}/>}
+    {modal && modal !== "compare" && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
       {modal === "proof" && proof ? <>
         <p>{result.evidence}</p>
         <div className="proof-receipt">
