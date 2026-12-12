@@ -1,30 +1,57 @@
-# Asterisk*
+# Asterisk
 
-Find the hidden condition that changes a decision.
+**Find the hidden condition that changes a decision.** Asterisk checks a proposed rule against a promise, finds an example where it breaks and lets you try a repair on the same facts.
 
-Asterisk is an interactive tool for checking rules, in development. Describe a guarantee, confirm the interpretation, then replay a case where it breaks. Change a rule to see whether the problem goes away.
+A student buys lifetime course access, then adds Pro. Both purchases grant the course. Turning off renewal keeps access until the paid period ends. At expiry, removing every benefit in Pro also removes a course the student still owns. Step through the purchases and change one action to see which benefits stay.
 
-## First demonstration
+The creator policy is hypothetical. It makes no claim about a defect in Whop. The [three-minute pitch](docs/DEMO.md) includes the exact text to enter, a proposed subscription and an offline fallback.
 
-A student buys lifetime course access, adds a Pro subscription and later cancels Pro. When Pro expires, a proposed automation removes every Pro benefit, including the separately purchased course. Asterisk will show the exact step that violates the creator's guarantee and compare it with a policy that preserves access supported by another purchase.
+## Try it
 
-This is a hypothetical creator policy. The example makes no claim about a defect in Whop.
+- Start with the membership example. Enter a short expiry rule such as “When Pro expires, remove all Pro benefits. Keep lifetime access.” Review the action and the benefits of each purchase. Confirm, step to expiry, choose **Repair rule** and open **View proof**.
+- Choose **Examples → Graduation plan**. Mark **Foundations** complete and watch the earliest finish move from spring 2028 to spring 2027. The exact search supports eight courses over six terms, then independently validates the schedule.
+- Test a new date, payment cap, placement count, discount or refund period in the other five local illustrations. Each supports undo and reset.
 
-## Project status
+Each example supplies a focused question. The offline parser understands a limited vocabulary. It asks for clarification when a condition is unsupported. No model key or account is required.
 
-See [milestones](docs/PLAN.md), [acceptance tests](docs/VALIDATION.md) and [current progress](PROGRESS.md).
+| Result | Meaning |
+| --- | --- |
+| Conflict | A specific case breaks the stated condition. |
+| Possible | The example works under these assumptions. |
+| Verified | The matching Lean operation ran successfully. Its scope is described below. |
+| Unknown | A required input is missing or the checker reached its limit. |
 
-## Environment check
+## Local setup
 
-Use Node.js 24, the pinned Lean toolchain via Elan and installed Chrome. In a new checkout use `npm ci` for project-local dependencies. On the original Windows workstation start each shell with `. ./private/preflight-1211/activate.ps1` and use its matching locked install. Do not reinstall over a linked dependency tree.
+Use Git, tar, Node.js 24 or newer with npm, Chrome, and Lean **4.36.0** with Lake. The repository pins the Lean toolchain in `lean-toolchain`. With Elan installed, run `lean --version` from the repository first. Keep the matching Lean binaries available on PATH while serving the preview. Chrome is the default Playwright channel.
 
-Run `npm run verify -- --through m01` for cumulative checks. Replace m01 with the desired implemented milestone up to m14. Missing suites, skips and failures block promotion. Test releases and logs stay under ignored `.preview` paths and run on ephemeral loopback ports. The suite never switches the running preview.
+In a new checkout run `npm ci` once to populate the local installation and npm cache. On the original Windows workstation start each shell with `. ./private/preflight-1211/activate.ps1` and use its existing locked install. Do not reinstall over the linked dependency tree.
 
-## Local previews
+Run `npm run dev` for development at [127.0.0.1:5173](http://127.0.0.1:5173) with the API on port 5174. Restart on server changes.
 
-- `npm run dev` starts the editable client at http://127.0.0.1:5173 and its API on 5174. Restart on server changes.
-- From a clean commit run `npm run build` once, then `npm run activate -- <full-commit-hash>` and `npm run preview`. The stable URL is http://127.0.0.1:4173 with its API on 4174. Check `/api/health` on either port.
-- Building a new ID leaves the default alone. Activate a tested ID to switch new visits or use `npm run activate -- rollback`. Existing versioned URLs keep their original frontend and API. Keep those builds on disk while in use.
+### Stable preview
+
+From a clean checkout, build once per commit. In PowerShell run the following commands.
+
+```powershell
+npm run build
+npm run activate -- $(git rev-parse HEAD)
+npm run preview
+```
+
+Open [127.0.0.1:4173](http://127.0.0.1:4173). Its API runs on port 4174. Check `/api/health` on either port. A build creates an immutable version under `.preview/builds`. If the version is already built, skip the build step. If the server is already running, activation alone updates the default. Feedback is saved only under ignored `private/local`.
+
+Use `npm run activate -- rollback` to restore the previous default. Existing versioned tabs keep the same frontend and API. In an older tab choose **Preview version → Use latest preview** to change builds. Switching discards edits in that tab. Keep previous builds on disk.
+
+### Verification
+
+Run `npm test` during editing or `npm run verify -- --through m13` for cumulative development checks. Targets start at m01. Each uses fresh loopback ports, independent browser profiles and private logs. Missing suites, skips, failed assertions and invalid milestone names block promotion.
+
+For a complete release run `npm run verify -- --through m14` or its alias `npm run release:check` in a clean commit. This repeats the full gate in a Git archive with a separate offline `npm ci` from the populated cache. It compares browser assets, API files, the native Lean executable and its manifest. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
+
+After publication, `npm run release:status` checks the remote m14 tag and main branch, local main, both stable ports, matching proof and the scripted demonstration with external browser requests blocked. This command requires Git remote access. It makes no publication or account changes.
+
+See [milestones](docs/PLAN.md), [acceptance criteria](docs/VALIDATION.md), [review findings](docs/REVIEW.md) and [tested revisions](PROGRESS.md).
 
 ## Following development
 
