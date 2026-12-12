@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+:root {
+  --paper: #f7f6f0;
+  --ink: #20241f;
+  --muted: #62665d;
+  --line: #d6d7cb;
+  --panel: #fffefa;
+  --accent: #c83812;
+  --green: #1a604d;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: "Cascadia Mono", Consolas, monospace;
+}
+body { background: var(--paper); color: var(--ink); margin: 0; font: 16px/1.5 "Segoe UI", Arial, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, a { touch-action: manipulation; }
+button, .primary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; background: transparent; font-size: 14px; font-weight: 600; border: 1px solid transparent; padding: 9px 13px; border-radius: 8px; cursor: pointer; }
+button:hover:not(:disabled) { background: #242c2210; }
+button:disabled { opacity: .5; cursor: default; }
+button.icon { width: 40px; height: 40px; padding: 0; }
+button.primary, a.primary { color: white; text-decoration: none; background: var(--ink); padding: 12px 20px; }
+button.primary:hover:not(:disabled), a.primary:hover { background: #3c473b; }
+:focus-visible { outline: 3px solid #006b9b; outline-offset: 4px; }
+code { font: .93em var(--mono); }
+svg { flex-shrink: 0; }
+.mark { color: var(--accent); }
+.version { font-weight: 500; color: var(--muted); font-size: 13px; padding-inline: 8px; gap: 7px; }
+.dot { width: 7px; height: 7px; display: inline-block; border-radius: 100%; background: var(--accent); }
+.online { background: #28865b; }
+dialog { background: var(--panel); color: var(--ink); width: min(92vw, 480px); padding: 0; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 16px 80px #20241f20; }
+dialog::backdrop { background: #191e1aaa; }
+.modal-body { padding: clamp(20px, 4vw, 32px); }
+.modal-body header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.modal-body h2 { margin: 0; font: 30px/1.1 var(--serif); letter-spacing: -.035em; }
+.modal-body p { color: #4b5046; }
+.modal-body > :last-child { margin-bottom: 0; }

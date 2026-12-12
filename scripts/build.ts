@@ -4,6 +4,7 @@ import { cp, mkdir, rename, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { base, release, revision } from "./release.ts";
 
 export function viteOptions(version: string) {
@@ -33,7 +34,16 @@ export async function buildRelease(root: string, id: string) {
   await build({ ...viteOptions(id), base: "./", build: { outDir: web, emptyOutDir: false, sourcemap: false } });
   await checkBundle(web);
   await cp(resolve("server"), join(stage, "server"), { recursive: true });
-  await rename(stage, dir);
+  // A Windows file indexer can briefly hold the freshly written directory.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await rename(stage, dir);
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EPERM" || attempt === 5) throw error;
+      await delay(40 * 2 ** attempt);
+    }
+  }
   console.log("PASS production build and bundle review", id);
   return dir;
 }
