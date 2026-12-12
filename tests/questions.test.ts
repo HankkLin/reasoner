@@ -364,13 +364,20 @@ test("three to five lines fit a 720p projector and a new list never inherits an 
     const focus=page.getByLabel("Benefit to check");
     await page.goto(pair.url);
     for(const text of ["Lifetime grants: Workshop. Gold grants: Workshop, Chat.\n"+rule+"\n"+question,
-      (policy+" "+question).split(". ").join(".\n")]){
+      (policy+" "+question).split(". ").join(".\n"),
+      (policy.replace("Chat","Office hours")+" "+question).split(". ").join(".\n")]){
       await review(text);
       await see(focus).toHaveValue("Workshop");
-      for(const [width,height] of [[1280,720],[1366,768],[1440,810],[1440,861],[1440,900],[1536,864],[1024,768]]){
+      for(const [width,height] of [
+        [1280,720],[1366,768],[1440,810],[1440,861],[1440,900],[1536,864],[1024,768],
+        [1000,720],[1024,720],[1152,720],[1024,942],[1280,944],[1920,1080]
+      ]){
         await page.setViewportSize({width,height});
         const box=await button("Confirm and replay").boundingBox();
         expect.soft(box!.y+box!.height,width+" × "+height).toBeLessThanOrEqual(height-4);
+        const sizes=await page.locator(".confirm-grid select").evaluateAll(list=>list.map(s=>s.getBoundingClientRect().height));
+        expect(sizes).toHaveLength(2);
+        expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
       }
       await button("Edit rule").click();
     }

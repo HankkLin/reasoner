@@ -136,7 +136,7 @@ dialog:has(.reading) { width:min(94vw,620px); }
 }
 
 /* Keep a five-line rule and question in view on common projector screens. */
-@media (min-width:1000px) and (max-height:940px) {
+@media (min-width:1000px) and (max-height:980px) {
   main:has(.confirm) { padding-block:clamp(14px,16vh - 101px,42px); }
   .stage-heading:has(~ .confirm) > div { display:flex; gap:24px; align-items:center; }
   .stage-heading:has(~ .confirm) h1 { margin:0; font-size:clamp(40px,5.4vh,50px); }
@@ -146,7 +146,13 @@ dialog:has(.reading) { width:min(94vw,620px); }
   .confirm-grid { gap:4%; }
   .confirm-grid h2 { margin-bottom:10px; }
   .confirm-grid label { margin-bottom:8px; }
+  .confirm-grid select { height:3em; padding-block:0; }
+  .confirm-grid p { margin-bottom:6px; }
+  .confirm-grid > div > p:not(.notice, .caption) { font-size:15px; line-height:1.4; }
   .confirm .details { padding-top:10px; margin-top:6px; }
+}
+@media (min-width:1000px) and (max-height:760px) {
+  .confirm .quote { padding-block:8px; margin-block:4px 10px; }
 }
 
 [data-name-warning] { background:var(--paper); padding:12px 14px; border-left:3px solid var(--accent); margin-block:12px; font-size:14px; }
