@@ -69,4 +69,10 @@ Tested `7f54865` with `npm run verify -- --through m09`. All 97 checks across 10
 
 Agent inspected the planner and course dialog at 1280×720. Results cover the supplied courses and six terms only. They do not establish university eligibility. No participant feedback. Next, exercise all gallery examples with changed facts and undo.
 
+## Restart checkpoint after M9
+
+Paused for a workstation restart. The last tested, published preview is `m09` at `a554ce6`. The site, API and Lean proof matched that revision. M10 is incomplete. Ten initial regression cases for the five new scenarios failed as expected because the analysis endpoint does not yet support them. No failing suite was added to the release.
+
+On the original workstation run `./private/preflight-1211/resume-preview.ps1` to restore the pinned preview. After activating the isolated environment, copy the saved `private/preflight-1211/m10.test.ts.pending` to `tests/m10.test.ts` if absent. Run `npm test -- tests/m10.test.ts`, implement the five calculations, then test edits, evidence and reversal in Chrome across all seven examples. Continue through M14 and the additional pitch and usability checks.
+
 Use the latest published milestone tag to recover the stable revision. Inspect develop for subsequent feature checkpoints before resuming.
