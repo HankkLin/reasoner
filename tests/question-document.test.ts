@@ -299,3 +299,39 @@ test("the default replay says where the sample benefits came from before confirm
     await see(page.locator("[data-verdict]")).toHaveText("Conflict");
   }finally{await browser.close();await pair.stop()}
 });
+
+test("the PDF action stays visible with a question on phones and presentation screens",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:720}});
+    const {button,click,editor,keep}=tools(page);
+    const question="Will I keep access to Office hours when Gold expires?";
+    await page.goto(pair.url);
+    await editor.fill(question);
+    await click("Use a document");
+    await see(keep).toBeChecked();
+    await page.getByLabel("Policy file").setInputFiles({
+      name:"sample.pdf",mimeType:"application/pdf",buffer:policyPdf([policy])
+    });
+    await see(page.locator(".pdf-note")).toContainText("1 page");
+    const next=button("Choose paragraphs");
+    await see(next).toBeEnabled();
+    for(const [width,height] of [[1280,720],[1366,768],[1440,900],[390,844],[1024,768]]){
+      await page.setViewportSize({width,height});
+      const bottom=await next.evaluate(b=>{
+        const dialog=b.closest("dialog")!.getBoundingClientRect();
+        return Math.ceil(b.getBoundingClientRect().bottom-Math.min(innerHeight,dialog.bottom));
+      });
+      expect.soft(bottom,width+"×"+height+" pixels clipped").toBeLessThanOrEqual(0);
+    }
+    await tools(page).field("Policy text").focus({timeout:2500});
+    await page.keyboard.press("Tab");
+    await see(next).toBeFocused();
+    await page.keyboard.press("Enter");
+    await see(button("Use selected text")).toBeVisible();
+    await see(keep).toBeChecked();
+    await page.keyboard.press("Escape");
+    await see(editor).toHaveValue(question);
+    await see(button("Use a document")).toBeFocused();
+  }finally{await browser.close();await pair.stop()}
+});

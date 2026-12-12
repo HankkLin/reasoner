@@ -117,8 +117,8 @@ export function PolicyText({draft="",close,use}:{
   return <Dialog title="Choose policy text" close={close}>
     <div className="document-picker">
       {!parts.length ? <>
-        <h3 ref={step} tabIndex={-1}>Which benefits stay when a plan expires?</h3>
-        <p>Paste your policy or open a file. You’ll select the paragraphs that describe one plan and its expiry rule.</p>
+        <h3 ref={step} tabIndex={-1}>{include ? "Paste a policy or open a file" : "Which benefits stay when a plan expires?"}</h3>
+        {!include && <p>Paste your policy or open a file. You’ll select the paragraphs that describe one plan and its expiry rule.</p>}
         {include}
         <div className="source-tools">
           <button className="secondary" onClick={()=>file.current?.click()}>Open a file</button>
@@ -130,7 +130,7 @@ export function PolicyText({draft="",close,use}:{
           <button className="guide" onClick={()=>edit(sample,true)}>Try sample</button>
           <small>UTF-8 .txt or .md · 64 KB<br/>Text PDF · 4 MB · 20 pages</small>
         </div>
-        <label>Policy text<textarea rows={6} value={text} autoComplete="off" spellCheck={false}
+        <label>Policy text<textarea rows={include ? 5 : 6} value={text} autoComplete="off" spellCheck={false}
           placeholder="Separate paragraphs with a blank line." onChange={e=>edit(e.currentTarget.value)}/></label>
         {pages && <p className="pdf-note" role="status">{pages.length ?
           "PDF · "+pages.length+(pages.length===1 ? " page" : " pages") : "Edited PDF text"} · Check the wording against the original. Images, forms and notes may be missing.</p>}

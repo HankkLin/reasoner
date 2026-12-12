@@ -15,7 +15,8 @@ dialog:has(.document-picker) { width:min(94vw,710px); max-height:94svh; }
 .source-tools button { padding:7px 12px; }
 .source-tools button.guide { color:var(--green); text-decoration:underline; text-underline-offset:3px; }
 .source-tools small { margin-left:auto; }
-.modal-body:has(.paragraphs) { padding-block:18px; }
+.modal-body:has(.paragraphs, .keep-question) { padding-block:18px; }
+.document-picker:has(.keep-question) { margin-top:12px; gap:10px; }
 .document-picker:has(.paragraphs) { margin-top:12px; gap:12px; }
 .paragraphs { max-height:clamp(144px,94svh - 434px,44svh); overflow:auto; border:1px solid var(--line); border-radius:9px; background:var(--paper); }
 .paragraphs label, .ack, .keep-question { display:flex; align-items:start; gap:12px; cursor:pointer; }

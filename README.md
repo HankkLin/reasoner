@@ -62,7 +62,7 @@ If an unselected paragraph contains a possible condition, **Review line** jumps 
 
 **Find** works even in a single paragraph. An empty search highlights possible conditions such as “unless” or “except”. Several clues can refer to the same exception. Type a phrase to search for it literally. Enter and Shift+Enter step between occurrences, including repeated words on the same line. Press Escape in the search field to close it. Your selection stays the same.
 
-Select at most 1,200 characters, including every relevant condition and exception. Only selected text goes to the local checker. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
+Keep the question and selection within 1,200 characters, including every relevant condition and exception. The local checker receives the selected text and any question you keep. Closing the dialog clears the source. Review omitted material yourself. Asterisk can catch some adjacent exceptions but cannot tell whether a selection is complete. It asks for clarification on unsupported clauses such as pending refunds. Keep customer data out.
 
 These additions are on develop. The m14 release and its pitch work with the original short rule.
 
