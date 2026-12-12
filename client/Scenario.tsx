@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Artwork } from "./Artwork.tsx";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import { examples, ids, type Scenario } from "./examples.ts";
+import { MembershipReview } from "./Membership.tsx";
 
 export function Gallery({ choose }: { choose: (id: Scenario) => void }) {
   return <>
@@ -23,6 +24,11 @@ export function ScenarioView({ id, draft, edit, reset }: {
 }) {
   const current = examples[id];
   const [show, setShow] = useState(false);
+  const [review, setReview] = useState(false);
+  if (review && id === "membership") return <MembershipReview draft={draft} back={() => {
+    setReview(false);
+    requestAnimationFrame(() => document.getElementById("proposed")?.focus());
+  }} />;
   return <>
     <div className="topic">
       <span className="eyebrow"><span className="number">0{ids.indexOf(id) + 1}</span>{current.name}</span>
@@ -43,7 +49,9 @@ export function ScenarioView({ id, draft, edit, reset }: {
       </div>
       <textarea id="proposed" rows={3} maxLength={1200} value={draft} onChange={e => edit(e.target.value)} />
       <div className="details"><span>{draft === current.rule ? "Sample text" : "Edited in this tab"}</span>
-        <span>Draft only · No analysis yet</span></div>
+        {id === "membership" && draft === current.rule ?
+          <button className="primary" onClick={() => setReview(true)}>Review rule<Icon name="arrow"/></button>
+          : <span>Draft only · No analysis yet</span>}</div>
     </section>
     {show && <Dialog title="Why this matters" close={() => setShow(false)}>
       <p>{current.note}</p><div className="quote"><Mark size={18}/><span>{current.rule}</span></div>

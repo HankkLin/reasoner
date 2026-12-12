@@ -1,0 +1,86 @@
+import { useState } from "react";
+import type { Membership, MembershipResult } from "../server/membership.ts";
+import { post } from "./api.ts";
+import { Dialog, Icon, Mark } from "./Controls.tsx";
+import { eventTitle, GrantDiagram } from "./GrantDiagram.tsx";
+
+type Review = { scenario: Membership; result: MembershipResult };
+export function Replay(initial: Review) {
+  const [review, setReview] = useState(initial);
+  const [index, select] = useState(0);
+  const [modal, setModal] = useState<"proof" | "evidence" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const { scenario, result } = review;
+  const { frames, verdict, proof } = result;
+  const frame = frames[index];
+  const event = frame.event;
+  const product = scenario.facts.products.find(p => p.id === event.id)!;
+  const final = index === frames.length - 1;
+  const changed = scenario.rules.expiry !== initial.scenario.rules.expiry;
+  const fixed = scenario.rules.expiry !== "associated";
+  const summary = event.type === "purchase" ? product.id + " unlocks " + product.benefits.join(" and ") + "."
+    : event.type === "cancel" ? "Renewal stops. All benefits stay active through the paid period."
+    : result.explanation;
+  const title = !final ? eventTitle(event) : frame.lost.length ? frame.lost.join(", ") + " access disappears"
+    : frame.grants.length ? "Independent access stays active" : "The subscription ends";
+  async function changePolicy() {
+    setBusy(true);
+    setError("");
+    try {
+      const updated = await post<Review>("repair", { scenario, change: fixed ? "revoke-all" : "preserve" });
+      if (!updated.result?.frames.length || JSON.stringify(updated.result.events) !== JSON.stringify(result.events)) {
+        throw Error("History changed");
+      }
+      setReview(updated);
+    } catch {
+      setError("Couldn’t compare this rule. The previous replay is still here.");
+    } finally { setBusy(false); }
+  }
+
+  return <section className="workspace replay">
+    <div className="strip">
+      <span className="eyebrow">Step {index + 1} of {frames.length}</span>
+      <span className="caption">{fixed ? "Remove only the expired purchase" : "Remove every associated benefit"}</span>
+    </div>
+    <GrantDiagram frames={frames} products={scenario.facts.products} index={index} select={select} />
+    <section className={"outcome " + (final ? verdict : "")} aria-live="polite">
+      <div>
+        <div className="outcome-title">{final && <span data-verdict>{verdict}</span>}<h2>{title}</h2></div>
+        <p data-summary>{summary}</p>
+      </div>
+      <button className="hint" onClick={() => setModal("evidence")}><Mark size={18}/>See evidence</button>
+    </section>
+    {error && <p role="alert">{error}</p>}
+    <div className="playback">
+      <button aria-label="Previous step" title="Previous step" onClick={() => select(index - 1)} disabled={!index}>
+        <Icon name="back"/><span className="prior">Previous step</span></button>
+      {!final ? <button className="primary" onClick={() => select(index + 1)}>Next step<Icon name="next"/></button>
+        : <div className="actions">
+          {proof && <button className="secondary" onClick={() => setModal("proof")}>View proof</button>}
+          {(changed || verdict === "Conflict") && <button className="primary" disabled={busy} onClick={changePolicy}>
+            {busy ? "Checking…" : changed ? "Undo repair" : "Repair rule"}<Icon name={changed ? "reset" : "arrow"}/>
+          </button>}
+        </div>}
+    </div>
+    <p className="caption scope">{!final ? "Synthetic history · Choose any event to jump to it." :
+      proof ? "Lean checked the removal operation for one user. Billing and account data are outside the proof." : result.evidence}</p>
+    {modal && <Dialog title={modal === "proof" ? "What Lean proved" : "Why access changed"} close={() => setModal(null)}>
+      {modal === "proof" && proof ? <>
+        <p>{result.evidence}</p>
+        <p><strong>Checked properties</strong></p>
+        <ul>{proof.properties.map(prop => <li key={prop}><code>{prop}</code></li>)}</ul>
+        <p>Policy <code>{proof.policy}</code> · Source <code>{proof.source.slice(0, 12)}</code></p>
+      </> : <>
+        <p><strong>{eventTitle(event)}</strong></p><p>{summary}</p>
+        <div className="quote"><Mark size={18}/>{event.type === "purchase" ? "Each purchase creates a separate grant for every benefit it includes."
+          : event.type === "cancel" ? "Disabling renewal does not end paid access."
+          : fixed ? "Remove only grants belonging to the expired membership."
+          : "The proposed rule removes every benefit associated with the expired membership, regardless of who else grants it."}</div>
+        <p><strong>Still active</strong> · {frame.active.join(", ") || "None"}</p>
+        <p><strong>Grants removed</strong> · {frame.removed.map(g => g.membership + " → " + g.benefit).join(", ") || "None"}</p>
+        <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>
+      </>}
+    </Dialog>}
+  </section>;
+}
