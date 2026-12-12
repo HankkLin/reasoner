@@ -19,6 +19,7 @@ type Clause = {
 export type Interpretation = {
   question?: Question;
   needsRule?: Question;
+  needsList?: string;
   mappings?: { lifetime: string[]; recurring: string[] };
   text: string; supported: boolean; clauses: Clause[]; issues: string[];
   values: Record<string, string | number | boolean> & { target?: string; expiry?: Expiry };
@@ -285,14 +286,20 @@ export function parseRule(data: unknown): Interpretation {
   if (target && question && question.target.toLowerCase()!==target.toLowerCase())
     issues.push("Your question names " + question.target + " but the rule ends " + target + ". Use the same plan in both.");
   let mappings: Interpretation["mappings"];
+  let needsList: string | undefined;
   if (target && grants.size && !invalidList) {
     const lifetime=grants.get("lifetime");
     const recurring=grants.get(target.toLowerCase());
-    const plan=/^[a-z][\w+-]{0,39}$/i.test(target)?target:"“"+target+"”";
-    if (!lifetime || !recurring) issues.push("Provide both lists, such as “Lifetime grants: Course. " + plan + " grants: Course, Chat.” You can also remove both lines and enter the benefits in review.");
     if ([...grants.keys()].some(key=>key!=="lifetime" && key!==target.toLowerCase()))
       issues.push("Use only Lifetime and " + target + " in these lists. Review other plans separately.");
+    // A single valid list may be completed. Keep the draft unsupported
+    // until the new clause has been included and the whole rule read again.
+    if (!issues.length && grants.size===1 && (!lifetime || !recurring)) {
+      needsList=lifetime ? target : "Lifetime";
+      issues.push("Add what "+needsList+" grants. Keep any conditions in the proposal.");
+    }
     if (lifetime && recurring) {
+      const plan=/^[a-z][\w+-]{0,39}$/i.test(target)?target:"“"+target+"”";
       if (!consistentLabels([...lifetime,...recurring])) issues.push("Use matching capitalization for shared benefits.");
       const source=clauses.find(c=>c.kind==="question")?.original;
       if(question && source && competingLabels(source,question.benefit,[...lifetime,...recurring]))
@@ -301,6 +308,7 @@ export function parseRule(data: unknown): Interpretation {
     }
   }
   return { text, clauses, issues, supported: !issues.length, ...(mappings && {mappings}),
+    ...(needsList && {needsList}),
     ...(!issues.length && question && target ? {question:{...question,target}} : {}),
     values: target && expiry ? { target, expiry } : {} };
 }

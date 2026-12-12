@@ -9,7 +9,7 @@ import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { spellingPairs } from "./spelling.ts";
 import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
-import { RuleGuide } from "./RuleGuide.tsx";
+import { MissingList, RuleGuide } from "./RuleGuide.tsx";
 import { PolicyText } from "./PolicyText.tsx";
 import { Proposal, Reading } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
@@ -182,7 +182,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     <div className="stage-heading">
       <div>
         <span className="eyebrow"><span className="number">01</span>Membership access</span>
-        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : start ? "Add a rule" : "Confirm the rule"}</h1>
+        <h1 tabIndex={-1} ref={heading}>{review ? "Access replay" : start ? "Add a rule" : parsed?.needsList ? "Add benefits" : "Confirm the rule"}</h1>
       </div>
       <button className="secondary" onClick={editRule}><Icon name="back" size={16}/>{start?"Edit text":"Edit rule"}</button>
     </div>
@@ -192,7 +192,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         {parsed?.supported && <button className="hint" aria-haspopup="dialog" disabled={busy}
           onClick={()=>showReading(true)}><Mark size={16}/>How this was read</button>}
       </Proposal>
-      {reading && parsed?.supported && <Reading parsed={parsed} unlisted={unlisted} changes={changes} close={()=>showReading(false)}/>}
+      {reading && parsed?.supported && <Reading parsed={parsed} addedList={excerpt?.addedList} unlisted={unlisted} changes={changes} close={()=>showReading(false)}/>}
       {!parsed && !error && <p role="status">Reading the rule on this device…</p>}
       {start && <div className="issues question-start">
         <h2>What happens when {start.target} expires?</h2>
@@ -202,7 +202,9 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
           <button className="secondary" aria-haspopup="dialog" onClick={()=>addDetails("document")}>Use a document</button>
         </div>
       </div>}
-      {parsed && !start && !parsed.supported && <div role="alert" className="issues">
+      {parsed?.needsList && <MissingList draft={draft} purchase={parsed.needsList} message={parsed.issues[0]}
+        revise={editRule} apply={(text,line)=>complete(text,excerpt && {...excerpt,addedList:line})}/>}
+      {parsed && !start && !parsed.needsList && !parsed.supported && <div role="alert" className="issues">
         <h2>This rule needs review</h2>
         {parsed.issues.map((s, i) => <p key={i}>{s}</p>)}
         {excerpt && parsed.needsRule && <p>Choose the text that states the rule, including any exceptions.</p>}

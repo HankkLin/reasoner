@@ -12,12 +12,15 @@ export function Proposal({draft,questionOnly,excerpt,children}:{
   draft:string; questionOnly:boolean; excerpt?:Excerpt; children:ReactNode;
 }){
   // The picker prefixes the selected paragraphs with exactly one question.
-  // Show the two sources separately without changing any words sent to review.
-  const split=excerpt?.withQuestion ? draft.indexOf("\n") : -1;
-  if(excerpt && split>0) return <div className="paired-sources">
+  // The last line may be supplied later. Never attribute it to the file.
+  const added=excerpt?.addedList;
+  const source=added ? draft.slice(0,-added.length-1) : draft;
+  const manual=added && <p data-added-list><strong>Added by you</strong> · {added}</p>;
+  const split=excerpt?.withQuestion ? source.indexOf("\n") : -1;
+  if(excerpt && split>0) return <><div className="paired-sources">
     <div>
       <div className="proposal-head"><span className="eyebrow">Your question</span></div>
-      <div className="quote"><Mark size={18}/><span data-asked>{draft.slice(0,split)}</span></div>
+      <div className="quote"><Mark size={18}/><span data-asked>{source.slice(0,split)}</span></div>
     </div>
     <div>
       <div className="proposal-head">
@@ -26,21 +29,22 @@ export function Proposal({draft,questionOnly,excerpt,children}:{
         {children}
       </div>
       <div className="quote" data-selected>
-        {draft.slice(split+1).split("\n\n").map((text,i)=><p key={i}>{text}</p>)}
+        {source.slice(split+1).split("\n\n").map((text,i)=><p key={i}>{text}</p>)}
       </div>
     </div>
-  </div>;
+  </div>{manual}</>;
   return <>
     <div className="proposal-head">
-      <span className="eyebrow">{questionOnly?"Your question":"Your proposal"}</span>
+      <span className="eyebrow">{questionOnly?"Your question":added?"Selected text":"Your proposal"}</span>
       {children}
     </div>
-    <div className="quote"><Mark size={18}/><span>{draft}</span></div>
+    <div className="quote"><Mark size={18}/><span data-selected={added?true:undefined}>{source}</span></div>
+    {manual}
   </>;
 }
 
-export function Reading({parsed,unlisted,changes,close}:{
-  parsed:Interpretation; unlisted:boolean; changes:string[]; close:()=>void;
+export function Reading({parsed,addedList,unlisted,changes,close}:{
+  parsed:Interpretation; addedList?:string; unlisted:boolean; changes:string[]; close:()=>void;
 }){
   const has=(kind:string)=>parsed.clauses.some(c=>c.kind===kind);
   return <Dialog title="How this was read" close={close}>
@@ -48,7 +52,7 @@ export function Reading({parsed,unlisted,changes,close}:{
       <p>Compare your words with the rule Asterisk will test. You can change the action and benefits before confirming.</p>
       <ol>
         {parsed.clauses.map((c,i)=><li data-clause={c.kind} key={i}>
-          <span className="eyebrow">{role[c.kind]}</span>
+          <span className="eyebrow">{role[c.kind]}{addedList===c.original+"." && " · Added by you"}</span>
           <blockquote>“{c.original}”</blockquote>
           <p>{c.meaning}</p>
         </li>)}

@@ -9,6 +9,8 @@ export type RuleFields = {
 };
 type Proposal = {choices:string[]; text?:string; issue?:string; invalid?:(keyof RuleFields)[]};
 
+const planLabel=(name:string)=>/^[A-Z][\w+-]{0,39}$/.test(name) ? name : '"'+name+'"';
+
 // Never shorten input or silently turn part of a name into a new clause.
 // Only offer a draft that the checker can read back as exactly these fields.
 export function composeRule(fields:RuleFields,originalQuestion?:string):Proposal {
@@ -20,7 +22,7 @@ export function composeRule(fields:RuleFields,originalQuestion?:string):Proposal
   if(!expiry) return stop("Choose what the policy does at expiry.","expiry");
   if(fields.plan.length>128) return stop("Use a plan name up to 64 characters.","plan");
   const name=normalizeLabel(fields.plan.trim());
-  const plan=/^[A-Z][\w+-]{0,39}$/.test(name) ? name : '"'+name+'"';
+  const plan=planLabel(name);
   const removal=expiry==="associated" ? "all "+plan+" benefits." : "only "+plan+" grants.";
   const rule="When "+plan+" expires, remove "+removal;
   const check=(text:string)=>parseRule({domain:"membership",text});
@@ -65,4 +67,24 @@ export function composeRule(fields:RuleFields,originalQuestion?:string):Proposal
     parsed.values.expiry!==expiry || JSON.stringify(parsed.mappings)!==JSON.stringify({lifetime,recurring}))
     return stop("The draft doesn’t match all your entries. Check the wording or type a rule directly.");
   return {choices,text};
+}
+
+type Addition = {text:string; line:string; issue?:never} | {issue:string; text?:never; line?:never};
+
+export function addBenefits(draft:string,purchase:string,value:string):Addition {
+  const check=(text:string)=>parseRule({domain:"membership",text});
+  const before=check(draft);
+  if(before.needsList!==purchase) return {issue:"Review the original rule and purchase lists."};
+  const names=writtenBenefits(value);
+  if(!names) return {issue:"Use 1 to 8 distinct names separated by commas. Put conditions in the proposal."};
+  const line=planLabel(purchase)+" grants: "+names.join(", ")+".";
+  const text=draft+"\n"+line;
+  if(text.length>1200) return {issue:"The draft would exceed 1,200 characters. Shorten it without dropping conditions."};
+  const after=check(text);
+  const list=purchase==="Lifetime" ? after.mappings?.lifetime : after.mappings?.recurring;
+  if(!after.supported || after.clauses.length!==before.clauses.length+1 ||
+    after.values.target!==before.values.target || after.values.expiry!==before.values.expiry ||
+    JSON.stringify(list)!==JSON.stringify(names))
+    return {issue:after.issues[0]??"Check the new list and the original wording."};
+  return {text,line};
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { RuleFields, composeRule } from "./template.ts";
+import type { RuleFields } from "./template.ts";
 import { Dialog, Icon, Mark } from "./Controls.tsx";
 import "./guide.css";
 
@@ -13,21 +13,51 @@ type GuideProps={
   question?:{text:string;target:string;benefit:string};
 };
 
-export function RuleGuide({use,close,replacing,question}:GuideProps) {
-  const [fields,edit]=useState<RuleFields>(question
-    ? {plan:question.target,focus:question.benefit,lifetime:"",recurring:"",expiry:""} : sample);
-  const [compose,load]=useState<typeof composeRule>();
+function useTemplates() {
+  const [templates,load]=useState<typeof import("./template.ts")>();
   const [failed,fail]=useState(false);
   useEffect(()=>{
     let active=true;
     import("./template.ts").then(module=>{
-      if(active) load(()=>module.composeRule);
+      if(active) load(module);
     }).catch(()=>{if(active)fail(true)});
     return ()=>{active=false};
   },[]);
+  return {templates,failed};
+}
 
+export function MissingList({draft,purchase,message,apply,revise}:{
+  draft:string; purchase:string; message:string;
+  apply:(text:string,line:string)=>void; revise:()=>void;
+}){
+  const [value,edit]=useState("");
+  const {templates,failed}=useTemplates();
+  const result=value.trim() ? templates?.addBenefits(draft,purchase,value) : undefined;
+  return <form className="issues question-start add-list" onSubmit={event=>{
+    event.preventDefault();
+    if(result?.text) apply(result.text,result.line);
+  }}>
+    <div role="alert"><h2>One list is missing</h2><p>{message}</p></div>
+    <label>{purchase} benefits<input value={value} autoComplete="off" spellCheck={false}
+      aria-describedby={result?.issue ? "list-issue" : "list-help"} aria-invalid={!!result?.issue}
+      onChange={event=>edit(event.target.value)}/></label>
+    <small id="list-help">Separate names with commas.</small>
+    {result?.issue && <p role="alert" id="list-issue">{result.issue}</p>}
+    {result?.line && <p data-added-preview>{result.line}</p>}
+    {failed && <p role="alert">Choose Revise proposal to type the list directly.</p>}
+    <div className="actions">
+      <button className="primary" disabled={!result?.text}>Add to draft<Icon name="arrow"/></button>
+      <button type="button" className="secondary" onClick={revise}>Revise proposal</button>
+    </div>
+  </form>;
+}
+
+export function RuleGuide({use,close,replacing,question}:GuideProps) {
+  const [fields,edit]=useState<RuleFields>(question
+    ? {plan:question.target,focus:question.benefit,lifetime:"",recurring:"",expiry:""} : sample);
+  const {templates,failed}=useTemplates();
   const ready=!question || (fields.expiry && fields.lifetime.trim() && fields.recurring.trim());
-  const result=ready ? compose?.(fields,question?.text) : undefined;
+  const result=ready ? templates?.composeRule(fields,question?.text) : undefined;
   const {text,choices=[],issue,invalid=[]}=result??{};
   function field(key:"plan"|"lifetime"|"recurring",title:string) {
     return <label>{title}<input value={fields[key]} autoComplete="off" spellCheck={false}
@@ -64,7 +94,7 @@ export function RuleGuide({use,close,replacing,question}:GuideProps) {
           {question && !text && <p data-question>{question.text}</p>}
           {text && <p data-template>{text}</p>}
           {issue && <p id="template-issue" role="alert">{issue}</p>}
-          {!compose && <p role="status">{failed
+          {!templates && <p role="status">{failed
             ? "The form couldn’t load. Close it and type your rule in the editor."
             : "Preparing the form…"}</p>}
           {question ? <p className="caption">Include any exceptions before review. Leave out customer details.</p>

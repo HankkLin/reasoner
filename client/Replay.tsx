@@ -148,7 +148,9 @@ export function Replay(initial: Review & {excerpt?:Excerpt;focus:string;changes:
         {final && other && <p><strong>Original focus</strong> · {initial.focus || "All benefits"}. The verdict still covers all benefits.</p>}
         {answer && <p><strong>Benefit check</strong> · {answer}</p>}
         {initial.changes.length>0 && <p><strong>Changed in review</strong> · {initial.changes.join(" ")}</p>}
-        {initial.excerpt && <p className="caption">{initial.excerpt.lines} · {initial.excerpt.withQuestion
+        {initial.excerpt && <p className="caption">{initial.excerpt.lines} · {initial.excerpt.addedList
+          ? "Added by you · "+initial.excerpt.addedList
+          : initial.excerpt.withQuestion
           ? "This replay uses your question, the selected text and the confirmed mappings."
           : "Only the selected text and confirmed mappings were considered."}</p>}
         <p className="caption">Local replay · {scenario.provenance.source} benefit mapping</p>

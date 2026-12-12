@@ -37,6 +37,8 @@ A cancellation question needs a date boundary. In this example, cancellation sto
 
 If the selected policy or a rule with a written question has no benefit lists, both fields start empty. Enter what Lifetime grants and what the plan grants, or import and check the lists during review. A rule typed on its own starts with labeled sample benefits for the demo. Confirm the correct lists before replaying.
 
+If the rule includes exactly one purchase list, **Review rule** asks for the other. Enter the missing benefits, check the new line and choose **Add to draft**. The original wording stays in place. When you use a document, **Added by you** identifies the extra line separately from the selected paragraphs. **Undo replacement** restores the incomplete draft. Review and confirm the completed rule before replaying.
+
 For help with the wording, open **What can I enter?** Fill in the plan, action and both purchases. Choose a benefit to add a question, or leave **All benefits** selected. Check the draft before choosing **Use this rule**. If you already have a draft, you can undo its replacement before you type. The builder runs in the browser. You still review and confirm the rule before a replay.
 
 You can include both purchase lists and one optional question in **Proposed rule**. Name the same plan in the question and the rule. For a multiword plan, use double quotes every time you mention it, as in `When "Gold Plus" expires, remove all "Gold Plus" benefits.`

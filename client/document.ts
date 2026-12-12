@@ -4,10 +4,11 @@ import { possibleCondition } from "../server/shared/conditions.ts";
 // their line numbers can pass the boundary into the rule editor.
 export const byteLimit=64*1024;
 export type Paragraph={start:number;end:number;text:string};
-export type Excerpt={lines:string;focus?:string;withQuestion?:boolean};
+export type Excerpt={lines:string;focus?:string;withQuestion?:boolean;addedList?:string};
 
 export function sourceNote(excerpt:Excerpt) {
-  return excerpt.lines+(excerpt.withQuestion ? " · Your question and selected text" : " · Selected text only");
+  const source=excerpt.withQuestion ? "Your question and selected text" : excerpt.addedList ? "Selected text" : "Selected text only";
+  return excerpt.lines+" · "+source+(excerpt.addedList?" · Last line added by you":"");
 }
 
 export function paragraphs(source:string):Paragraph[] {

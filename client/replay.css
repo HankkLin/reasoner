@@ -164,7 +164,7 @@ dialog:has(.reading) { width:min(94vw,620px); }
 .paired-sources > div { display:flex; flex-direction:column; }
 .paired-sources .proposal-head { min-height:34px; gap:4px 12px; }
 .paired-sources .selected-rule { margin:0 auto 0 0; }
-.paired-sources .quote { margin-block:6px 0; flex:1; min-width:0; }
+.confirm .paired-sources .quote { margin-block:6px 0; flex:1; min-width:0; }
 .paired-sources .quote:has([data-asked]) { background:#edf4ed; }
 .paired-sources [data-selected] { display:block; }
 .paired-sources [data-selected] p { margin:0; }

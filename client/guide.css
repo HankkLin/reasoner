@@ -32,3 +32,14 @@ dialog:has(.rule-guide) { width:min(94vw,850px); max-height:94svh; scroll-paddin
   .builder-fields { gap:6px; }
   .rule-guide > p { margin:8px 0 14px; }
 }
+
+.add-list > [role="alert"] { color:var(--green); }
+.add-list label { max-width:38rem; font-size:15px; color:var(--ink); }
+.add-list input { margin-block:5px; }
+.add-list .actions { margin-top:14px; }
+.add-list p[role="alert"] { color:#952e12; margin:8px 0 0; }
+.add-list [data-added-preview], [data-added-list] {
+  font-size:15px; overflow-wrap:anywhere; padding-left:10px; border-left:3px solid var(--green);
+}
+.add-list [data-added-preview] { margin:10px 0 0; }
+[data-added-list] { margin:0 0 14px; color:var(--green); }
