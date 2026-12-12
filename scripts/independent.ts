@@ -62,7 +62,7 @@ function corpus(folder:string){
   return entries.filter(e=>permitted(e.source+" "+e.question));
 }
 
-export function select(entries:Case[],panels=2,perClass=3,scans=10){
+export function select(entries:Case[],panels=2,perClass=3,scans=10,lastPerClass=perClass){
   const used=new Set<string>();
   const words:Set<string>[]=[];
   const sorted=entries.map(e=>({e,key:order(e)})).sort((a,b)=>a.key.localeCompare(b.key));
@@ -72,7 +72,7 @@ export function select(entries:Case[],panels=2,perClass=3,scans=10){
     for(const domain of [...domains.map(([d])=>d),"regulation"]){
       const scan=domain==="regulation";
       for(const expected of scan?["conflict","clear"]:["yes","no"]){
-        let need=scan?scans:perClass;
+        let need=scan?scans:n===panels-1?lastPerClass:perClass;
         for(const {e} of sorted){
           if(!need)break;
           if(e.expected!==expected||e.domain!==domain)continue;
@@ -96,4 +96,4 @@ export function select(entries:Case[],panels=2,perClass=3,scans=10){
   }
   return panelsOut;
 }
-export const panels=(folder:string)=>select(corpus(folder));
+export const panels=(folder:string)=>select(corpus(folder),3,3,10,2);

@@ -18,6 +18,24 @@ test("independent evaluation omits labels, identifiers and categories, and never
   expect(()=>select([row,row],1,1,1)).toThrow("Insufficient distinct");
 });
 
+test("a smaller reserve leaves the original two panels unchanged and omits every used passage",()=>{
+  const rows:Case[]=[];
+  for(const domain of ["housing","work","education","international benefits","US programs","regulation"]){
+    for(const expected of (domain==="regulation"?["conflict","clear"]:["yes","no"]) as Case["expected"][]){
+      for(let i=0;i<8;i++){
+        const ref=String(rows.length);
+        const source=domain==="regulation"?"first"+ref+"\n\nsecond"+ref:"snippet"+ref;
+        rows.push({domain,ref,source,expected,question:domain==="regulation"?"":"Am I covered?"});
+      }
+    }
+  }
+  const original=select(rows,2,3,2);
+  const extended=select(rows,3,3,2,2);
+  expect(extended.slice(0,2)).toEqual(original);
+  expect(extended.map(a=>a.length)).toEqual([34,34,24]);
+  expect(new Set(extended.flat().map(r=>r.ref)).size).toBe(92);
+});
+
 const makeThresholds=(hi=18,value:number|null=null)=>{
   const a="Customers aged 16 or over must be admitted.";
   const b="Customers under "+hi+" must be refused admission.";
