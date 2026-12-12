@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { Icon, Mark, PreviewVersion } from "./Controls.tsx";
+import { Dialog, Icon, Mark, PreviewVersion, revision } from "./Controls.tsx";
+import { portable } from "./api.ts";
 import type { Excerpt } from "./document.ts";
 import { Drafts } from "./Drafts.tsx";
 import { Feedback } from "./Feedback.tsx";
@@ -9,6 +10,34 @@ import { examples, type Scenario } from "./examples.ts";
 import { Gallery, ScenarioView } from "./Scenario.tsx";
 import "./controls.css";
 import "./style.css";
+
+function FileInfo() {
+  const [open, setOpen] = useState(false);
+  return <>
+    <button aria-haspopup="dialog" aria-label="Offline copy" data-version={revision}
+      className="version" onClick={() => setOpen(true)}>Offline<span className="optional"> copy</span><Icon name="down" size={15}/></button>
+    {open && <Dialog title="Offline copy" close={() => setOpen(false)}>
+      <div className="readiness">
+        <p>Build <code>{revision.slice(0,12)}</code> · This file works in your browser.</p>
+        <div className="runtime">
+          <strong>Example checks only</strong>
+          <p>You can review a policy, try repairs and compare outcomes. A successful replay shows Possible.</p>
+          <p>The local server is required for Lean proofs, catalog imports and feedback.</p>
+        </div>
+        <p>Use sample data. Text and PDF files stay in this tab. Reloading clears your drafts.</p>
+        <button className="secondary" onClick={() => {
+          const text = document.getElementById("notices")!.textContent;
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(new Blob([text], {type:"text/plain;charset=utf-8"}));
+          link.href = url;
+          link.download = "Asterisk-notices.txt";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }}>Save third-party notices</button>
+      </div>
+    </Dialog>}
+  </>;
+}
 
 function App() {
   const [id, setId] = useState<Scenario>("membership");
@@ -29,8 +58,10 @@ function App() {
         <div className="brand"><Mark size={29} />Asterisk</div>
         <nav>
           <button onClick={() => navigate(gallery ? id : undefined)}><Icon name={gallery ? "back" : "grid"}/>{gallery ? "Back" : "Examples"}</button>
-          <Feedback scenario={gallery ? "gallery" : id} />
-          <PreviewVersion />
+          {portable ? <FileInfo /> : <>
+            <Feedback scenario={gallery ? "gallery" : id} />
+            <PreviewVersion />
+          </>}
         </nav>
       </div>
     </header>

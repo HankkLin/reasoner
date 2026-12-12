@@ -113,11 +113,19 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). Its API runs on port 4174. Check `
 
 Use `npm run activate -- rollback` to restore the previous default. Existing versioned tabs keep the same frontend and API. Open **Preview version** to check the local server and the matching Lean runtime. Use **Recheck** to refresh their status without discarding your draft. Choose **Use default preview** (**Use latest preview** on m14) to return to the active build, which can be older than the one in your tab. Switching discards edits in that tab. Keep previous builds on disk.
 
+### Standalone copy on develop
+
+From a clean commit with the locked packages installed, run `npm run build:portable`. Copy just `.preview/portable/<commit>/Asterisk.html` to the presentation computer. Open the file in a current desktop browser. It needs no installation, server, internet connection or account to run.
+
+Try typing one rule or question. You can read a simple text PDF, change purchase lists, repair a conflict and edit any of the other six examples. The file includes its own PDF reader. Use sample data. Files and drafts stay in the tab and reloading clears them.
+
+Open **Offline copy** for the build number and third-party notices. A successful membership repair shows **Possible** with the limits of the replay. Use the matching server preview for a Lean check, catalog reads and local feedback.
+
 ### Verification
 
 Run `npm test` during editing or `npm run verify -- --through m13` for cumulative development checks. Targets start at m01. Each uses fresh loopback ports, independent browser profiles and private logs. Missing suites, skips, failed assertions and invalid milestone names block promotion.
 
-For a complete release run `npm run verify -- --through m14` or its alias `npm run release:check` in a clean commit. This repeats the full gate in a Git archive with a separate offline `npm ci` from the populated cache. It compares browser assets, API files, the native Lean executable and its manifest. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
+For a complete release run `npm run verify -- --through m14` or its alias `npm run release:check` in a clean commit. This repeats the full gate in a Git archive with a separate offline `npm ci` from the populated cache. It compares browser assets, API files, the native Lean executable, its manifest and the standalone HTML file. Allow several minutes. Tests do not activate the candidate or change the user's preview. The original workstation stores clean installs inside its isolated environment.
 
 After publication, `npm run release:status` checks the remote m14 tag and main branch, local main, both stable ports, matching proof and the scripted demonstration with external browser requests blocked. This command requires Git remote access. It makes no publication or account changes.
 

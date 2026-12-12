@@ -1,5 +1,5 @@
-import { membership, replay, type Event, type Membership } from "./membership.ts";
-import { policy } from "./proof.ts";
+import { membership, type Membership } from "./shared/review.ts";
+import { policy, replay, type Event } from "./shared/entitlements.ts";
 
 type Combination = { others:string[]; lost:string[]; ends:string[]; stillLost:string[] };
 export type Combinations =

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { basename, join, resolve } from "node:path";
 import { buildRelease } from "./build.ts";
+import { buildPortable } from "./portable.ts";
 
 // Use the same checks and reporting in the checkout and the isolated copy.
 export async function runGates(target:string, root:string, id:string) {
@@ -11,7 +12,7 @@ export async function runGates(target:string, root:string, id:string) {
   const extensions = [
     "inputs", "document", "question-document", "partial", "follow", "receipts", "comparison", "combinations", "interpretation", "feedback",
     "preview", "questions", "creator", "requirements", "answers", "alternatives", "sentences", "wording",
-    "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds"
+    "drafts", "pdf", "find", "qualifiers", "plans", "literal", "spelling", "builder", "dialogs", "bounds", "portable"
   ];
   const suites = ["environment", ...Array.from({ length: n }, (_, i) => "m" + String(i + 1).padStart(2, "0")),
     ...(n === 14 ? extensions : [])]
@@ -32,6 +33,7 @@ export async function runGates(target:string, root:string, id:string) {
   }
   run("type checking", ["node_modules/typescript/bin/tsc", "--noEmit"]);
   const directory = await buildRelease(root, id);
+  if (n === 14) await buildPortable(root,id);
   const report = join(root, "results.json");
   run("Vitest", ["node_modules/vitest/vitest.mjs", "run", ...suites,
     "--reporter=default", "--reporter=json", "--outputFile.json=" + report]);

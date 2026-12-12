@@ -14,7 +14,7 @@ export function viteOptions(version: string) {
     root: resolve("client"),
     envDir: false as const,
     plugins: [react()],
-    define: { __REVISION__: JSON.stringify(version) }
+    define: { __REVISION__: JSON.stringify(version), __PORTABLE__: "false" }
   };
 }
 

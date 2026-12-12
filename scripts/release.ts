@@ -12,6 +12,11 @@ export function release(root: string, version: string) {
   return join(root, "builds", version);
 }
 
+export function portableFile(root:string, id:string) {
+  if (!isVersion(id)) throw Error("Invalid build ID");
+  return join(root,"portable",id,"Asterisk.html");
+}
+
 export function versions(root: string) {
   const state: { current: string; previous?: string } =
     JSON.parse(readFileSync(join(root, "active.json"), "utf8"));

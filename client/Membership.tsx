@@ -5,7 +5,7 @@ import { competingLabels } from "../server/shared/questions.ts";
 import { benefitList as benefits, consistentLabels } from "../server/shared/benefits.ts";
 import { excerptQuestion, sourceNote, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
-import { post } from "./api.ts";
+import { portable, post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
 import { spellingPairs } from "./spelling.ts";
 import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
@@ -240,7 +240,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         </div>
         <div>
           <div className="mapping-head"><h2>Benefits by purchase</h2>
-            <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>
+            {!portable && <button className="secondary" onClick={() => showCatalog(true)}>Browse Whop</button>}
           </div>
           {written ? <p className="notice" role="status">{changed
             ? "These benefits differ from your rule. Confirm to use the edited lists."
@@ -280,7 +280,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
         </div>
       </fieldset>}
       {error && <p role="alert">{error}</p>}
-      {catalog && target && <Catalog target={target} close={() => showCatalog(false)} choose={(slot, item) => {
+      {!portable && catalog && target && <Catalog target={target} close={() => showCatalog(false)} choose={(slot, item) => {
         editLists();
         if (slot === "one") { setOneSource(item); setLifetime(item.benefits); }
         else { setSubSource(item); setRecurring(item.benefits); }

@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { digest } from "../server/proof.ts";
-import { base, release, revision } from "./release.ts";
+import { base, portableFile, release, revision } from "./release.ts";
 
 const git = (...args:string[]) => execFileSync("git",args,{encoding:"utf8",windowsHide:true}).trim();
 
@@ -80,7 +80,11 @@ export async function reproduce(id:string,original:string) {
   const other=release(join(copy,".preview","snapshot"),id);
   const files=fingerprints(original);
   const sha256=checkIdentical(files,fingerprints(other));
+  const htmlHash=(dir:string)=>digest(readFileSync(portableFile(dirname(dirname(dir)),id)));
+  const portableSha256=htmlHash(original);
+  if (portableSha256!==htmlHash(other)) throw Error("Standalone HTML differs between builds");
+  console.log("PASS matching standalone HTML",id,portableSha256);
   if (cleanRevision()!==id) throw Error("Candidate changed during clean build");
-  writeFileSync(join(work,"verified.json"),JSON.stringify({id,sha256,files},null,2));
+  writeFileSync(join(work,"verified.json"),JSON.stringify({id,sha256,portableSha256,files},null,2));
   console.log("PASS fresh snapshot, repeated cumulative gates and matching build",id,sha256);
 }
