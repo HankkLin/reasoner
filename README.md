@@ -43,6 +43,8 @@ Keep lifetime access.
 Will Workshop stay when Gold expires?
 ```
 
+Check the spelling across purchases. If Lifetime lists “Workshop” and Gold lists “Workhsop”, correct the typo before replaying. If those are two real benefits, confirm that they are different. Asterisk flags some near matches in the browser and never merges them. It compares exact names after normalizing spaces and Unicode. Review the complete lists, including product codes and short names.
+
 The checker flags possible conditions in benefit names. For example, “Workshop once payment clears” and “Workshop for 30 days” need clarification because payment or a time limit could change access. Only confirm a literal name such as “After Hours” if access does not depend on the wording. Keep genuine exceptions in the proposed rule, even if that means Asterisk cannot give an answer.
 
 1. Choose **Review rule**. Open **How this was read** to distinguish written clauses, assumptions and manual changes. Confirm what each purchase grants. Without written lists the starting values are examples to check and edit. After editing or importing, **Use written lists** restores both lists from the proposal. **Undo list reset** brings back the edits and their sources.

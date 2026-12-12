@@ -2,13 +2,15 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Membership } from "../server/membership.ts";
 import type { Combinations } from "../server/combinations.ts";
 import { benefitList, consistentLabels } from "../server/shared/benefits.ts";
-import { NameWarning, reviewNames } from "./NameWarning.tsx";
+import { spellingPairs } from "./spelling.ts";
+import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
 import { Icon } from "./Controls.tsx";
 import { completeTable } from "./checkTable.ts";
 import { post } from "./api.ts";
 
 export function CombinationReview({scenario,back,standalone=false}:{scenario:Membership;back:()=>void;standalone?:boolean}) {
   const [literal,acceptNames]=useState(false);
+  const [separate,acceptDistinct]=useState(false);
   const [extras,change]=useState<string[]>([]);
   const [answer,setAnswer]=useState<Combinations>();
   const [busy,setBusy]=useState(false);
@@ -34,12 +36,15 @@ export function CombinationReview({scenario,back,standalone=false}:{scenario:Mem
   const consistent=consistentLabels([...products.flatMap(p=>p.benefits),...lists.flatMap(r=>r??[])]);
   const valid=consistent&&!invalid;
   const flagged=valid ? reviewNames(lists.flatMap(list=>list??[])) : [];
-  const ready=valid && (!flagged.length || literal);
+  const expiring=products.find(p=>p.id===scenario.rules.target)!;
+  const pairs=valid ? spellingPairs(expiring.benefits,lists.map(list=>list??[])) : [];
+  const ready=valid && (!flagged.length || literal) && (!pairs.length || separate);
   const total=2**(products.length+extras.length-1);
 
   function update(next:string[]) {
     change(next);
     acceptNames(false);
+    acceptDistinct(false);
     setAnswer(undefined);
     filter(false);
     setPage(0);
@@ -81,6 +86,7 @@ export function CombinationReview({scenario,back,standalone=false}:{scenario:Mem
       <button disabled={products.length+extras.length>=8} onClick={()=>{added.current=extras.length;update([...extras,""]);}} className="secondary">Add purchase</button> <small>{products.length+extras.length} of 8 purchases</small>
     </fieldset>
     <NameWarning names={flagged} agreed={literal} disabled={busy} onChange={checked=>{acceptNames(checked);setAnswer(undefined)}}/>
+    <SpellingCheck pairs={pairs} agreed={separate} disabled={busy} onChange={checked=>{acceptDistinct(checked);setAnswer(undefined)}}/>
     {!valid && <p role="alert">{invalid?"List 1 to 8 distinct benefits per purchase, separated by commas.":"Use matching capitalization for shared benefits."}</p>}
     <div className="source-tools">
       <button className="primary" disabled={busy||!ready} onClick={check}>{busy?"Checking…":"Check combinations"}</button>

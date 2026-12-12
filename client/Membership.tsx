@@ -7,7 +7,8 @@ import { excerptQuestion, type Excerpt } from "./document.ts";
 import { matchesReplay } from "./receipts.ts";
 import { post } from "./api.ts";
 import { Icon, Mark } from "./Controls.tsx";
-import { NameWarning, reviewNames } from "./NameWarning.tsx";
+import { spellingPairs } from "./spelling.ts";
+import { NameWarning, reviewNames, SpellingCheck } from "./NameWarning.tsx";
 import { RuleGuide } from "./RuleGuide.tsx";
 import { Reading } from "./Reading.tsx";
 import { Replay } from "./Replay.tsx";
@@ -41,6 +42,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const [adding, addDetails]=useState(false);
   const [previousLists,saveLists]=useState<Lists>();
   const [literal,acceptNames]=useState(false);
+  const [separate,acceptDistinct]=useState(false);
   const [catalog, showCatalog] = useState(false);
   const [oneSource, setOneSource] = useState<Imported>();
   const [subSource, setSubSource] = useState<Imported>();
@@ -102,6 +104,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
     saveLists(undefined);
     setChosen(false);
     acceptNames(false);
+    acceptDistinct(false);
     setError("");
   }
   function resetLists(){
@@ -135,7 +138,8 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
   const undecided=!chosen && !!source && focus===parsed?.question?.benefit && competingLabels(source,focus,choices);
   const valid = oneTime && subscription && !inconsistent && !absent && !undecided;
   const flagged=valid ? reviewNames(choices) : [];
-  const ready=valid && (!flagged.length || literal);
+  const pairs=valid ? spellingPairs(subscription,[oneTime]) : [];
+  const ready=valid && (!flagged.length || literal) && (!pairs.length || separate);
   async function confirm() {
     if (!parsed?.supported || !target || !ready || busy) return;
     const imports = [
@@ -243,6 +247,7 @@ export function MembershipReview({ draft, saved:initial, remember, back, excerpt
           {subSource && <p className="caption">{subSource.title} · {subSource.source} · {new Date(subSource.asOf).toLocaleString()}</p>}
           <small>Enter names separated by commas. Keep any conditions in the proposed rule.</small>
           <NameWarning names={flagged} agreed={literal} onChange={acceptNames}/>
+          <SpellingCheck pairs={pairs} agreed={separate} onChange={acceptDistinct}/>
           {!valid && !undecided && <p role="alert">{absent && oneTime && subscription
             ? "“" + focus + "” is missing from the lists. Check the spelling or choose a different benefit."
             : lifetime.length>1200 || recurring.length>1200

@@ -148,7 +148,9 @@ dialog:has(.reading) { width:min(94vw,620px); }
 }
 
 [data-name-warning] { background:var(--paper); padding:12px 14px; border-left:3px solid var(--accent); margin-block:12px; font-size:14px; }
-[data-name-warning] p { margin:0 0 8px; }
+[data-name-warning] p { margin:0 0 8px; overflow-wrap:anywhere; }
+[data-spelling] mark { color:var(--ink); background:#ffe3a4; border-bottom:2px solid var(--accent); font-weight:700; }
+[data-spelling] ul { margin:8px 0 12px; padding:4px 0 4px 20px; line-height:1.55; max-height:10em; overflow:auto; overflow-wrap:anywhere; }
 [data-name-warning] .ack { margin:0; }
 [data-name-warning] .ack input { margin-top:1px; }
 
