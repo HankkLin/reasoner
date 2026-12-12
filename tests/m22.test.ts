@@ -3,9 +3,50 @@ import {openBrowser,testPreview} from "./support.ts";
 import {expect as see} from "@playwright/test";
 import {policyPdf} from "./pdf-cases.ts";
 import {createDocumentAnalyzer} from "../server/analyzeDocument.ts";
-import {meteredProvider,withCapacity} from "../server/analysisProvider.ts";
+import {meteredProvider,withCapacity,translationSettings} from "../server/analysisProvider.ts";
 import {join} from "node:path";
 import {matchesReceipt} from "../server/shared/evidence.ts";
+import {indexPassages} from "../server/passages.ts";
+import {selection} from "../server/shared/translation.ts";
+import {listen} from "../scripts/http.ts";
+import {startPreview} from "../scripts/preview.ts";
+
+test("the document preview opens the selected analysis page without replacing stable",async()=>{
+  const app=await startPreview("unactivated","unused",0,0,()=>"test-analysis");
+  try{
+    const entry=await fetch(app.url,{redirect:"manual"});
+    expect(entry.headers.get("location")).toBe("/v/test-analysis/#analyze");
+    expect(await (await fetch(app.url+"/versions")).json()).toEqual({current:"test-analysis"});
+  }finally{await app.stop();}
+});
+
+test("long documents travel in full and a late exception stays citable",async()=>{
+  const exception="Tenants can opt out of rent reminders.";
+  const doc={pages:[{page:1,text:"A tenant has an account. ".repeat(9000)+exception}],question:"Can I opt out of rent reminders?"};
+  expect(selection.safeParse(doc).success).toBe(true);
+  const reading=indexPassages(doc);
+  expect(reading.restore(1,"9001")).toBe(exception);
+  const app=await listen(0,async req=>Response.json((await req.json()).pages[0].text.length));
+  try{
+    const body=JSON.stringify(doc);
+    const res=await fetch(app.url+"/v/test/api/analyze-document",{method:"POST",body});
+    expect(res.status).toBe(200);
+    expect(await res.json()).toBe(doc.pages[0].text.length);
+    expect((await fetch(app.url+"/api/reason",{method:"POST",body})).status).toBe(413);
+  }finally{await app.stop();}
+});
+
+test("very long sources report limited coverage and cannot cite skipped lines",()=>{
+  const doc={pages:[{page:1,text:"A member can sign in. ".repeat(30000)+"Opting out erases recorded geolocation."}],question:"How do I erase recorded geolocation?"};
+  const reading=indexPassages(doc);
+  expect(reading.partial).toBe(true);
+  expect(Buffer.byteLength(JSON.stringify(reading.payload))).toBeLessThan(450000);
+  expect(reading.restore(1,"30001")).toContain("geolocation");
+  const lines=reading.payload.pages[0].lines;
+  const skipped=Array.from({length:30000},(_,i)=>i+1).find(i=>!lines[i]);
+  expect(skipped).toBeTruthy();
+  expect(()=>reading.restore(1,String(skipped))).toThrow();
+});
 
 const question="May I renew my loan on hold?";
 const pages=[{page:1,text:"A loan on hold cannot be renewed."}];
@@ -61,6 +102,29 @@ test("an invented scope restriction cannot produce the opposite of a documented 
   }finally{await pair.stop()}
 });
 
+test("only output exhaustion permits another attempt, with a cheaper bounded reader",async()=>{
+  const pair=await testPreview();
+  try{
+    for(const reason of ["max_output_tokens","content_filter"]){
+      const models:string[]=[];
+      const analyze=createDocumentAnalyzer({key:async()=>"offline",send:async(_,init)=>{
+        const data=JSON.parse(String(init.body));
+        models.push(data.model);
+        return models.length===1?Response.json({status:"incomplete",incomplete_details:{reason},output:[],
+          usage:{input_tokens:1100,output_tokens:3300}}):provider(models.length===2?translation:prose);
+      }});
+      const res=await analyze(body(),join(pair.root,"builds",pair.version));
+      if(reason==="content_filter"){
+        expect(res.status).toBe(422);
+        expect(models).toHaveLength(1);
+      }else{
+        expect(res.status).toBe(200);
+        expect(models).toEqual(["gpt-6.2-sol","gpt-6.1-terra","gpt-6.1-terra"]);
+      }
+    }
+  }finally{await pair.stop();}
+});
+
 test("integration controls cover polarity, missing evidence, stale proof and disagreement",async()=>{
   const pair=await testPreview();
   try{
@@ -91,6 +155,20 @@ test("integration controls cover polarity, missing evidence, stale proof and dis
   }finally{await pair.stop()}
 },60000);
 
+test("current model rates and automatic selection keep full policies within the analysis budget",async()=>{
+  const docs=["Short","y".repeat(36000),"x".repeat(245000)];
+  const choices=docs.map(input=>translationSettings(input));
+  expect(choices.map(c=>c.model)).toEqual(["gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"]);
+  for(let i=0;i<docs.length;i++){
+    const meter=meteredProvider(async()=>provider({}));
+    const sent=await meter.request("https://api.openai.com/v1/responses",{
+      body:JSON.stringify({...choices[i],input:docs[i],store:false})
+    });
+    expect(sent.status).toBe(200);
+    expect(meter.usage[0]).toMatchObject({model:choices[i].model,microUsd:[260,130,13][i]});
+  }
+});
+
 test("no hourly throttle, two concurrent requests and a per-analysis cost guard",async()=>{
   let active=0,peak=0,total=0;
   const run=withCapacity(async()=>{
@@ -104,7 +182,7 @@ test("no hourly throttle, two concurrent requests and a per-analysis cost guard"
   let calls=0;
   const {request}=meteredProvider(async()=>{calls++;return provider({})});
   const res=await request("https://api.openai.com/v1/responses",{body:JSON.stringify({
-    model:"gpt-5.4-mini",max_output_tokens:6500,input:"x".repeat(150000),store:false
+    model:"gpt-6.2-sol",max_output_tokens:6500,input:"x".repeat(150000),store:false
   })});
   expect(res.status).toBe(413);expect(calls).toBe(0);
 });

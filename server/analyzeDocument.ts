@@ -1,11 +1,11 @@
 import {z} from "zod";
 import {createTranslator,localKey,type Provider} from "./translate.ts";
-import {modelName,readProposal,selection,type Selection} from "./shared/translation.ts";
+import {readProposal,selection,type Selection} from "./shared/translation.ts";
 import {checkPolicy} from "./reason.ts";
 import {statement,type PolicyModel} from "./shared/policy.ts";
 import {type Receipt,holds} from "./shared/evidence.ts";
 import {isScan,type DocumentAnswer,type Explanation} from "./shared/documentAnswer.ts";
-import {meteredProvider,withCapacity} from "./analysisProvider.ts";
+import {meteredProvider,withCapacity,explanationSettings} from "./analysisProvider.ts";
 
 const explainSchema=z.strictObject({
   alignment:z.enum(["same","opposite","uncertain"]),
@@ -49,7 +49,7 @@ async function explain(send:Provider,token:string,signal:AbortSignal,selection:S
   const res=await send("https://api.openai.com/v1/responses",{
     method:"POST",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(45000)]),
     headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
-    body:JSON.stringify({model:modelName,store:false,reasoning:{effort:"low"},max_output_tokens:1200,
+    body:JSON.stringify({...explanationSettings,store:false,
       instructions:explainPrompt,input:JSON.stringify({...input,context}),
       text:{format:{type:"json_schema",name:"explanation",strict:true,schema:restricted}}})
   });
@@ -67,6 +67,7 @@ const envelope=z.strictObject({pages:z.unknown(),question:z.string(),consent:z.l
 
 export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:Provider}){
   return withCapacity(async(request:Request,dir:string)=>{
+    if(request.signal.aborted)return error(499,"Analysis cancelled.");
     if(request.method!=="POST"||request.headers.get("content-type")?.split(";")[0].trim()!=="application/json")
       return error(400,"Choose a document and select Analyze.");
     const data=envelope.safeParse(await request.json().catch(()=>null));
@@ -90,7 +91,8 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
       return error(translated.status,translated.status===429?"The service is busy. Wait a moment before trying again.":
         "The document could not be read by the analysis service. Try again shortly.");
     }
-    const reading=readProposal(input,(await translated.json()).proposal);
+    const {proposal,partial}=await translated.json();
+    const reading=readProposal(input,proposal);
     let model=reading.model;
     if(model.unresolved.length)return uncertain("The document leaves an important point unclear. "+model.unresolved.join(" "));
     if((input.question&&!model.ask)||model.ask&&Math.abs(model.ask)<=model.facts.length||
@@ -98,6 +100,7 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
       return uncertain("I couldn’t reliably connect this question to a specific outcome in the document.");
     let receipt=await checkPolicy(model,dir);
     if(!receipt)return error(503,unavailable);
+    if(request.signal.aborted)return error(499,"Analysis cancelled.");
     const narrative=await explain(provider,token,request.signal,input,model,receipt).catch(()=>null);
     let explanation:Explanation|null=null;
     if(narrative){
@@ -116,7 +119,7 @@ export function createDocumentAnalyzer({key,send}:{key:()=>Promise<string>;send:
       if(text.trim()&&text.length<=1500&&sources.length&&sources.every(id=>id>0&&id<=model.rules.length))
         explanation={text:text.trim(),sources:[...new Set(sources)]};
     }
-    const result:DocumentAnswer={...reading,model,receipt,explanation,usage};
+    const result:DocumentAnswer={...reading,model,receipt,explanation,usage,partial};
     return Response.json(result,{headers:{"Cache-Control":"no-store"}});
   });
 }

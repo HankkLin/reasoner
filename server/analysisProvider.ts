@@ -1,20 +1,36 @@
 import type {Provider} from "./translate.ts";
-import {modelName} from "./shared/translation.ts";
 import type {Meter} from "./shared/documentAnswer.ts";
 
-// Standard GPT-5.4 mini rates in millionths of a dollar. Count cached input
-// as ordinary input. Reserve for the complete serialized prompt plus framing.
-const charge=(input:number,output:number)=>Math.ceil(input*0.75+output*4.5);
+// Standard rates per million tokens. Count cache hits as ordinary input
+// and reserve for every UTF-8 byte plus an allowance for API framing.
+const rates={
+  "gpt-6.2-sol":[2,10],
+  "gpt-6.1-terra":[1,5],
+  "gpt-6-luna":[0.10,0.50]
+} as const;
+type Model=keyof typeof rates;
+const charge=(model:Model,input:number,output:number)=>{
+  const [read,write]=rates[model];
+  return Math.ceil(input*read+output*write);
+};
 const cap=100_000;
+export const explanationSettings={model:"gpt-6.1-terra",reasoning:{effort:"low"},max_output_tokens:1500};
+export function translationSettings(input:string,retry=false){
+  const bytes=Buffer.byteLength(input);
+  if(bytes<15500&&!retry)return {model:"gpt-6.2-sol",reasoning:{effort:"low"},max_output_tokens:3300};
+  if(bytes<49000&&(!retry||bytes<28000))return {model:"gpt-6.1-terra",reasoning:{effort:"low"},max_output_tokens:4300};
+  return {model:"gpt-6-luna",reasoning:{effort:retry?"low":"medium"},max_output_tokens:6200};
+}
 export function meteredProvider(send:Provider) {
   const usage:Meter[]=[];
   let spent=0;
   const request:Provider=async(url,init)=>{
     const body=String(init.body);
     const parsed=JSON.parse(body);
-    if(url!=="https://api.openai.com/v1/responses"||parsed.model!==modelName||parsed.tools||parsed.store!==false||
-      !Number.isInteger(parsed.max_output_tokens)||parsed.max_output_tokens>6500)throw Error("Unsupported request");
-    const reserve=charge(Buffer.byteLength(body)+3000,parsed.max_output_tokens);
+    if(url!=="https://api.openai.com/v1/responses"||!Object.hasOwn(rates,parsed.model)||parsed.tools||parsed.store!==false||
+      !Number.isInteger(parsed.max_output_tokens)||parsed.max_output_tokens<=0||parsed.max_output_tokens>6500)throw Error("Unsupported request");
+    const model:Model=parsed.model;
+    const reserve=charge(model,Buffer.byteLength(body)+3000,parsed.max_output_tokens);
     const signal=init.signal;
     signal?.throwIfAborted();
     if(spent+reserve>cap)return new Response(null,{status:413});
@@ -24,9 +40,9 @@ export function meteredProvider(send:Provider) {
       const raw=await response.clone().json();
       const {input_tokens:input,output_tokens:output}=raw.usage??{};
       if(Number.isSafeInteger(input)&&input>=0&&Number.isSafeInteger(output)&&output>=0){
-        const microUsd=charge(input,output);
+        const microUsd=charge(model,input,output);
         spent+=microUsd-reserve;
-        usage.push({input,output,microUsd});
+        usage.push({model,input,output,microUsd});
       }
     }
     return response;

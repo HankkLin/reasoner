@@ -11,7 +11,7 @@ export function selectedPages(s:Source) {
 export async function openSource(file:File,signal:AbortSignal):Promise<Pick<Source,"file"|"pages">> {
   const pdf=/\.pdf$/i.test(file.name);
   if(!pdf&&!/\.(txt|md)$/i.test(file.name))throw Error("Choose a PDF, UTF-8 text or Markdown file.");
-  if(file.size>(pdf?12*1024*1024:512000))throw Error("Use a PDF up to 12 MB or a text file up to 512 KB.");
+  if(file.size>(pdf?50*1024*1024:2*1024*1024))throw Error("Use a PDF up to 50 MB or a text file up to 2 MB.");
   const bytes=new Uint8Array(await readBytes(file,signal));
   if(pdf){
     if(String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")

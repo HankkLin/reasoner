@@ -16,6 +16,7 @@
     "build:portable": "node scripts/portable.ts",
     "dev": "node scripts/dev.ts",
     "preview": "node scripts/preview.ts",
+    "preview:documents": "node scripts/preview.ts --documents",
     "activate": "node scripts/activate.ts",
     "typecheck": "tsc --noEmit"
   },

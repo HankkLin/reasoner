@@ -15,18 +15,21 @@ export async function listen(port: number, run: (request: Request) => Promise<Re
         res.writeHead(403).end();
         return;
       }
+      const controller=new AbortController();
+      res.once("close",()=>{if(!res.writableEnded)controller.abort();});
       const chunks: Buffer[] = [];
+      const limit=/^(?:\/v\/[a-z0-9-]+)?\/api\/analyze-document$/.test(req.url.split("?")[0])?8*1024*1024+1024:65536;
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 65536) {
+        if (size > limit) {
           res.writeHead(413).end();
           return;
         }
         chunks.push(chunk);
       }
       const request = new Request("http://" + host + req.url, {
-        method: req.method,
+        method: req.method,signal:controller.signal,
         headers: { "content-type": req.headers["content-type"] ?? "" },
         body: size ? Buffer.concat(chunks) : undefined
       });

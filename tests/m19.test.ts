@@ -26,7 +26,7 @@ test("one explicit, text-only translation with no tools or model-supplied verdic
     expect(url).toBe("https://api.openai.com/v1/responses");
     expect(new Headers(init.headers).get("authorization")).toBe("Bearer "+dummy);
     const payload=JSON.parse(String(init.body));
-    expect(payload).toMatchObject({store:false,text:{format:{type:"json_schema",strict:true}},model:"gpt-5.4-mini"});
+    expect(payload).toMatchObject({store:false,text:{format:{type:"json_schema",strict:true}},model:"gpt-6.2-sol"});
     expect(payload.tools).toBeUndefined();
     const forwarded=JSON.parse(payload.input);
     expect(forwarded.question).toBe(selected.question);
@@ -65,7 +65,7 @@ test("no implicit contact, unselected metadata, excessive inputs, duplicate page
   const send=async()=>{calls++;return providerResult(draft)};
   const translate=config(send);
   for(const invalid of [selected,{...body,consent:false},{...body,fileName:"private.pdf"},
-    {...body,pages:[body.pages[0],body.pages[0]]},{...body,pages:[{page:1,text:"x".repeat(50000)}]}])
+    {...body,pages:[body.pages[0],body.pages[0]]},{...body,pages:[{page:1,text:"x".repeat(8*1024*1024+1)}]}])
     expect((await translate(request(invalid))).status).toBe(400);
   expect((await translate(request(body,"text/plain"))).status).toBe(400);
   const unavailable=createTranslator({key:async()=>"",send});

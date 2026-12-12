@@ -1,8 +1,7 @@
 import {z} from "zod";
 import {limits,policyModel} from "./policy.ts";
 
-export const modelName="gpt-5.4-mini";
-export const payloadLimit=48000;
+export const payloadLimit=8*1024*1024;
 const literalName=z.string().regex(/^!?[A-Za-z][A-Za-z0-9_]{0,39}$/);
 const term=z.strictObject({id:z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,39}$/),label:z.string().trim().min(1).max(limits.name)});
 const pageNo=z.number().int().min(1).max(1000);
@@ -20,7 +19,7 @@ export const proposalSchema=z.strictObject({
   assumptions:z.array(note).max(12),unresolved:z.array(note).max(30)
 });
 export const selection=z.strictObject({
-  pages:z.array(z.strictObject({page:pageNo,text:z.string().min(1).max(payloadLimit)})).min(1).max(100),
+  pages:z.array(z.strictObject({page:pageNo,text:z.string().min(1).max(payloadLimit)})).min(1).max(500),
   question:z.string().trim().max(800)
 }).refine(p=>p.pages.every(page=>page.text.trim())&&
   new Set(p.pages.map(r=>r.page)).size===p.pages.length &&

@@ -141,7 +141,7 @@ function tentative(items:TextItem[]) {
 export function readPages(bytes:Uint8Array<ArrayBuffer>,signal:AbortSignal) {
   return withPdf(bytes,signal,async(task,limited)=>{
     const doc=await task.promise;
-    if(doc.numPages>100) throw new ReadingIssue("Choose a PDF of up to 100 pages or paste a specific section.");
+    if(doc.numPages>500) throw new ReadingIssue("This reader accepts PDFs up to 500 pages.");
     const pages:ReadPage[]=[];
     let size=0;
     for(let i=1;i<=doc.numPages;i++){
@@ -157,7 +157,7 @@ export function readPages(bytes:Uint8Array<ArrayBuffer>,signal:AbortSignal) {
           for(const item of chunk.value.items){
             if(!("str" in item))continue;
             size+=item.str.length;
-            if(size>512000||items.length>=20000)throw new ReadingIssue("This PDF has too much text. Paste the relevant sections with their exceptions.");
+            if(size>2*1024*1024||items.length>=90000)throw new ReadingIssue("This PDF exceeds two million characters or has an unusually dense page.");
             items.push(item);
           }
         }
@@ -175,5 +175,5 @@ export function readPages(bytes:Uint8Array<ArrayBuffer>,signal:AbortSignal) {
       }finally{page.cleanup();}
     }
     return pages;
-  },25000);
+  },75000);
 }

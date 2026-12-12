@@ -15,6 +15,7 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
   const [sending,send]=useState(false);
   const input=useRef<HTMLInputElement>(null);
   const request=useRef<AbortController|undefined>(undefined);
+  const pending=useRef<AbortController|undefined>(undefined);
   useEffect(()=>{
     if(transferredFile)void read(transferredFile);
     return ()=>request.current?.abort();
@@ -26,7 +27,7 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
   const readable=picked.filter(p=>p.text.trim());
   const selectionCheck=selection.safeParse({pages:readable,question:s.question});
   const warning=!selectionCheck.success&&picked.length&&!empty.length ? s.question.trim().length>800?
-    "Use a shorter question (up to 800 characters).":"This check can read about 48 KB of text at once. Use a shorter document or select fewer pages." : "";
+    "Use a shorter question (up to 800 characters).":"The extracted document exceeds 8 MB. Try a smaller file." : "";
   function edit(patch:Partial<Source>){
     request.current?.abort();
     reading(false);
@@ -60,10 +61,11 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
     }catch(e){fail((e as Error).message);}
   }
   async function analyze(){
-    if(incomplete||!selectionCheck.success||!readable.length)return;
+    if(incomplete||!selectionCheck.success||!readable.length||pending.current&&!pending.current.signal.aborted)return;
     send(true);fail("");
     const controller=new AbortController();
     request.current=controller;
+    pending.current=controller;
     const selected=selectionCheck.data;
     try{
       const response=await fetch("./api/analyze-document",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -86,7 +88,10 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
       review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result);
     }catch{
       if(!controller.signal.aborted)fail("The analysis could not be verified. Your document is still here. Try again.");
-    }finally{if(!controller.signal.aborted)send(false);}
+    }finally{
+      if(pending.current===controller)pending.current=undefined;
+      if(!controller.signal.aborted)send(false);
+    }
   }
   return <section className="pa-panel pa-desk" aria-label="Document reader" onDragOver={e=>e.preventDefault()}
     onDrop={e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&!sending)void read(f);}}>
@@ -101,7 +106,7 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
     </div>
     {loading&&<p role="status">Reading locally…</p>}
     {sending&&<div role="status" className="pa-warning">Reading the policy and checking possible outcomes…
-      <button onClick={()=>edit({})}>Stop waiting</button></div>}
+      <button onClick={()=>edit({})}>Cancel analysis</button></div>}
     {error&&<div role="alert" className="pa-warning">{error}
       <button onClick={()=>fail("")}>Dismiss</button></div>}
     {s.name&&<div className="pa-file" data-pages="">

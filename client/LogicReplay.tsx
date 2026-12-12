@@ -129,6 +129,7 @@ export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;re
           a.choices?" · "+a.choices+" compliant "+(a.choices===1?"outcome":"outcomes"):""}</div>
     </div>
     {automatic&&<>
+      {automatic.partial&&<p className="pa-warning">Partial reading · This long document was checked in selected sections. Other sections could change the answer.</p>}
       {!automatic.explanation&&<p role="alert" className="pa-warning">The explanation service didn’t finish. Only the local check is shown.</p>}
       <section className="pa-panel pa-citations">
         <div className="pa-between"><h2>Supporting passages</h2>

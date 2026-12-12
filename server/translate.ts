@@ -3,7 +3,8 @@ import {parseEnv} from "node:util";
 import {readFile} from "node:fs/promises";
 import {resolve} from "node:path";
 import {z} from "zod";
-import {modelName,proposalSchema,readProposal,selection} from "./shared/translation.ts";
+import {translationSettings} from "./analysisProvider.ts";
+import {proposalSchema,readProposal,selection} from "./shared/translation.ts";
 
 export type Provider=(url:string,init:RequestInit)=>Promise<Response>;
 const instructions=`Translate a policy into a finite Boolean model for a separate proof checker.
@@ -58,12 +59,14 @@ export function createTranslator({key,send,repair=false}:{key:()=>Promise<string
     const deadline=AbortSignal.any([request.signal,AbortSignal.timeout(75000)]);
     async function translate(retry:boolean):Promise<Response>{
       deadline.throwIfAborted();
+      const body=JSON.stringify(source.payload);
+      const settings=translationSettings(body,retry);
       const response=await send(endpoint,{
         method:"POST",redirect:"error",signal:deadline,
         headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},
         body:JSON.stringify({
-          model:modelName,store:false,reasoning:{effort:"low"},max_output_tokens:6500,
-          instructions:instructions+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:JSON.stringify(source.payload),
+          ...settings,store:false,
+          instructions:instructions+(retry?"\nRe-read the source. A previous interpretation failed its structural check. Use a compact, connected, faithfully cited group of rules. Use short labels, only declared IDs and exact numeric line references from the same page. Keep every necessary exception and state any limits.":""),input:body,
           text:{format:{type:"json_schema",name:"policy_reading",strict:true,schema}}
         })
       });
@@ -74,6 +77,8 @@ export function createTranslator({key,send,repair=false}:{key:()=>Promise<string
         return problem(502,"OpenAI could not process this request. Try later or continue locally.");
       }
       const raw=await response.json();
+      if(repair&&!retry&&raw.status==="incomplete"&&raw.incomplete_details?.reason==="max_output_tokens")
+        return translate(true);
       if(raw.status!=="completed"||!Array.isArray(raw.output))
         return problem(422,"The document reading did not finish. No conclusion has been drawn.");
       const parts=raw.output.filter((x:{type:string})=>x.type==="message")
@@ -93,7 +98,7 @@ export function createTranslator({key,send,repair=false}:{key:()=>Promise<string
         }
         if(model.given.some(id=>Math.abs(id)>n)||(model.ask&&Math.abs(model.ask)<=n))
           throw Error("The question cannot assume a policy outcome");
-        return Response.json({proposal,model:modelName});
+        return Response.json({proposal,model:settings.model,partial:source.partial});
       }catch{
         if(repair&&!retry&&!deadline.aborted)return translate(true);
         return problem(422,unverified);

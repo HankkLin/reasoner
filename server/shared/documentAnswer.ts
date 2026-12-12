@@ -5,8 +5,9 @@ export type Explanation={
   text:string;
   sources:number[];
 };
-export type Meter={input:number;output:number;microUsd:number};
+export type Meter={model:string;input:number;output:number;microUsd:number};
 export type DocumentAnswer={
+  partial?:boolean;
   model:PolicyModel;
   receipt:Receipt;
   explanation:Explanation|null;
