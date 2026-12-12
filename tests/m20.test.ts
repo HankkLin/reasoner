@@ -102,8 +102,10 @@ test("selected policy → simulated translator → native Lean → linked eviden
     await see(p.locator(".pa-evidence")).toContainText("Page 2");
     await post("Back to document");
     manual=true;
-    await post("Analyze");
+    // Explicit re-reading bypasses the local answer and invalidates it on error.
+    await post("Read again · API charges apply");
     await see(p.getByRole("alert")).toContainText("Which branch?");
+    await see(p.getByText("Read again · API charges apply")).toHaveCount(0);
     await see(p.locator("[data-logic-verdict]")).toHaveCount(0);
     expect(inputs).toHaveLength(3);
     expect(errors.filter(e=>!e.includes("422"))).toEqual([]);

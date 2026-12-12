@@ -10,6 +10,67 @@ import {indexPassages} from "../server/passages.ts";
 import {selection} from "../server/shared/translation.ts";
 import {listen} from "../scripts/http.ts";
 import {startPreview} from "../scripts/preview.ts";
+import {checkPolicy} from "../server/reason.ts";
+import {layout,scan} from "./accessibility.ts";
+
+test("offline display control uses a native receipt for deduplicated evidence, what-if checks and repeat questions",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  const quoted="A loan on hold cannot be renewed or extended.";
+  const text="Renewals\n\n"+quoted+"\n\nSee your branch for details.";
+  const model={facts:["The loan is on hold"],outcomes:["Renewal is allowed","An extension is allowed"],
+    rules:[-2,-3].map(then=>({when:[1],then,page:1,kind:"rule" as const,quote:quoted})),given:[1],ask:2,unresolved:[]};
+  const receipt=await checkPolicy(model,join(pair.root,"builds",pair.version));
+  expect(receipt?.answer.verdict).toBe("no");
+  try{
+    const p=await browser.newPage({viewport:{width:390,height:844}});
+    p.setDefaultTimeout(2400);
+    let analyses=0;
+    const local:string[]=[];
+    p.on("request",r=>{if(r.url().endsWith("/api/reason"))local.push(r.postDataJSON().mode)});
+    await p.route("**/api/analyze-document",async route=>{
+      analyses++;
+      await route.fulfill({json:{model,receipt,explanation:{text:"A hold prevents both renewal and extension.",sources:[1,2]},assumptions:[],uncited:[],usage:[]}});
+    });
+    await p.goto(pair.url+"/#analyze");
+    const button=(name:string)=>p.getByRole("button",{name,exact:true});
+    await p.getByLabel("Document text").fill(text);
+    await p.getByLabel("Your question").fill("Can I renew my held loan?");
+    await button("Analyze").click();
+    const verdict=p.locator("[data-logic-verdict]");
+    await see(verdict).toHaveText("No");
+    expect(await p.locator(".pa-citations blockquote").count()).toBe(1);
+    await p.locator(".pa-citations").getByRole("button",{name:/View in document/}).first().click();
+    await see(p.getByRole("dialog").locator("mark")).toHaveText(quoted);
+    await see(p.getByRole("dialog")).toContainText("See your branch");
+    await p.keyboard.press("Escape");
+    await p.getByText("What if?",{exact:false}).first().click();
+    await p.getByLabel("The loan is on hold",{exact:true}).selectOption("no");
+    await button("Check this change").click();
+    await see(verdict).toHaveText("Not determined");
+    expect(local).toEqual(["hypothetical"]);
+    await button("Restore original answer").first().click();
+    await see(verdict).toHaveText("No");
+    await scan(p,"answer with local tools");await layout(p,"answer with local tools");
+    await button("Back to document").click();
+    await button("Analyze").click();
+    await see(verdict).toHaveText("No");
+    expect(analyses).toBe(1);
+    await button("Ask another question").click();
+    await see(p.getByLabel("Document text")).toHaveValue(text);
+    await see(p.getByLabel("Your question")).toHaveValue("");
+    await p.getByLabel("Your question").fill("Could a held loan be renewed?");
+    await button("Analyze").click();
+    await see(verdict).toHaveText("No");
+    expect(analyses).toBe(2);
+    await button("New analysis").click();
+    await see(p.getByLabel("Document text")).toHaveValue("");
+    await p.getByLabel("Document text").fill(text);
+    await p.getByLabel("Your question").fill("Can I renew my held loan?");
+    await button("Analyze").click();
+    await see(verdict).toHaveText("No");
+    expect(analyses).toBe(3);
+  }finally{await browser.close();await pair.stop();}
+},60000);
 test("the document preview opens the selected analysis page without replacing stable",async()=>{
   const app=await startPreview("unactivated","unused",0,0,()=>"test-analysis");
   try{

@@ -53,7 +53,9 @@ export async function checkPolicy(model:PolicyModel,dir:string,timeout=2000):Pro
 // Use only the fixed kernel sources and bounded integers. Labels and user
 // text are data in the interface and cannot enter the executable source.
 export async function reasonRequest(raw:unknown,dir:string){
-  const request=z.strictObject({confirmed:z.literal(true), model:policyModel}).safeParse(raw);
+  const request=z.union([z.strictObject({confirmed:z.literal(true),model:policyModel}),
+    z.strictObject({mode:z.literal("hypothetical"),model:policyModel}).refine(({model})=>
+      model.given.every(lit=>Math.abs(lit)<=model.facts.length)&&(!model.ask||Math.abs(model.ask)>model.facts.length))]).safeParse(raw);
   if(!request.success||request.data.model.unresolved.length)
     return Response.json({error:"Review the conditions and confirm all material clauses."},{status:400});
   const receipt=await checkPolicy(request.data.model,dir);

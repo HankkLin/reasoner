@@ -4,9 +4,10 @@ import {Icon,Mark} from "./Controls.tsx";
 import {policyExamples,type PolicyCase} from "./policyExamples.ts";
 import {LogicReplay,ClauseText,Conditions} from "./LogicReplay.tsx";
 import {ReadingDesk} from "./ReadingDesk.tsx";
+import {ChangeFacts} from "./ExploreDocument.tsx";
 import {PolicyEditor} from "./PolicyEditor.tsx";
-import {emptySource} from "./policySource.ts";
-import type {DocumentAnswer} from "../server/shared/documentAnswer.ts";
+import {emptySource,type Source} from "./policySource.ts";
+import {verdicts,type DocumentAnswer} from "../server/shared/documentAnswer.ts";
 import type {Transfer} from "./ReviewTransfer.ts";
 import {matchesReceipt,type Receipt} from "../server/shared/evidence.ts";
 import {statement,type PolicyModel} from "../server/shared/policy.ts";
@@ -30,11 +31,18 @@ function Samples({choose}:{choose:(c:PolicyCase)=>void}){
 export default function Analyze({link,sourceAtOpen,consumed}:{link:string;sourceAtOpen?:Transfer;consumed:()=>void}){
   const [session,setSession]=useState<PolicyCase|undefined>(()=>link==="#analyze/plan"?policyExamples.plan:
     link==="#analyze/school"?policyExamples.school:undefined);
-  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer}>();
+  const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer;reused?:boolean}>();
+  const [cache]=useState(()=>new Map<string,DocumentAnswer>());
   const [busy,setBusy]=useState(false);
-  const [source,updateSource]=useState(()=>sourceAtOpen?
+  const [source,setSource]=useState<Source>(()=>sourceAtOpen?
     {...emptySource(),question:sourceAtOpen.question,pages:[{page:1,text:sourceAtOpen.text}]}:emptySource());
   useEffect(()=>{if(sourceAtOpen)consumed();},[]);
+  function updateSource(next:Source){
+    // Each page edit, exclusion, new file or reset replaces the page list.
+    // Only changes to the question preserve previous answers in this tab.
+    if(next.pages!==source.pages)cache.clear();
+    setSource(next);
+  }
   const [editing,edit]=useState(false);
   const [error,setError]=useState("");
   const current=useRef<AbortController|undefined>(undefined);
@@ -52,19 +60,19 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
     history.replaceState(null,"","#analyze");
     reveal();
   }
-  async function check(model:PolicyModel,changed=false){
+  async function check(model:PolicyModel,changed=false,answer?:DocumentAnswer){
     current.current?.abort();
     const controller=new AbortController();
     current.current=controller;
     setBusy(true);setError("");
     try{
       const response=await fetch("./api/reason",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({model,confirmed:true}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8500)])});
+        body:JSON.stringify(answer?{model,mode:"hypothetical"}:{model,confirmed:true}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(8500)])});
       if(!response.ok)throw Error();
       const receipt:Receipt=await response.json();
       if(!await matchesReceipt(model,receipt))throw Error();
       if(controller.signal.aborted)return;
-      setResult({receipt,model,changed});reveal();
+      setResult({receipt,model,changed,answer});reveal();
     }catch{
       if(!controller.signal.aborted)setError("The local Lean check did not finish. No new result was applied. Check that the local server is running and retry.");
     }finally{
@@ -79,15 +87,21 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
     </div>
     {!session||!m?<><h1>What do the rules say?</h1>
       <p className="lead">Look for a conflict or ask a specific question. Follow each conclusion back to the words that support it.</p>
-      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} update={updateSource} review={(next,answer)=>{open(next,next.origin==="Manual");if(answer)setResult({receipt:answer.receipt,model:next.model,answer,changed:false});}}/>
+      <ReadingDesk transferredFile={sourceAtOpen?.file} source={source} cache={cache} update={updateSource} review={(next,answer,reused)=>{open(next,next.origin==="Manual");if(answer)setResult({receipt:answer.receipt,model:next.model,answer,changed:false,reused});}}/>
       <details className="pa-examples"><summary>Explore examples</summary><Samples choose={open}/>
       <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p></details>
     </>:<>
-      <h1>{session.question||"Can every rule be followed?"}</h1>
+      <h1>{result?.changed&&result.answer?"What if the circumstances change?":session.question||"Can every rule be followed?"}</h1>
       {editing?<PolicyEditor session={session} save={open} close={()=>open(m.rules.length?session:undefined)}/>:
       result?<div className="pa-stack">
-        {result.changed&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
-        <LogicReplay key={result.receipt.modelId} model={result.model} receipt={result.receipt} automatic={result.answer} note={session.note}/>
+        {result.changed&&result.answer?<div className="pa-warning pa-between" role="status">
+          <span>Hypothetical case · Original answer was “{verdicts[result.answer.receipt.answer.verdict]}”</span>
+          <button className="secondary" disabled={busy} onClick={()=>{setError("");setResult({receipt:result.answer!.receipt,model:m,changed:false,answer:result.answer});reveal();}}>Restore original answer</button>
+        </div>:result.changed&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
+        {result.reused&&<p role="status" className="caption">Reopened from this tab · No additional charge</p>}
+        <LogicReplay key={result.receipt.modelId} model={result.model} receipt={result.receipt} automatic={result.changed?undefined:result.answer} note={session.note} pages={session.pages}/>
+        {result.answer?.explanation&&<ChangeFacts key={"conditions-"+result.receipt.modelId} model={result.model} original={m}
+          busy={busy} apply={next=>check(next,true,result.answer)}/>}
         {session.suggestion&&<section className="pa-panel pa-what">
           <div><h2>What if the rule changes?</h2><p>{session.suggestion.explain}</p></div>
           <button className="primary" disabled={busy} onClick={()=>check(result.changed?m:session.suggestion!.model,!result.changed)}>
@@ -123,7 +137,7 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
           <button className="primary" disabled={busy||!!m.unresolved.length} onClick={()=>check(m)}>{m.ask?"Confirm and check":"Confirm and scan"}<Icon name="arrow"/></button>
         </div>
       </section>}
-      {busy&&<p role="status">Checking the confirmed rules with Lean…</p>}
+      {busy&&<p role="status">Checking these rules with Lean…</p>}
       {error&&<p className="pa-warning" role="alert">{error}</p>}
     </>}
   </div>;

@@ -6,9 +6,10 @@ import {selection} from "../server/shared/translation.ts";
 import {matchesReceipt} from "../server/shared/evidence.ts";
 import type {DocumentAnswer} from "../server/shared/documentAnswer.ts";
 
-type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase,answer?:DocumentAnswer)=>void;transferredFile?:File};
+type Props={source:Source;update:(s:Source)=>void;review:(next:PolicyCase,answer?:DocumentAnswer,reused?:boolean)=>void;transferredFile?:File;
+  cache:Map<string,DocumentAnswer>};
 
-export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
+export function ReadingDesk({source:s,update,review,transferredFile,cache}:Props) {
   const [index,go]=useState(0);
   const [error,fail]=useState("");
   const [loading,reading]=useState(false);
@@ -60,7 +61,7 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
         note:all?"Build or review the formal rules. Include exceptions and definitions.":"Only the selected pages are in scope."});
     }catch(e){fail((e as Error).message);}
   }
-  async function analyze(){
+  async function analyze(refresh=false){
     if(incomplete||!selectionCheck.success||!readable.length||pending.current&&!pending.current.signal.aborted)return;
     send(true);fail("");
     const controller=new AbortController();
@@ -68,24 +69,34 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
     pending.current=controller;
     const selected=selectionCheck.data;
     try{
-      const response=await fetch("./api/analyze-document",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({...selected,consent:"analyze"}),
-        signal:AbortSignal.any([controller.signal,AbortSignal.timeout(132000)])});
-      const result=await response.json();
-      if(controller.signal.aborted)return;
-      if(!response.ok) {
-        fail(typeof result.error==="string"?result.error:"Analysis unavailable. Try again shortly.");
-        return;
+      if(refresh)cache.delete(selected.question);
+      let result=cache.get(selected.question);
+      const reused=!!result;
+      if(!result){
+        const response=await fetch("./api/analyze-document",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({...selected,consent:"analyze"}),
+          signal:AbortSignal.any([controller.signal,AbortSignal.timeout(132000)])});
+        const data=await response.json();
+        if(controller.signal.aborted)return;
+        if(!response.ok){
+          fail(typeof data.error==="string"?data.error:"Analysis unavailable. Try again shortly.");
+          return;
+        }
+        result=data as DocumentAnswer;
       }
-      const {model,receipt,assumptions,uncited}=result as DocumentAnswer;
+      const {model,receipt,assumptions,uncited}=result;
       if(!await matchesReceipt(model,receipt)||model.rules.some(r=>!selected.pages.some(p=>p.page===r.page&&p.text.includes(r.quote))))throw Error();
       if(controller.signal.aborted)return;
+      if(result.explanation&&!reused){
+        if(cache.size>=6)cache.delete(cache.keys().next().value!);
+        cache.set(selected.question,result);
+      }
       const omitted=s.pages.length-selected.pages.length;
       const note=[...(omitted?[`${omitted} pages excluded or unreadable.`]:[]),
         ...(pdf&&s.pages.some(p=>p.edited&&!p.omit)?["Quotes reflect edited text."]:[]),
         ...(pdf&&s.pages.some(p=>p.issue==="order"&&!p.omit&&!p.edited)?["The PDF layout may affect reading order."]:[]),
         ...(uncited.length?["No cited clauses on pages "+uncited.join(", ")+"."]:[]),...assumptions].join(" ");
-      review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result);
+      review({title:"Your document",origin:"Document",question:model.ask?selected.question:"",model,pages:selected.pages,note},result,reused);
     }catch{
       if(!controller.signal.aborted)fail("The analysis could not be verified. Your document is still here. Try again.");
     }finally{
@@ -149,8 +160,10 @@ export function ReadingDesk({source:s,update,review,transferredFile}:Props) {
         onChange={e=>edit({question:e.target.value})}/></label>
     {warning&&<p className="pa-warning">{warning}</p>}
     <div className="pa-between pa-controls">
-      <span>Analyze sends the text and question to an AI service. API charges apply.</span>
-      <button className="primary" disabled={incomplete||!selectionCheck.success} onClick={analyze}>
+      <span>{cache.has(s.question.trim())?"This question is saved in this tab. No additional charge.":"Analyze sends the text and question to an AI service. API charges apply."}</span>
+      {cache.has(s.question.trim())&&<button className="secondary" disabled={incomplete||!selectionCheck.success}
+        onClick={()=>analyze(true)}>Read again · API charges apply</button>}
+      <button className="primary" disabled={incomplete||!selectionCheck.success} onClick={()=>analyze()}>
         {sending?"Analyzing…":"Analyze"}<Icon name="arrow"/></button>
     </div>
     <details><summary>Advanced · enter rules manually</summary>

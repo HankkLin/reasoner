@@ -4,6 +4,7 @@ import { statement, literalName } from "../server/shared/policy.ts";
 import { holds, allows, type Receipt, type Report } from "../server/shared/evidence.ts";
 import { application, leanFile } from "../server/shared/leanFile.ts";
 import { Icon, Mark } from "./Controls.tsx";
+import {SourceLink} from "./ExploreDocument.tsx";
 
 import {verdicts,type DocumentAnswer} from "../server/shared/documentAnswer.ts";
 export function Conditions({model,values}:{model:PolicyModel;values:number[]}) {
@@ -19,7 +20,7 @@ function facts(model:PolicyModel,w:number) {
   return model.facts.map((_,i)=>holds(w,i+1)?i+1:-(i+1));
 }
 function outcomeName(model:PolicyModel,w:number) {
-  return model.outcomes.filter((_,i)=>holds(w,model.facts.length+i+1)).join(" + ")||"Take no action";
+  return model.outcomes.filter((_,i)=>holds(w,model.facts.length+i+1)).join(" + ")||"None of these outcomes";
 }
 function summary(m:PolicyModel,{answer:a}:Receipt) {
   switch(a.verdict){
@@ -58,7 +59,7 @@ function Observations({model,answer:a}:{model:PolicyModel;answer:Report}){
 }
 
 type Frame={label:string; title:string; description:string; ids:number[];values?:number[]};
-function frames(m:PolicyModel,{answer:a,input}:Receipt):Frame[] {
+function frames(m:PolicyModel,{answer:a,input}:Receipt,document=false):Frame[] {
   if(a.verdict==="conflict")return a.examples.map(w=>{
     const ids=a.core.filter(i=>!allows(w,input.rules[i-1]));
     const r=m.rules[ids[0]-1];
@@ -70,6 +71,10 @@ function frames(m:PolicyModel,{answer:a,input}:Receipt):Frame[] {
     return {label:i===0?"Case A · Yes":"Case B · No",title:statement(m,i===0?m.ask:-m.ask),
       description:"All modeled rules hold in this example.",ids:[],values};
   });
+  if(document&&a.verdict==="clear")return m.rules.flatMap((rule,i)=>rule.kind==="scope"?[]:[{
+    label:statement(m,rule.then),title:"Rule "+(i+1),
+    description:rule.when.length?"When the following conditions hold, the rule applies.":"The rule applies without a further condition.",
+    values:rule.when,ids:[i+1]}]);
   if(a.verdict==="clear")return [{label:"A compliant choice",title:outcomeName(m,a.examples[0]),
     description:"One example from the checked situations.",values:facts(m,a.examples[0]),ids:[]}];
   const trace=a.steps.length>0;
@@ -107,13 +112,23 @@ function Technical({receipt,model}:{receipt:Receipt;model:PolicyModel}) {
   </details>;
 }
 
-export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;receipt:Receipt;automatic?:DocumentAnswer;note?:string}) {
+export function LogicReplay({model,receipt,automatic,note,pages}:{model:PolicyModel;receipt:Receipt;automatic?:DocumentAnswer;note?:string;pages?:{page:number;text:string}[]}) {
   const [index,setIndex]=useState(0);
   const refs=useRef<(HTMLButtonElement|null)[]>([]);
   const {answer:a}=receipt;
-  const items=frames(model,receipt);
+  const items=frames(model,receipt,!!pages);
   const frame=items[index];
   const conflict=a.verdict==="conflict";
+  const incomplete=automatic&&!automatic.explanation;
+  const citations=new Map<string,Clause>();
+  const cited=[...a.core,...(automatic?.explanation?.sources??[])];
+  for(const id of cited.length?cited:model.rules.map((_,i)=>i+1)){
+    const rule=model.rules[id-1];
+    if(rule)citations.set(rule.page+"\n"+rule.quote,rule);
+  }
+  const covered=new Set(model.rules.map(r=>r.page)).size;
+  const headline=incomplete?"Check incomplete":automatic&&a.verdict==="clear"?"No conflict in the rules checked":
+    automatic&&a.verdict==="undetermined"&&[...a.forYes,...a.forNo].some(i=>Math.abs(i)<=model.facts.length)?"It depends":verdicts[a.verdict];
   const context=conflict?facts(model,a.blocked[0]):model.given;
   function select(i:number,focus=false){
     if(i<0||i>=items.length)return;
@@ -121,8 +136,10 @@ export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;re
     if(focus)refs.current[i]?.focus();
   }
   return <>
-    <div className="pa-verdict" data-kind={a.verdict}>
-      <div className="pa-answer"><span data-logic-verdict>{verdicts[a.verdict]}</span><p data-explanation={automatic?.explanation?"live":undefined}>{automatic?.explanation?.text??summary(model,receipt)}</p></div>
+    <div className="pa-verdict" data-kind={incomplete?"undetermined":a.verdict}>
+      <div className="pa-answer"><span data-logic-verdict>{headline}</span><p data-explanation={automatic?.explanation?"live":undefined}>
+        {incomplete?"The local rule check completed, but the explanation could not be verified. The evidence below applies only to the extracted rules.":
+          automatic?.explanation?.text??summary(model,receipt)}</p></div>
       {context.length>0&&<Conditions model={model} values={context}/>}
       <div className="pa-count">Checked locally by Lean · {a.reachable} reachable {a.reachable===1?"situation":"situations"}
         {conflict?" · "+a.blocked.length+" blocked · "+a.core.length+" rules in this conflict":
@@ -130,14 +147,13 @@ export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;re
     </div>
     {automatic&&<>
       {automatic.partial&&<p className="pa-warning">Partial reading · This long document was checked in selected sections. Other sections could change the answer.</p>}
-      {!automatic.explanation&&<p role="alert" className="pa-warning">The explanation service didn’t finish. Only the local check is shown.</p>}
       <section className="pa-panel pa-citations">
         <div className="pa-between"><h2>Supporting passages</h2>
-        <span>{model.rules.length} {model.rules.length===1?"rule":"rules"} checked · {automatic.uncited.length?"Partial coverage":"Selected clauses"}</span></div>
-        {[...new Set([...a.core,...(automatic.explanation?.sources??[])])].filter(id=>model.rules[id-1]).map(id=>{
-          const r=model.rules[id-1];
-          return <blockquote key={id}><b>Page {r.page} · </b>{r.quote}</blockquote>;
-        })}
+        <span>{model.rules.length} {model.rules.length===1?"rule":"rules"} checked · {covered} of {pages?.length??covered} {pages?.length===1?"page":"pages"} cited</span></div>
+        {[...citations.entries()].map(([key,r])=><div key={key}>
+          <blockquote><b>Page {r.page} · </b>{r.quote}</blockquote>
+          <SourceLink rule={r} pages={pages}/>
+        </div>)}
         <p>Results apply to the interpreted clauses. Other conditions may affect this answer.</p>
         {note&&<details><summary>Scope and assumptions</summary><p>{note}</p></details>}
       </section>
@@ -163,6 +179,7 @@ export function LogicReplay({model,receipt,automatic,note}:{model:PolicyModel;re
           {frame.ids.map(id=><div className="pa-evidence" key={id}>
             <div><Mark size={17}/> Rule {id} · Page {model.rules[id-1].page}</div>
             <blockquote data-logic-quote>{model.rules[id-1].quote}</blockquote>
+            <SourceLink rule={model.rules[id-1]} pages={pages}/>
           </div>)}
         </article>
       </div>
