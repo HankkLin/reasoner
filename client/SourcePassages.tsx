@@ -55,7 +55,7 @@ export function StepCitation({id, selection, pages, panel}: {
   const rule = selection.model.rules[id - 1];
   if (!rule) return null;
   const page = "Page " + rule.page;
-  const number = rule.quote.match(/^\s*(?:§\s*|section\s+)(\d+(?:\.\d+)*(?:\([a-z0-9]+\))*)/iu)?.[1];
+  const number = rule.quote.match(/^\s*(?:§\s*|section\s+)((?:[a-z]\.)?\d+(?:\.\d+)*(?:\([a-z0-9]+\))*)/iu)?.[1];
   const section = number && "§" + number;
   const dialog = !panel || selection.narrow;
   const Trigger = dialog ? DialogTrigger : "button";

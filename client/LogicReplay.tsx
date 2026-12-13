@@ -151,7 +151,8 @@ function ReaderAnswer({headline,reason,live}:{headline:string;reason:string;live
   </div>;
 }
 
-export function LogicReplay({model,receipt,reader,note,pages,original}:{
+export function LogicReplay({model,receipt,reader,note,pages,original,afterVerdict}:{
+  afterVerdict?:ReactNode;
   model:PolicyModel;receipt:Receipt;reader?:Reader;note?:string;pages?:{page:number;text:string}[];
   original?:{model:PolicyModel;receipt:Receipt};
 }) {
@@ -198,6 +199,7 @@ export function LogicReplay({model,receipt,reader,note,pages,original}:{
     <div className="pa-verdict" data-kind={a.verdict}>
       <div className="pa-answer"><span data-logic-verdict="">{headline}</span><p>{summary(model,receipt)}</p></div>
     </div>
+    {afterVerdict}
     <h2>How Asterisk reached this answer</h2>
     {reasoning}
     {technical}

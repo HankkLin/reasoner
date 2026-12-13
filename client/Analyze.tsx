@@ -32,6 +32,11 @@ const handbook:Source={
 
 function Samples({choose}:{choose:(c:PolicyCase)=>void}){
   return <div className="pa-samples">
+    <button className="pa-featured" aria-label="GitHub forks" onClick={()=>choose(policyExamples.github)}>
+      <span className="eyebrow"><Mark size={17}/> Change one fact</span>
+      <strong>GitHub forks</strong><span>{policyExamples.github.question}</span>
+      <span className="pa-link">Try the fork example <Icon name="arrow"/></span>
+    </button>
     <button aria-label="School privacy" onClick={()=>choose(policyExamples.school)}>
       <span className="eyebrow"><Mark size={17}/> Scan for conflicts</span>
       <strong>School privacy</strong><span>Can a school notify guardians and protect confidential information?</span>
@@ -47,7 +52,7 @@ function Samples({choose}:{choose:(c:PolicyCase)=>void}){
 
 export default function Analyze({link,sourceAtOpen,consumed}:{link:string;sourceAtOpen?:Transfer;consumed:()=>void}){
   const [session,setSession]=useState<PolicyCase|undefined>(()=>link==="#analyze/plan"?policyExamples.plan:
-    link==="#analyze/school"?policyExamples.school:undefined);
+    link==="#analyze/school"?policyExamples.school:link==="#analyze/github"?policyExamples.github:undefined);
   const [result,setResult]=useState<{receipt:Receipt;model:PolicyModel;changed:boolean;answer?:DocumentAnswer;reused?:boolean;
     original?:{model:PolicyModel;receipt:Receipt};restored?:boolean}>();
   const [cache]=useState(()=>new Map<string,DocumentAnswer>());
@@ -143,6 +148,16 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
   const automatic=!follow&&result?.answer;
   const manual=session&&!follow&&!automatic;
   const fileLabel=source.name??"Pasted text";
+  const suggestion=session?.suggestion;
+  const factChange=suggestion?.factChange;
+  const whatIf=suggestion&&result&&m&&<section className="pa-panel pa-what">
+    <div><h2>{factChange?(result.changed?factChange.changedTitle:factChange.title):"What if the rule changes?"}</h2>
+      <p role="status">{result.changed&&factChange?factChange.detail:suggestion.explain}</p></div>
+    <button className="primary" disabled={busy} onClick={()=>check(result.changed?m:suggestion.model,!result.changed)}>
+      {result.changed?"Undo change":suggestion.action}<Icon name={result.changed?"reset":"arrow"}/></button>
+  </section>;
+  const confirmCheck=m&&<button className="primary" disabled={busy||!!m.unresolved.length} onClick={()=>check(m)}>
+    {m.ask?"Confirm and check":"Confirm and scan"}<Icon name="arrow"/></button>;
   return <div className="pa reader" tabIndex={-1} ref={top}>
     <header className="reader-bar">
       {!pending&&(session||pasting&&!hasText)&&<button className="reader-back" onClick={back}><Icon name="arrow"/>Back</button>}
@@ -167,7 +182,7 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
         }
       }}/>
       <details className="pa-examples" hidden={pending}><summary>Explore examples</summary><Samples choose={open}/>
-      <p className="caption">These fictional policies have been structured for review. Lean checks the rules on this device.</p></details>
+      <p className="caption">Lean checks these prepared examples locally. School privacy and Pro to Plus are fictional.</p></details>
     </div>:<div className={automatic?"reader-report":"reader-manual"}>
       {!automatic&&<h1>{session.question||"Can every rule be followed?"}</h1>}
       {editing?<PolicyEditor session={session} save={open} close={()=>open(m.rules.length?session:undefined)}/>:
@@ -188,42 +203,41 @@ export default function Analyze({link,sourceAtOpen,consumed}:{link:string;source
         {result.changed&&result.answer?<div className="reader-changed pa-between" role="status">
           <span>Hypothetical case · The original rules are unchanged.</span>
           <button className="secondary" disabled={busy} onClick={()=>{setError("");setResult({receipt:result.answer!.receipt,model:m,changed:false,restored:true,answer:result.answer});reveal();}}>Restore original answer</button>
-        </div>:result.changed&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
+        </div>:result.changed&&!factChange&&<div className="pa-warning" role="status">Testing a change · The original policy is unchanged.</div>}
         {result.reused&&<p role="status" className="caption">Reopened from this tab · No additional charge</p>}
         <LogicReplay key={result.receipt.modelId} original={result.original} model={result.model} receipt={result.receipt} note={session.note} pages={session.pages}
+          afterVerdict={factChange&&whatIf}
           reader={result.answer?{answer:result.answer,question:session.question,name:fileLabel,changed:result.changed,restored:result.restored,
             source,askAnother,changeFacts:result.answer.explanation&&<ChangeFacts model={result.model} original={m}
               busy={busy} apply={next=>check(next,true,result.answer)}/>,
             review:<details className="reader-review"><summary>Review the interpretation</summary>
               <button onClick={()=>open(session)}>Review original rules</button>
               <button onClick={()=>open(session,true)}>Edit rules</button></details>}:undefined}/>
-        {session.suggestion&&<section className="pa-panel pa-what">
-          <div><h2>What if the rule changes?</h2><p>{session.suggestion.explain}</p></div>
-          <button className="primary" disabled={busy} onClick={()=>check(result.changed?m:session.suggestion!.model,!result.changed)}>
-            {result.changed?"Undo change":session.suggestion.action}<Icon name={result.changed?"reset":"arrow"}/></button>
-        </section>}
+        {!factChange&&whatIf}
         {!result.answer&&<div className="pa-actions"><button className="secondary" onClick={()=>open(session)}><Icon name="back"/>Review original rules</button>
           <button className="secondary" onClick={()=>open(session,true)}>Edit rules</button>
           {session.pages&&<button onClick={()=>open()}>Back to document</button>}</div>}
       </div>:<section className="pa-panel">
         <div className="pa-between"><h2>Review the rules</h2><span className="eyebrow">{m.ask?"Question":"Conflict scan"}</span></div>
+        {session.sourceLink&&<a className="pa-link" target="_blank" rel="noreferrer" href={session.sourceLink.url}>{session.sourceLink.label}</a>}
         {session.note&&<p>{session.note}</p>}
         {session.origin==="Document"&&<p>Check the source and interpretation side by side below. Only the listed rules are included. Correct missing terms or exceptions before continuing.</p>}
         {m.unresolved.length>0&&<div className="pa-warning"><strong>Edit rules to resolve these points</strong>
           <ul>{m.unresolved.map((item,i)=><li key={i}>{item}</li>)}</ul></div>}
+        {m.given.length>0&&<Conditions model={m} values={m.given}/>}
         <div className="pa-actions">
+          {factChange&&confirmCheck}
           <button className="secondary" onClick={()=>open(session,true)}>Edit rules</button>
           {session.pages&&<button onClick={()=>open()}>Back to document</button>}
         </div>
-        {m.given.length>0&&<Conditions model={m} values={m.given}/>}
         <div className="pa-review">{m.rules.map((r,i)=><article key={i}>
           <span>{i+1}</span><div><div>{session.pages&&<b>Page {r.page} · </b>}{r.kind==="scope"&&<b>Scope · </b>}{r.quote}</div>
           <small><ClauseText r={r} model={m}/></small></div>
         </article>)}</div>
-        <div className="pa-between pa-controls">
+        {!factChange&&<div className="pa-between pa-controls">
           <span>{m.ask?"Check whether “"+statement(m,m.ask)+"” follows.":"Check every combination of the listed conditions."}</span>
-          <button className="primary" disabled={busy||!!m.unresolved.length} onClick={()=>check(m)}>{m.ask?"Confirm and check":"Confirm and scan"}<Icon name="arrow"/></button>
-        </div>
+          {confirmCheck}
+        </div>}
       </section>}
       {busy&&<p role="status">Checking these rules with Lean…</p>}
       {error&&<p className="pa-warning" role="alert">{error}</p>}

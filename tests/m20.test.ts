@@ -6,6 +6,49 @@ import {join} from "node:path";
 import {createDocumentAnalyzer} from "../server/analyzeDocument.ts";
 import {policyPdf} from "./pdf-cases.ts";
 
+test("GitHub forks change only one fact and leave the license question open",async()=>{
+  const pair=await testPreview(),browser=await openBrowser();
+  try{
+    const p=await browser.newPage({viewport:{width:1280,height:720}});
+    p.setDefaultTimeout(4500);
+    const errors=trackErrors(p);
+    const click=(name:string)=>p.getByRole("button",{name,exact:true}).click();
+    const verdict=p.locator("[data-logic-verdict]");
+    const checks:number[][]=[];
+    const posts:string[]=[];
+    p.on("request",r=>{
+      if(r.method()==="POST")posts.push(new URL(r.url()).pathname);
+      if(r.url().endsWith("/api/reason"))checks.push(r.postDataJSON().model.given);
+    });
+    await p.goto(pair.url+"/#analyze");
+    await p.getByText("Explore examples").click();
+    await click("GitHub forks");
+    await see(p.getByRole("button",{name:"Confirm and check"})).toBeInViewport({ratio:1});
+    await see(p.getByRole("link",{name:"GitHub Terms of Service"})).toHaveAttribute("href",/docs.github.com\/.*github-terms-of-service/);
+    expect(checks).toHaveLength(0);
+    await click("Confirm and check");
+    await see(verdict).toHaveText("Yes");
+    await p.locator("[data-step-citation]").filter({hasText:"§D.3"}).first().click();
+    await see(p.getByRole("dialog")).toContainText("forked");
+    await p.keyboard.press("Escape");
+    await click("Add a fork");
+    await see(verdict).toHaveText("Not determined");
+    await see(p.locator("[data-reasoning-chain]")).toContainText(/fork/i);
+    await click("Undo change");
+    await see(verdict).toHaveText("Yes");
+    expect(checks[1].filter(n=>!checks[0].includes(n))).toHaveLength(1);
+    expect(checks[1]).toEqual(checks[0].map(n=>checks[1].includes(n)?n:-n));
+    expect(checks[2]).toEqual(checks[0]);
+    expect(posts).toEqual(Array(3).fill("/v/"+pair.version+"/api/reason"));
+    await p.setViewportSize({width:320,height:680});
+    await p.goto(pair.url+"/#analyze/github");
+    await see(p.getByRole("heading",{name:/GitHub/})).toBeVisible();
+    await see(p.getByRole("button",{name:"Confirm and check"})).toBeVisible();
+    expect(await p.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+    expect(errors).toEqual([]);
+  }finally{await browser.close();await pair.stop()}
+},90000);
+
 test("scan and question with six native Lean runs, reversible changes and a downloadable proof",async()=>{
   const pair=await testPreview(),browser=await openBrowser();
   try {

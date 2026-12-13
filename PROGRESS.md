@@ -556,3 +556,11 @@ Five scenarios at 320, 390, 768 and 1280 pixels passed in Chrome, Edge, Firefox 
 A separate Firefox check reported the previous width of a hidden condition field after a resize. Opening it confirmed the field fit at 320 pixels in five runs. The M22 test now opens the condition editor and checks both states. After the cumulative run, type checking and all 12 targeted tests passed with this test adjustment in each of the four browsers against the same `84f67b3` build.
 
 No paid calls or new live accuracy evaluation were made. M23 remains open. Main and the stable preview remain on M15. Next, check the translator’s treatment of necessary approval and nearby exceptions against untouched policy examples before release.
+
+### December 13 · GitHub forks demonstration
+
+Open **Explore examples → GitHub forks** in the document reader. This prepared interpretation of the [GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) covers a personal account and original public code without a separate license. **Confirm and check** gives Yes. **Add a fork** changes only the fork history. The §D.3 exception leaves termination of the §D.4 license undetermined. **Undo change** restores Yes. The demo cannot establish actual training.
+
+The local development preview serves `github-demo-04`. The live Chrome flow passed at 1280 and 390 pixels, including all four section references and the scope assumption. The regression also checks the direct link at 320 pixels. Type checking, Vite production bundling and bundle review passed. Three browser tests covering the examples and five M21 logic tests passed. Separate Lean kernel checks verified seven theorems without a fork and two with a fork, including witnesses for both license outcomes.
+
+Windows Application Control blocked Lake. This local preview uses the unchanged server and verified native checkers from `84f67b3` in place. A separate simulated PDF test timed out and passed on retry with its checker path pointed at that build. No paid calls or automatic reading of GitHub terms took place. Next, rerun the standard build and unmodified suites when Lake is available. M23 and release validation remain open.
