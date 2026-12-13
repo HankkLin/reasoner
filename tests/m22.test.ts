@@ -542,6 +542,13 @@ test("deduction citations select the exact passage and return mobile focus to th
         await sheet.getByRole("button",{name:"Back",exact:true}).click();
         await see(citation(11)).toBeFocused();
       }
+      // Firefox can keep the last layout of controls inside a closed
+      // disclosure after resize. Measure this field at its visible width.
+      const whatIf=p.locator(".pa-hypothesis > summary");
+      await whatIf.click();
+      await see(p.getByRole("combobox",{name:"I change plans"})).toBeVisible();
+      await layout(p,"reader citations and conditions at "+width);
+      await whatIf.click();
       await layout(p,"reader citations at "+width);
     }
     await scan(p,"expanded reasoning");
